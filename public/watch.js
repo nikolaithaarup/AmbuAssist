@@ -39,7 +39,7 @@ function record(a){
  if(lastTapAction===a&&now-lastTapAt>=0&&now-lastTapAt<800)return;
  if(log.events.length>=maxEvents){receipt("Log fuld · afslut og scan");return;}
  if(t>86400||(log.events.length&&t<log.events[log.events.length-1][0])){receipt("Urets tid ændret · registrering afvist");return;}
- var entry=[t,a];log.events.push(entry);if(a==="V"||a==="P"||a==="N"||a==="c"||a==="a"){stopSound();stopVibration();}lastTapAction=a;lastTapAt=now;
+ var entry=[t,window.watchAlerts.rhythmCode(log.events,t,a)];log.events.push(entry);if(a==="V"||a==="P"||a==="N"||a==="c"||a==="a"){stopSound();stopVibration();}lastTapAction=a;lastTapAt=now;
  receipt(save()?"":"Kun i hukommelsen · hold siden åben");offerUndo(entry);render();
 }
 function buildCodes(item){var count=Math.max(1,Math.ceil(item.events.length/10)),arr=[];for(var i=0;i<count;i++){var e=item.events.slice(i*10,(i+1)*10).map(function(x){return x[0].toString(36)+x[1];}).join(",");arr.push([item.events.some(function(e){return /^[VPN]$/.test(e[1]);})?"AAW2":"AAW1",item.id,item.start.toString(36),item.end.toString(36),item.events.length.toString(36),(i+1).toString(36),count.toString(36),e].join(":"));}return arr;}

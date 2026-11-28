@@ -325,16 +325,24 @@ export function correctLatestManualArrestEvent(
   };
 }
 
+export const RHYTHM_RESET_GRACE_SECONDS = 15;
+
+function rhythmResetMetadata(session: ArrestSession, now: TimeValue): { cycleNumberAtReset?: number } {
+  const display = getCycleDisplayState(session, now);
+  return display.elapsedInCycleSeconds <= RHYTHM_RESET_GRACE_SECONDS ? {} : { cycleNumberAtReset: display.cycleNumber };
+}
+
 export function addShockEvent(
   session: ArrestSession,
   rhythm: ShockRhythm,
   now: TimeValue,
 ): ArrestSession {
-  return addArrestEvent(session, "shock_delivered", now, undefined, "manual", { shockRhythm: rhythm, cycleNumberAtReset: getCycleDisplayState(session, now).cycleNumber });
+  return addArrestEvent(session, "shock_delivered", now, undefined, "manual", { shockRhythm: rhythm, ...rhythmResetMetadata(session, now) });
 }
 
 export function addNoShockEvent(session: ArrestSession, now: TimeValue): ArrestSession {
-  return addArrestEvent(session, "rhythm_check", now, "Stød ikke afgivet", "manual", { cycleNumberAtReset: getCycleDisplayState(session, now).cycleNumber });
+  const metadata = rhythmResetMetadata(session, now);
+  return addArrestEvent(session, "rhythm_check", now, "Stød ikke afgivet", "manual", metadata.cycleNumberAtReset === undefined ? undefined : metadata);
 }
 
 export function addNoteEvent(

@@ -1,4 +1,6 @@
 import SwiftUI
+import Combine
+import Foundation
 
 @main
 struct AmbuAssistWatchApp: App {
@@ -26,7 +28,7 @@ struct BridgeRequest: Codable {
 
 @MainActor
 final class WatchModel: ObservableObject {
-    @Published var endpoint = ""
+    @Published var endpoint = UserDefaults.standard.string(forKey: "watchPreviewEndpoint") ?? ""
     @Published var code = ""
     @Published var state: BridgeState?
     @Published var message = "Ikke forbundet"
@@ -34,6 +36,30 @@ final class WatchModel: ObservableObject {
     @Published var updatedAt = Date.distantPast
     @Published var busy = false
     @Published var paired = false
+    @Published var demo = false
+    @Published var lastDemoAction = ""
+
+    func startDemo() {
+        let now = Date().timeIntervalSince1970 * 1000
+        state = BridgeState(snapshot: Snapshot(startedAt: now, cycleAnchor: now, cycleDuration: 120, adrenalineAnchor: nil), fresh: true, commands: [])
+        updatedAt = Date()
+        message = "Lokal demo · ikke synkroniseret"
+        demo = true
+        paired = true
+    }
+    func recordDemo(_ action: String) {
+        guard demo, let old = state else { return }
+        let now = Date().timeIntervalSince1970 * 1000
+        let snapshot = Snapshot(startedAt: old.snapshot.startedAt, cycleAnchor: old.snapshot.cycleAnchor, cycleDuration: old.snapshot.cycleDuration,
+            adrenalineAnchor: action == "adrenaline" ? now : old.snapshot.adrenalineAnchor)
+        state = BridgeState(snapshot: snapshot, fresh: true, commands: [])
+        let labels = ["adrenaline": "Adrenalin givet", "amiodarone": "Amiodaron givet", "shock_vf": "Stød · VF", "shock_pvt": "Stød · pVT", "no_shock": "Stød ikke givet"]
+        lastDemoAction = labels[action] ?? ""
+        message = "Demo: " + lastDemoAction
+    }
+    func disconnect() {
+        demo = false; paired = false; state = nil; pending = nil; code = ""; message = "Ikke forbundet"
+    }
 
     private func call(_ operation: String, command: Command? = nil) async throws -> BridgeState {
         guard var components = URLComponents(string: endpoint.trimmingCharacters(in: .whitespacesAndNewlines)),
@@ -66,10 +92,11 @@ final class WatchModel: ObservableObject {
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        do { accept(try await call("watch")); paired = true }
+        do { accept(try await call("watch")); UserDefaults.standard.set(endpoint, forKey: "watchPreviewEndpoint"); paired = true }
         catch { updatedAt = .distantPast; message = "Ingen forbindelse" }
     }
     func record(_ action: String) async {
+        if demo { recordDemo(action); return }
         guard !busy, pending == nil, state?.fresh == true, Date().timeIntervalSince(updatedAt) < 10 else { return }
         let command = Command(id: UUID().uuidString.lowercased(), action: action, occurredAt: Date().timeIntervalSince1970 * 1000)
         pending = command
@@ -96,7 +123,7 @@ struct WatchHome: View {
     private func action(_ title: String, _ key: String) -> some View {
         Button(title) { selected = key; confirmation = true }
             .font(.caption.weight(.bold))
-            .disabled(model.pending != nil || model.state?.fresh != true || Date().timeIntervalSince(model.updatedAt) >= 10)
+            .disabled(!model.demo && (model.pending != nil || model.state?.fresh != true || Date().timeIntervalSince(model.updatedAt) >= 10))
     }
     var body: some View {
         ScrollView {
@@ -106,7 +133,7 @@ struct WatchHome: View {
                 if let state = model.state, model.paired {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let now = context.date.timeIntervalSince1970 * 1000
-                        let fresh = state.fresh && context.date.timeIntervalSince(model.updatedAt) < 10
+                        let fresh = model.demo || (state.fresh && context.date.timeIntervalSince(model.updatedAt) < 10)
                         VStack(spacing: 2) {
                             Text(fresh ? "HLR-cyklus" : "Tider ikke synkroniseret").font(.caption2)
                             Text(elapsed(max(0, (now - state.snapshot.cycleAnchor) / 1000).truncatingRemainder(dividingBy: state.snapshot.cycleDuration)))
@@ -122,9 +149,10 @@ struct WatchHome: View {
                     action("Stød ikke givet", "no_shock")
                     if model.pending != nil { Button("Prøv igen") { Task { await model.retry() } } }
                     Text(model.message).font(.caption2)
-                    Button("Afbryd") { model.paired = false; model.state = nil; model.pending = nil; model.code = ""; model.message = "Ikke forbundet" }
+                    Button(model.demo ? "Afslut demo" : "Afbryd") { model.disconnect() }
                         .disabled(model.pending != nil || model.busy)
                 } else {
+                    Button("Prøv lokal demo") { model.startDemo() }.tint(.yellow)
                     TextField("Preview HTTPS URL", text: $model.endpoint)
                     TextField("Kode fra telefon", text: $model.code)
                     Button("Forbind") { Task { await model.poll() } }.disabled(model.busy)
@@ -137,7 +165,7 @@ struct WatchHome: View {
             Button("Annuller", role: .cancel) {}
         }
         .task(id: model.paired) {
-            guard model.paired else { return }
+            guard model.paired && !model.demo else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
                 if Task.isCancelled { return }

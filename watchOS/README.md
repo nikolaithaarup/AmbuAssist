@@ -1,6 +1,9 @@
 # AmbuAssist Watch — simulation-only preview
 
-This is an independent watchOS client, not an iOS application. The existing PWA is unchanged unless explicitly enabled in a non-production build.
+This is an independent watchOS client, not an iOS application. The existing PWA is unchanged unless explicitly enabled in a non-production build. The source may be present on main without activating the feature in production.
+
+## Try the interface without a backend
+Install the watch-only app as described in step 3 below. On the watch tap **Prøv lokal demo**. Timers start immediately and all five registration actions can be tried with synthetic data; these events stay in the demo UI and never enter the phone log. No URL, pairing code, or backend is needed. The preview URL is remembered after the first successful paired connection.
 
 ## Setup
 1. Use a separate disposable Firebase project with Firestore enabled. Create a restricted server service account, set WATCH_FIREBASE_SERVICE_ACCOUNT_JSON only as a server-side secret in a private preview environment, and enable Firestore TTL for watchSimulationRooms.expiresAt. Do not change the existing application's Firestore rules.

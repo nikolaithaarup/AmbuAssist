@@ -1,13 +1,8 @@
-# AmbuAssist miniature web interface
-No native app is needed. Open /watch on the deployed PWA origin. On Apple Watch, send the URL to yourself via Messages or Mail and open it from the watch. This is an experimental system web view, not an installed PWA. JavaScript, background refresh and link opening need real-device verification.
+# Watch web demo
+Open the public /watch page from a Messages link on Apple Watch. No region login is required for the isolated page. The main PWA remains authenticated. WatchOS owns the address bar; the page cannot remove it. Larger controls and watch viewport adaptation opt-out improve legibility, but physical testing remains necessary.
 
-## Local demo
-Tap Start demo. The timers and all five actions work locally on synthetic data, without credentials or backend. This is not connected to the phone. The standalone page uses plain HTML, CSS and JavaScript rather than Expo. All timer calculations derive from timestamps; no timer interval is used as a clock. 
-## Connected simulation (protected preview only)
-1. Use a separate disposable Firebase project with Firestore enabled. Configure a restricted server service account via WATCH_FIREBASE_SERVICE_ACCOUNT_JSON, and TTL for watchSimulationRooms.expiresAt. Do not change existing production Firestore rules.
-2. Set WATCH_SIMULATION_ENABLED=true and EXPO_PUBLIC_WATCH_SIMULATION_ENABLED=true in a protected preview only. The API refuses production. Test devices must be authorized to access the preview.
-3. Start a synthetic cardiac arrest session in the preview PWA, tap Forbind Apple Watch, then Del urlink. Send the link to yourself using Messages/Mail. Open that link on the watch. Its session capability is in the URL fragment (not sent as part of HTTP URL); keep it private.
-4. Keep the phone PWA open and online. The watch confirms Gemt på telefon only after durable phone persistence. If the phone is stale or unavailable, the UI indicates it and prevents new actions. Confirm any uncertain events manually against the phone. No background or offline sync.
-5. Close the session or disconnect the watch after the test. Never use real patient data. No production activation, clinical validation, security/retention review or physical device test has been completed.
+Start demo, register simulated events, then Afslut · vis QR. Data is stored on the watch using localStorage where available. No network calls for events, no patient data, no live relay. The page itself requires an initial network load. WebKit may discard local storage or close the page; this is not a reliable clinical recorder.
 
-No native watchOS or iOS target is required; the old SwiftUI prototype is removed.
+On the authenticated phone PWA open Hjertestop → Scan QR fra ur · demo. Open camera, scan the QR, and scan further pages if needed. Camera access may depend on PWA navigation and OS permissions; use Take photo or paste text as fallback. Review before saving. The completed simulation is stored separately from real/active sessions; the last saved watch demo can be opened in the importer. No clinical records are altered. QR codes contain plaintext session start and compact relative timestamps, event types and page metadata, not names, location or patient IDs. Never encode real patient data. Multi-page input is validated and deduplicated; QR is not a signature. Physical camera and watch browser validation, privacy/security and clinical review remain required before any clinical use.
+
+Vendor sources: qrcode-generator (MIT), jsQR (Apache-2.0); license files included. The previous relay remains disabled in production and is not used by this UI.

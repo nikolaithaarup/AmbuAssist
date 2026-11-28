@@ -13,10 +13,6 @@
           "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://portal-staging.synapsestudio.dk https://portal.synapsestudio.dk https://*.googleapis.com; manifest-src 'self'; worker-src 'self' blob:; upgrade-insecure-requests"
         },
         {
-          "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=(self), browsing-topics=()"
-        },
-        {
           "key": "Referrer-Policy",
           "value": "no-referrer"
         },
@@ -66,6 +62,24 @@
         {
           "key": "Service-Worker-Allowed",
           "value": "/"
+        }
+      ]
+    },
+    {
+      "source": "/((?!tools/assessment-tools/cardiac-resus/?$).*)",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(self), browsing-topics=()"
+        }
+      ]
+    },
+    {
+      "source": "/tools/assessment-tools/cardiac-resus",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=(self), browsing-topics=()"
         }
       ]
     }

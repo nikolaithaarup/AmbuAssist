@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 function resolveBuildId() {
@@ -47,3 +47,8 @@ try {
 }
 
 if (exitCode !== 0) process.exit(exitCode);
+// Explicitly include standalone watch assets in static production output.
+for (const name of ["watch.html", "watch.css", "watch.js", "watch-qrcode.js", "watch-qrcode.LICENSE.txt"]) {
+  copyFileSync(resolve("public", name), resolve("dist", name));
+}
+

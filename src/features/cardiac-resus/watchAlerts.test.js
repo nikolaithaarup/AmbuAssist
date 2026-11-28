@@ -16,3 +16,4 @@ test("no stale cues on resume, clock jumps or timer resets",()=>{
  expect(cues(state(239,0,0),state(240,0,240))).toEqual(["cycle"]);
  expect(cues(state(120),state(119))).toEqual([]);
 });
+test("shock and no-shock restart cycle without changing adrenaline; undo restores prior anchor",()=>{const {anchors}=require("../../../public/watch-alerts.js");const events=[[10,"a"],[60,"V"],[95,"P"],[120,"N"]];expect(anchors(events)).toEqual({cycle:120,adr:10});events.pop();expect(anchors(events)).toEqual({cycle:95,adr:10});expect(anchors([[60,"v"],[100,"n"]])).toEqual({cycle:0,adr:null});});

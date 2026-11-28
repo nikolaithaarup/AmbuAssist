@@ -19,5 +19,6 @@
     if(current.adr!==null&&previous.adr===current.adr&&previous.t-current.adr<240&&current.t-current.adr>=240)result.push("adrenaline");
     return result;
   }
-  return {cues:cues,patterns:patterns};
+  function anchors(events){var cycle=0,adr=null;events.forEach(function(e){if(e[1]==="c"||e[1]==="V"||e[1]==="P"||e[1]==="N")cycle=e[0];if(e[1]==="a")adr=e[0];});return {cycle:cycle,adr:adr};}
+  return {cues:cues,patterns:patterns,anchors:anchors};
 }));

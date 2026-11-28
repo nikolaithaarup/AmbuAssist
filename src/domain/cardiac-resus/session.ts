@@ -125,7 +125,7 @@ export function isPrechargeCueActive(
 
 export function getLatestCycleTimerResetEvent(session: ArrestSession): ArrestEvent | null {
   return getEffectiveArrestEvents(session).reduce<ArrestEvent | null>((latest, event) => {
-    if (event.type !== "cycle_timer_reset") return latest;
+    if (event.type !== "cycle_timer_reset" && !((event.type === "shock_delivered" || event.type === "rhythm_check") && event.metadata?.cycleNumberAtReset)) return latest;
     if (!latest) return event;
     return (toTimestamp(event.occurredAt) ?? 0) >= (toTimestamp(latest.occurredAt) ?? 0) ? event : latest;
   }, null);
@@ -330,7 +330,11 @@ export function addShockEvent(
   rhythm: ShockRhythm,
   now: TimeValue,
 ): ArrestSession {
-  return addArrestEvent(session, "shock_delivered", now, undefined, "manual", { shockRhythm: rhythm });
+  return addArrestEvent(session, "shock_delivered", now, undefined, "manual", { shockRhythm: rhythm, cycleNumberAtReset: getCycleDisplayState(session, now).cycleNumber });
+}
+
+export function addNoShockEvent(session: ArrestSession, now: TimeValue): ArrestSession {
+  return addArrestEvent(session, "rhythm_check", now, "Stød ikke afgivet", "manual", { cycleNumberAtReset: getCycleDisplayState(session, now).cycleNumber });
 }
 
 export function addNoteEvent(

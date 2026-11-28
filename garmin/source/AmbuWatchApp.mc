@@ -98,6 +98,7 @@ class ArrestView extends WatchUi.View {
     }
     function onShow() {
         lastTick = null;
+        if(started!=null && ended==null){notice="Genoptaget · kontrollér";}
         timer = new Timer.Timer();
         timer.start(method(:tick), 1000, true);
     }
@@ -154,7 +155,9 @@ class ArrestView extends WatchUi.View {
         if(started==null || ended!=null) {
             started=Time.now().value();sid=newId(); ended=null; events=[]; selected=0; lastTick=null;lastAction=null;lastActionAt=null;notice="";save();
         } else if(confirming) {
-            ended=elapsed(); confirming=false;completedChoice=0; save();
+            var finishAt=elapsed();
+            if(events.size()>0 && finishAt<events[events.size()-1][0]){notice="Kontrollér tid";confirming=false;WatchUi.requestUpdate();return;}
+            ended=finishAt>3600?3600:finishAt; confirming=false;completedChoice=0; save();
         } else if(selected==7) {
             confirming=true;
         } else if(selected==8) {
@@ -203,7 +206,7 @@ class ArrestView extends WatchUi.View {
             line(dc,h*35/100,Graphics.FONT_MEDIUM,ended==null?"Hjertestop":"Afsluttet",Graphics.COLOR_WHITE);
             if(ended!=null){line(dc,h*49/100,Graphics.FONT_SMALL,fmt(ended)+" / "+events.size().format("%d")+" hænd.",Graphics.COLOR_WHITE);}
             line(dc,h*64/100,Graphics.FONT_SMALL,ended==null?"START: ny session":(completedChoice==0?"START: vis QR":"START: ny session"),0xF4C542);
-            if(ended!=null){line(dc,h*76/100,Graphics.FONT_XTINY,"UP/DOWN: skift",Graphics.COLOR_WHITE);}
+            if(ended!=null){line(dc,h*76/100,Graphics.FONT_XTINY,"UP/DOWN: skift",Graphics.COLOR_WHITE);if(notice.length()>0){line(dc,h*83/100,Graphics.FONT_XTINY,notice,Graphics.COLOR_WHITE);}}
             return;
         }
         var t=elapsed(); var a=anchors(); var c=t<a[0]?0:(t-a[0])%120;

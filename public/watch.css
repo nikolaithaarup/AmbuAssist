@@ -26,3 +26,5 @@ main{padding:1px 3px 10px}.timer{display:grid;grid-template-columns:minmax(0,1fr
 .sound-switch input:checked+.sound-switch-track::after{transform:translateX(20px)}
 .sound-switch input:focus-visible+.sound-switch-track{outline:2px solid #fff;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.sound-switch-track,.sound-switch-track::after{transition:none}}
+
+#finish-confirm,#quit-saved-confirm{border:1px solid #303944;border-radius:8px;padding:5px;margin:4px 0}#finish-confirm p,#quit-saved-confirm p{font-size:14px;margin:2px 0 5px}#finish-confirm button,#quit-saved-confirm button{min-height:44px;font-size:clamp(12px,6.6vw,16px)}#finish-confirm #finish-no{margin:0}#setup-status:empty{display:none}#setup-status{font-size:12px;text-align:center}

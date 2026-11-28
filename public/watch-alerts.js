@@ -22,5 +22,7 @@
   }
   function anchors(events){var cycle=0,adr=null;events.forEach(function(e){if(e[1]==="c"||e[1]==="V"||e[1]==="P"||e[1]==="N")cycle=e[0];if(e[1]==="a")adr=e[0];});return {cycle:cycle,adr:adr};}
   function rhythmCode(events,at,action){if(!/^[VPN]$/.test(action))return action;var cycle=anchors(events).cycle;return Math.max(0,at-cycle)%120<=15?action.toLowerCase():action;}
-  return {cues:cues,patterns:patterns,anchors:anchors,rhythmCode:rhythmCode,toneSample:toneSample};
+  var SESSION_LIMIT=3600;
+  function expiryEnd(item,now){if(!item||item.end!==null||now-item.start<SESSION_LIMIT)return null;var last=item.events.length?item.events[item.events.length-1][0]:0;return Math.max(SESSION_LIMIT,last);}
+  return {sessionLimit:SESSION_LIMIT,expiryEnd:expiryEnd,cues:cues,patterns:patterns,anchors:anchors,rhythmCode:rhythmCode,toneSample:toneSample};
 }));

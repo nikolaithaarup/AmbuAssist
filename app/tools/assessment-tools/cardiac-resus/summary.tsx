@@ -57,7 +57,7 @@ export default function CardiacResusSummary() {
     <Background>
       <Screen>
         <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 28 }}>
-          <ToolPageHeader title="Hjertestopoversigt" subtitle={fromWatch ? "Apple Watch · testversion · lokalt gemt" : "Lokalt gemt på denne enhed"} />
+          <ToolPageHeader title="Hjertestopoversigt" subtitle={fromWatch ? "Apple Watch · øvelse" : "Lokalt gemt på denne enhed"} />
           <ToolSurface tone="accent">
             <ToolSectionLabel>Forløb</ToolSectionLabel>
             <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12}}>
@@ -76,7 +76,7 @@ export default function CardiacResusSummary() {
               <View style={{alignItems:"flex-end",gap:3}}><Text style={{color:theme.colors.mutedText,fontSize:11}}>Senest</Text><Text style={{color:theme.colors.text,fontSize:15,fontWeight:"800"}}>{row.last?clock(row.last):"—"}</Text></View>
             </View>)}
             <View style={{flexDirection:"row",justifyContent:"space-between",gap:10}}><Text style={{color:theme.colors.mutedText}}>Rytmetjek uden stød</Text><Text style={{color:theme.colors.text,fontWeight:"900"}}>{handover.noShock.length}</Text></View>
-            <Text style={{color:theme.colors.mutedText,fontSize:12}}>Antal registreringer, ikke doser. Uregistrerede hændelser kan ikke udledes.</Text>
+            <Text style={{color:theme.colors.mutedText,fontSize:12}}>Registreringer, ikke doser.</Text>
           </ToolSurface>
           <ToolSurface>
             <ToolSectionLabel>Overlevering · nøglehændelser</ToolSectionLabel>
@@ -91,7 +91,7 @@ export default function CardiacResusSummary() {
                   <Text style={{ color: theme.colors.text, fontWeight: "900", fontSize: 15, fontVariant: ["tabular-nums"] }}>{formatArrestClock(event.occurredAt)}</Text>
                   <Text style={{ color: theme.colors.accentMuted, fontWeight: "700", fontSize: 12, fontVariant: ["tabular-nums"] }}>{formatArrestMinuteOffset(event.elapsedSeconds)}</Text>
                 </View>
-                <View style={{ flex: 1 }}><Text style={{ color: theme.colors.text, fontWeight: "700", textDecorationLine: corrected ? "line-through" : "none" }}>{formatArrestEventLabel(event)}</Text>{corrected ? <Subtle>Rettet · medregnes ikke</Subtle> : null}{event.note ? <Subtle>{event.note}</Subtle> : null}</View>
+                <View style={{ flex: 1 }}><Text style={{ color: theme.colors.text, fontWeight: "700", textDecorationLine: corrected ? "line-through" : "none" }}>{formatArrestEventLabel(event)}</Text>{corrected ? <Subtle>Rettet · medregnes ikke</Subtle> : null}{event.note && event.note !== "Ur · SIMULATION" ? <Subtle>{event.note.replace(" · Ur · SIMULATION","")}</Subtle> : null}</View>
               </View>
             );})}
           </CollapsibleCard>

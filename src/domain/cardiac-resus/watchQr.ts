@@ -5,7 +5,7 @@ const allowed = new Set(["a","m","v","p","n","c","V","P","N"]);
 function number(s:string):number { if(!/^[0-9a-z]{1,10}$/.test(s)) throw Error("Ugyldig talværdi"); const n=parseInt(s,36); if(!Number.isSafeInteger(n)||n.toString(36)!==s)throw Error("Ugyldig talværdi"); return n; }
 export function parseWatchQr(raw:string):WatchQrPage {
   if(raw.length>220)throw Error("Koden er for stor");
-  const parts=raw.trim().split(":"); if(parts.length!==8||(parts[0]!=="AAW1"&&parts[0]!=="AAW2")||!/^[a-f0-9]{12}$/.test(parts[1]))throw Error("Ikke en AmbuAssist ur-simulationskode");
+  const parts=raw.trim().split(":"); if(parts.length!==8||(parts[0]!=="AAW1"&&parts[0]!=="AAW2")||!/^[a-f0-9]{12}$/.test(parts[1]))throw Error("Ikke en AmbuAssist QR-kode");
   const [start,duration,total,page,pages]=parts.slice(2,7).map(number);
   if(start<1577836800||start>4102444800||duration>86400||total>120||pages!==Math.max(1,Math.ceil(total/10))||page<1||page>pages)throw Error("Ugyldig session");
   const events:[number,WatchCode][]=parts[7]?parts[7].split(",").map(s=>{const action=s.slice(-1);if(!allowed.has(action)||(parts[0]==="AAW1"&&/^[VPN]$/.test(action)))throw Error("Ukendt hændelse");const offset=number(s.slice(0,-1));if(offset>duration)throw Error("Ugyldig hændelsestid");return [offset,action as WatchCode];}):[];
@@ -24,13 +24,13 @@ export function compileWatchQr(pages:WatchQrPage[]):ArrestSession {
   let session={...createArrestSession(start),id:"watch-demo-"+first.id};
   events.forEach(([offset,action],index)=>{
     const at=start+offset*1000;
-    if(action==="c"){const next=addCycleTimerResetEvent(session,at);const generated=next!==session?next.events[next.events.length-1]:addArrestEvent({...session,events:[]},"cycle_timer_reset",at,undefined,"manual",{cycleNumberAtReset:session.events[session.events.length-1]?.cycleNumber??1,timerElapsedSeconds:0}).events[0];session={...session,events:[...session.events,{...generated,id:session.id+"-"+index,note:"Ur · SIMULATION"}]};return;}
+    if(action==="c"){const next=addCycleTimerResetEvent(session,at);const generated=next!==session?next.events[next.events.length-1]:addArrestEvent({...session,events:[]},"cycle_timer_reset",at,undefined,"manual",{cycleNumberAtReset:session.events[session.events.length-1]?.cycleNumber??1,timerElapsedSeconds:0}).events[0];session={...session,events:[...session.events,{...generated,id:session.id+"-"+index}]};return;}
     const code=action.toLowerCase();
     const type:ArrestEventType=code==="a"?"adrenaline_given":code==="m"?"amiodarone_given":code==="n"?"rhythm_check":"shock_delivered";
     const rhythm=code==="v"?"VF" as const:code==="p"?"pVT" as const:undefined;
     const restart=/^[VPN]$/.test(action);
     const metadata=restart||rhythm?{...(rhythm?{shockRhythm:rhythm}:{}),...(restart?{cycleNumberAtReset:getCycleDisplayState(session,at).cycleNumber}: {})}:undefined;
-    const event=addArrestEvent({...session,events:[]},type,at,code==="n"?"Stød ikke afgivet · Ur · SIMULATION":"Ur · SIMULATION","manual",metadata).events[0];
+    const event=addArrestEvent({...session,events:[]},type,at,code==="n"?"Stød ikke afgivet":undefined,"manual",metadata).events[0];
     session={...session,events:[...session.events,{...event,id:session.id+"-"+index}]};
   });
   return endArrestSession(session,start+first.duration*1000);

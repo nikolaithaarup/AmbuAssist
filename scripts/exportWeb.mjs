@@ -23,6 +23,10 @@ const assets = spawnSync(process.execPath, [resolve("scripts", "buildBrandIcons.
 if (assets.error) throw assets.error;
 if (assets.status !== 0) process.exit(assets.status ?? 1);
 
+const audioAssets = spawnSync(process.execPath, [resolve("scripts", "buildWatchAudio.mjs")], { stdio: "inherit" });
+if (audioAssets.error) throw audioAssets.error;
+if (audioAssets.status !== 0) process.exit(audioAssets.status ?? 1);
+
 const buildId = resolveBuildId();
 const versionPath = resolve("public", "version.json");
 const expoCliPath = resolve("node_modules", "expo", "bin", "cli");
@@ -48,7 +52,7 @@ try {
 
 if (exitCode !== 0) process.exit(exitCode);
 // Explicitly include standalone watch assets in static production output.
-for (const name of ["watch.html", "watch.css", "watch.js", "watch-alerts.js", "watch-qrcode.js", "watch-qrcode.LICENSE.txt"]) {
+for (const name of ["watch.html", "watch.css", "watch.js", "watch-alerts.js", "watch-audio.js", "watch-tone-precharge.wav", "watch-tone-cycle.wav", "watch-tone-adrenaline.wav", "watch-qrcode.js", "watch-qrcode.LICENSE.txt"]) {
   copyFileSync(resolve("public", name), resolve("dist", name));
 }
 

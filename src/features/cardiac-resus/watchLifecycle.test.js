@@ -1,0 +1,25 @@
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const alerts=require("../../../public/watch-alerts.js");
+const source=fs.readFileSync(path.resolve(process.cwd(),"public/watch.js"),"utf8");
+const html=fs.readFileSync(path.resolve(process.cwd(),"public/watch.html"),"utf8");
+const key="ambuassist.watch.demo.v2",start=1767268800;
+function harness(item,elapsed=0){
+ let now=(start+elapsed)*1000,seq=0;const jobs=new Map(),nodes={},events={},windowEvents={},store={};
+ if(item)store[key]=JSON.stringify(item);
+ for(const m of html.matchAll(/<[^>]+\bid="([^"]+)"[^>]*>/g)){nodes[m[1]]={hidden:/\bhidden\b/.test(m[0]),textContent:"",style:{},classList:{toggle:jest.fn()},setAttribute:jest.fn()};}
+ const actions=["V","a","P","m","N","c"].map(a=>({getAttribute:()=>a}));
+ const sound={play:jest.fn(),stop:jest.fn()};
+ const document={hidden:false,getElementById:id=>{if(!nodes[id])throw Error("Missing "+id);return nodes[id];},querySelector:()=>({classList:{toggle:jest.fn()}}),querySelectorAll:()=>actions,addEventListener:(n,f)=>events[n]=f};
+ const window={watchAlerts:alerts,createWatchAudio:()=>sound,scrollTo:jest.fn(),addEventListener:(n,f)=>windowEvents[n]=f,qrcode:()=>({addData(){},make(){},createSvgTag(){return "<svg/>";}})};
+ const add=(fn,ms,repeat)=>{const id=++seq;jobs.set(id,{fn,at:now+ms,ms,repeat});return id;};
+ vm.runInNewContext(source,{window,document,Date:{now:()=>now},crypto:{getRandomValues:arr=>arr.fill(1)},localStorage:{getItem:k=>store[k]||null,setItem:(k,v)=>store[k]=v},setInterval:(f,m)=>add(f,m,true),clearInterval:id=>jobs.delete(id),setTimeout:(f,m)=>add(f,m,false),clearTimeout:id=>jobs.delete(id)});
+ return {nodes,sound,jobs,click:id=>nodes[id].onclick.call(nodes[id]),action:a=>actions[["V","a","P","m","N","c"].indexOf(a)].onclick(),log:()=>JSON.parse(store[key]||"null"),jump:t=>{now=(start+t)*1000;},advance:t=>{const end=(start+t)*1000;while(true){const next=[...jobs.entries()].filter(([,j])=>j.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;const [id,j]=next;now=j.at;if(j.repeat)j.at+=j.ms;else jobs.delete(id);j.fn();}now=end;},hide:()=>{document.hidden=true;events.visibilitychange();},wake:()=>{document.hidden=false;events.visibilitychange();},pagehide:()=>windowEvents.pagehide(),pageshow:()=>windowEvents.pageshow()};
+}
+const active=(events=[])=>({id:"abcdef123456",start,end:null,events});
+test("expiry is inclusive and retains legacy events past limit",()=>{expect(alerts.expiryEnd(active(),start+3599)).toBeNull();expect(alerts.expiryEnd(active(),start+3600)).toBe(3600);expect(alerts.expiryEnd(active([[3800,"a"]]),start+4000)).toBe(3800);expect(alerts.expiryEnd({...active(),end:10},start+4000)).toBeNull();});
+test("fresh session stops at deadline, preserves QR and has no scheduled work",()=>{const h=harness();h.click("start");h.advance(10);h.action("a");h.advance(3599);expect(h.log().end).toBeNull();h.advance(3600);expect(h.log()).toMatchObject({end:3600,autoEnded:true,events:[[10,"a"]]});expect(h.nodes.setup.hidden).toBe(false);expect(h.nodes.start.hidden).toBe(false);expect(h.nodes["previous-qr"].hidden).toBe(false);expect(h.jobs.size).toBe(0);const count=h.sound.play.mock.calls.length;h.advance(4000);expect(h.sound.play.mock.calls.length).toBe(count);h.click("previous-qr");expect(h.nodes.raw.value).toContain(":2s0:");});
+test("suspended page stops work and expires on resume, no stale alarm",()=>{const h=harness(active([[20,"a"]]),3500);h.click("resume");h.hide();expect(h.jobs.size).toBe(0);h.pagehide();h.jump(4000);const count=h.sound.play.mock.calls.length;h.wake();h.pageshow();expect(h.log().end).toBe(3600);expect(h.jobs.size).toBe(0);expect(h.sound.play.mock.calls.length).toBe(count);});
+test("expired stored session is completed before showing resume",()=>{const h=harness(active([[20,"a"]]),5000);expect(h.log().end).toBe(3600);expect(h.nodes.resume.hidden).toBe(true);expect(h.nodes["previous-qr"].hidden).toBe(false);expect(h.jobs.size).toBe(0);});
+test("manual exit saves without QR and allows a new session; cancel does not end",()=>{const h=harness();h.click("start");h.advance(20);h.action("V");h.click("finish");h.click("finish-no");expect(h.log().end).toBeNull();h.advance(25);h.click("finish");h.click("finish-home");expect(h.log()).toMatchObject({end:25,events:[[20,"V"]]});expect(h.nodes.export.hidden).toBe(true);expect(h.nodes.setup.hidden).toBe(false);expect(h.jobs.size).toBe(0);h.click("start");expect(h.log().end).toBeNull();expect(h.log().events).toEqual([]);});
+test("unfinished session can be stopped from setup without starting alarms",()=>{const h=harness(active([[20,"a"]]),30);h.click("quit-saved");h.click("quit-saved-no");expect(h.log().end).toBeNull();h.click("quit-saved");h.click("quit-saved-yes");expect(h.log().end).toBe(30);expect(h.sound.play).not.toHaveBeenCalled();expect(h.jobs.size).toBe(0);});
+test("event tap after deadline cannot extend or add to expired log",()=>{const h=harness(active(),3500);h.click("resume");h.jump(3700);h.action("a");expect(h.log()).toMatchObject({end:3600,events:[]});});

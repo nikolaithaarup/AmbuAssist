@@ -1,9 +1,9 @@
-import { type Href, useFocusEffect, useRouter } from "expo-router";
+import { type Href, useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { getCorrectedArrestEventIds, resumeArrestSession, summarizeArrestSession, type ArrestSession } from "../../../../src/domain/cardiac-resus/session";
 import { formatArrestClock, formatArrestEventLabel, formatArrestMinuteOffset } from "../../../../src/features/cardiac-resus/presentation";
-import { getLatestArrestSession, saveActiveArrestSession } from "../../../../src/services/cardiacResusStorage";
+import { getLatestArrestSession, getLatestWatchSession, isWatchTestSession, saveActiveArrestSession } from "../../../../src/services/cardiacResusStorage";
 import { Background } from "../../../../src/ui/Background";
 import { CollapsibleCard } from "../../../../src/ui/CollapsibleCard";
 import { Screen, Subtle, Title } from "../../../../src/ui/Ui";
@@ -12,15 +12,19 @@ import { theme } from "../../../../src/ui/theme";
 
 export default function CardiacResusSummary() {
   const router = useRouter();
+  const { source } = useLocalSearchParams<{ source?: string }>();
+  const fromWatch = source === "watch";
   const [session, setSession] = useState<ArrestSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [resuming, setResuming] = useState(false);
 
   useFocusEffect(useCallback(() => {
     let mounted = true;
-    getLatestArrestSession().then((latest) => { if (mounted) setSession(latest); }).finally(() => { if (mounted) setLoading(false); });
+    setLoading(true);
+    setSession(null);
+    (fromWatch ? getLatestWatchSession() : getLatestArrestSession()).then((latest) => { if (mounted) setSession(latest); }).catch(() => { if (mounted) setSession(null); }).finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
-  }, []));
+  }, [fromWatch]));
 
   if (loading) return <Background><Screen style={{ justifyContent: "center" }}><ActivityIndicator color={theme.colors.accent} /></Screen></Background>;
 
@@ -40,7 +44,7 @@ export default function CardiacResusSummary() {
     ["Hændelser", String(summary.totalRecordedEvents), undefined],
   ] as const;
   const resumeSession = async () => {
-    if (resuming) return;
+    if (resuming || fromWatch || isWatchTestSession(session)) return;
     setResuming(true);
     try {
       await saveActiveArrestSession(resumeArrestSession(session));
@@ -54,7 +58,7 @@ export default function CardiacResusSummary() {
     <Background>
       <Screen>
         <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 28 }}>
-          <ToolPageHeader title="Hjertestopoversigt" subtitle="Lokalt gemt på denne enhed" />
+          <ToolPageHeader title="Hjertestopoversigt" subtitle={fromWatch ? "Apple Watch · testversion · lokalt gemt" : "Lokalt gemt på denne enhed"} />
           <ToolSurface tone="accent">
             <ToolSectionLabel>{"Kl. " + formatArrestClock(session.startedAt) + " – " + formatArrestClock(session.endedAt ?? session.startedAt)}</ToolSectionLabel>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -80,7 +84,7 @@ export default function CardiacResusSummary() {
               </View>
             );})}
           </CollapsibleCard>
-          <ToolActionButton disabled={resuming} label={resuming ? "Genoptager…" : "Genoptag hjertestop"} onPress={() => void resumeSession()} />
+          {fromWatch || isWatchTestSession(session) ? <ToolActionButton tone="secondary" label="Tilbage til Hjertestop" onPress={() => router.replace("/tools/assessment-tools/cardiac-resus" as Href)} /> : <ToolActionButton disabled={resuming} label={resuming ? "Genoptager…" : "Genoptag hjertestop"} onPress={() => void resumeSession()} />}
         </ScrollView>
       </Screen>
     </Background>

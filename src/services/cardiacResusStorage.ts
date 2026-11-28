@@ -113,7 +113,7 @@ export async function getActiveArrestSession(): Promise<ArrestSession | null> {
 }
 
 export async function saveActiveArrestSession(session: ArrestSession): Promise<void> {
-  if (session.status !== "active") throw new Error("Only active sessions can be saved as drafts");
+  if (session.status !== "active" || isWatchTestSession(session)) throw new Error("Only active clinical sessions can be saved as drafts");
   await AsyncStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(session));
 }
 
@@ -145,7 +145,7 @@ export async function clearActiveArrestSession(): Promise<void> {
 export type EndedSessionSaveResult = { activeDraftRemoved: boolean };
 
 export async function saveEndedArrestSession(session: ArrestSession): Promise<EndedSessionSaveResult> {
-  if (session.status !== "ended") throw new Error("Only ended sessions can be saved as latest sessions");
+  if (session.status !== "ended" || isWatchTestSession(session)) throw new Error("Only ended clinical sessions can be saved as latest sessions");
   await AsyncStorage.setItem(LATEST_SESSION_KEY, JSON.stringify(session));
   try {
     await clearActiveArrestSession();
@@ -158,4 +158,20 @@ export async function saveEndedArrestSession(session: ArrestSession): Promise<En
 export async function getLatestArrestSession(): Promise<ArrestSession | null> {
   const session = parseStoredArrestSession(await AsyncStorage.getItem(LATEST_SESSION_KEY));
   return session?.status === "ended" ? session : null;
+}
+
+// Watch imports are deliberately separate from the active/latest clinical records.
+const WATCH_SESSION_KEY = "ambuassist.watch.last-simulation.v1";
+export function isWatchTestSession(session: ArrestSession): boolean {
+  return /^watch-demo-[a-f0-9]{12}$/.test(session.id);
+}
+export async function getLatestWatchSession(): Promise<ArrestSession | null> {
+  const session = parseStoredArrestSession(await AsyncStorage.getItem(WATCH_SESSION_KEY));
+  return session && session.status === "ended" && isWatchTestSession(session) ? session : null;
+}
+export async function saveLatestWatchSession(session: ArrestSession): Promise<void> {
+  if (!isWatchTestSession(session) || session.status !== "ended") throw new Error("Only completed watch test sessions can be imported");
+  const valid = parseStoredArrestSession(JSON.stringify(session));
+  if (!valid) throw new Error("Invalid watch session");
+  await AsyncStorage.setItem(WATCH_SESSION_KEY, JSON.stringify(valid));
 }

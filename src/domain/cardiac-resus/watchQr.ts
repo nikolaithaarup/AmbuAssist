@@ -24,7 +24,7 @@ export function compileWatchQr(pages:WatchQrPage[]):ArrestSession {
   let session={...createArrestSession(start),id:"watch-demo-"+first.id};
   events.forEach(([offset,action],index)=>{
     const at=start+offset*1000;
-    if(action==="c"){const next=addCycleTimerResetEvent(session,at);if(next!==session)session={...next,events:[...next.events.slice(0,-1),{...next.events[next.events.length-1],id:session.id+"-"+index,note:"Ur · SIMULATION"}]};return;}
+    if(action==="c"){const next=addCycleTimerResetEvent(session,at);const generated=next!==session?next.events[next.events.length-1]:addArrestEvent({...session,events:[]},"cycle_timer_reset",at,undefined,"manual",{cycleNumberAtReset:session.events[session.events.length-1]?.cycleNumber??1,timerElapsedSeconds:0}).events[0];session={...session,events:[...session.events,{...generated,id:session.id+"-"+index,note:"Ur · SIMULATION"}]};return;}
     const type:ArrestEventType=action==="a"?"adrenaline_given":action==="m"?"amiodarone_given":action==="n"?"rhythm_check":"shock_delivered";
     const metadata=action==="v"?{shockRhythm:"VF" as const}:action==="p"?{shockRhythm:"pVT" as const}:undefined;
     const event=addArrestEvent({...session,events:[]},type,at,action==="n"?"Stød ikke afgivet · Ur · SIMULATION":"Ur · SIMULATION","manual",metadata).events[0];

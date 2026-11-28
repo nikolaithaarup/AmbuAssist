@@ -1,20 +1,13 @@
-# AmbuAssist Watch — simulation-only preview
+# AmbuAssist miniature web interface
+No native app is needed. Open /watch on the deployed PWA origin. On Apple Watch, send the URL to yourself via Messages or Mail and open it from the watch. This is an experimental system web view, not an installed PWA. JavaScript, background refresh and link opening need real-device verification.
 
-This is an independent watchOS client, not an iOS application. The existing PWA is unchanged unless explicitly enabled in a non-production build. The source may be present on main without activating the feature in production.
+## Local demo
+Tap Start demo. The timers and all five actions work locally on synthetic data, without credentials or backend. This is not connected to the phone. The standalone page uses plain HTML, CSS and JavaScript rather than Expo. All timer calculations derive from timestamps; no timer interval is used as a clock. 
+## Connected simulation (protected preview only)
+1. Use a separate disposable Firebase project with Firestore enabled. Configure a restricted server service account via WATCH_FIREBASE_SERVICE_ACCOUNT_JSON, and TTL for watchSimulationRooms.expiresAt. Do not change existing production Firestore rules.
+2. Set WATCH_SIMULATION_ENABLED=true and EXPO_PUBLIC_WATCH_SIMULATION_ENABLED=true in a protected preview only. The API refuses production. Test devices must be authorized to access the preview.
+3. Start a synthetic cardiac arrest session in the preview PWA, tap Forbind Apple Watch, then Del urlink. Send the link to yourself using Messages/Mail. Open that link on the watch. Its session capability is in the URL fragment (not sent as part of HTTP URL); keep it private.
+4. Keep the phone PWA open and online. The watch confirms Gemt på telefon only after durable phone persistence. If the phone is stale or unavailable, the UI indicates it and prevents new actions. Confirm any uncertain events manually against the phone. No background or offline sync.
+5. Close the session or disconnect the watch after the test. Never use real patient data. No production activation, clinical validation, security/retention review or physical device test has been completed.
 
-## Try the interface without a backend
-Install the watch-only app as described in step 3 below. On the watch tap **Prøv lokal demo**. Timers start immediately and all five registration actions can be tried with synthetic data; these events stay in the demo UI and never enter the phone log. No URL, pairing code, or backend is needed. The preview URL is remembered after the first successful paired connection.
-
-## Setup
-1. Use a separate disposable Firebase project with Firestore enabled. Create a restricted server service account, set WATCH_FIREBASE_SERVICE_ACCOUNT_JSON only as a server-side secret in a private preview environment, and enable Firestore TTL for watchSimulationRooms.expiresAt. Do not change the existing application's Firestore rules.
-2. Set WATCH_SIMULATION_ENABLED=true and EXPO_PUBLIC_WATCH_SIMULATION_ENABLED=true only on a protected/private Vercel preview. The API refuses production regardless of the flag. Preview protection must allow authorized test devices to reach the API; do not disable protection publicly without adding proper server-side authentication/rate limiting.
-3. On macOS, create a new Xcode watchOS App project with Watch-only selected, SwiftUI lifecycle, watchOS 10+ deployment target. Replace the generated app source with AmbuAssistWatch/AmbuAssistWatchApp.swift, select your signing team and unique bundle ID, and build to a simulator or paired watch. There is deliberately no iOS target. An Xcode project, signing configuration and App Store distribution are not included.
-4. On the preview PWA start a synthetic cardiac arrest session. Select Forbind Apple Watch, enter the preview HTTPS origin and displayed code on the watch. Keep the phone PWA open and online. Only synthetic test sessions.
-5. Tap and confirm a performed action. The watch must show Gemt på telefon only after the phone persists the event to its local session. It displays pending or unavailable otherwise. Stød ikke givet records a rhythm-check event with explicit note, not a delivered shock. VF/pVT metadata is retained. Closing the host panel attempts to delete the relay room; stale rooms expire after two hours, with TTL cleanup configured separately.
-
-## Scope and limitations
-- The relay is Internet-dependent, foreground polling only, not WatchConnectivity. The watch displays time locally from the last snapshot; stale time is labelled and actions are disabled when connection is stale. The PWA remains the source of truth and works locally without this feature.
-- The relay uses a randomly generated 80-bit room capability and a separate 256-bit owner capability. No patient identity, notes, or full session is uploaded. This is not a production security design: add server-side authenticated host creation, throttling, device binding, stronger pairing UX and audited retention before considering release.
-- In-flight events near session end, network loss, process termination, phone lock, duplicate physical taps, concurrent phone/watch entries, time skew, retries after app restart, and retention need further testing and hardening. The pending watch command is held in memory only. No background timing/haptics guarantees. No treatment decisions or control.
-- This branch is not a clinically validated medical product. Use simulated data only. Before clinical use, complete security/privacy, clinical safety and regulatory review, and physical device validation.
-- Run npm run typecheck and npm test -- --runInBand in a clean checkout. Compile with Xcode and test the full preview flow. Neither signing nor the backend has been provisioned by this source change.
+No native watchOS or iOS target is required; the old SwiftUI prototype is removed.

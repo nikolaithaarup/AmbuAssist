@@ -22,6 +22,15 @@ export function WatchPreviewPanel({ session, apply }: { session: ArrestSession; 
   const [room, setRoom] = useState<Room | null>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const shareWatchLink = async (code: string) => {
+    if (Platform.OS !== "web") return;
+    const url = window.location.origin + "/watch#" + code;
+    try {
+      if (navigator.share) await navigator.share({ title: "AmbuAssist · ur simulation", url });
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(url); setStatus("Link kopieret · send det til dit ur"); }
+      else setStatus("Kopiér linket nedenfor");
+    } catch { setStatus("Del linket nedenfor manuelt"); }
+  };
   const current = useRef({ session, apply });
   current.current = { session, apply };
   const mounted = useRef(true);
@@ -63,6 +72,8 @@ export function WatchPreviewPanel({ session, apply }: { session: ArrestSession; 
     <Text style={{ color: theme.colors.mutedText }}>Kun testdata. Telefonen skal være åben og online.</Text>
     {room ? <>
       <Text selectable style={{ color: theme.colors.text, fontSize: 16, fontWeight: "800" }}>{room.code.toUpperCase().match(/.{1,4}/g)?.join(" ")}</Text>
+      <Pressable onPress={() => void shareWatchLink(room.code)}><Text style={{ color: theme.colors.accent, fontWeight: "800" }}>Del urlink</Text></Pressable>
+      <Text selectable style={{ color: theme.colors.mutedText }}>{Platform.OS === "web" ? window.location.origin + "/watch#" + room.code : ""}</Text>
       <Pressable onPress={() => { setRoom(null); setStatus("Afbrudt"); }}><Text style={{ color: theme.colors.accent }}>Afbryd ur</Text></Pressable>
     </> : <Pressable disabled={busy} onPress={() => void connect()}><Text style={{ color: theme.colors.accent, fontWeight: "800" }}>{busy ? "Forbinder…" : "Forbind Apple Watch"}</Text></Pressable>}
     {status ? <Text style={{ color: theme.colors.mutedText }}>{status}</Text> : null}

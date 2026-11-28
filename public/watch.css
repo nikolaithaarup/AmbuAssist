@@ -26,3 +26,12 @@ main{padding:1px 3px 10px}.timer{display:grid;grid-template-columns:minmax(0,1fr
 .sound-switch input:checked+.sound-switch-track::after{transform:translateX(20px)}
 .sound-switch input:focus-visible+.sound-switch-track{outline:2px solid #fff;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.sound-switch-track,.sound-switch-track::after{transition:none}}
+
+/* Opt-in round layout for Wear OS browsers; same HTML and session engine. */
+html.round-watch main{max-width:100%;padding:12px 13% 24px}
+html.round-watch .timer-cell strong{font-size:clamp(20px,12vw,36px)}
+html.round-watch #actions button,html.round-watch .secondary-actions button{font-size:clamp(11px,5.5vw,17px);min-height:44px;overflow-wrap:anywhere}
+html.round-watch #setup h1{font-size:18px}
+html.round-watch #qr{max-width:100%}
+html.round-watch #undo-toast{left:12%;right:12%;bottom:12%;}
+html.round-watch .session-footer{flex-wrap:wrap;justify-content:center}

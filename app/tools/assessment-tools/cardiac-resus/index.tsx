@@ -8,6 +8,7 @@ import {
   inspectActiveArrestSession,
   saveActiveArrestSession,
 } from "../../../../src/services/cardiacResusStorage";
+import { WatchQrImport } from "../../../../src/features/cardiac-resus/WatchQrImport";
 import { Background } from "../../../../src/ui/Background";
 import { ActionOverlay } from "../../../../src/features/cardiac-resus/ActionOverlay";
 import {
@@ -146,6 +147,7 @@ export default function CardiacResusLanding() {
                   ))}
                 </View>
               ) : null}
+              <WatchQrImport />
               {hasLatestSession ? (
                 <Pressable accessibilityRole="link" onPress={() => router.push("/tools/assessment-tools/cardiac-resus/summary" as Href)} style={({ pressed }) => ({ alignSelf: "center", minHeight: 44, justifyContent: "center", opacity: pressed ? 0.65 : 1 })}>
                   <Text style={{ color: theme.colors.accentMuted, fontWeight: "700" }}>Seneste session</Text>

@@ -24,6 +24,8 @@ import {
 } from "../../../../src/domain/cardiac-resus/session";
 import { formatArrestClock, formatArrestEventLabel, formatArrestMinuteOffset, formatElapsed, VISIBLE_EVENT_BUTTONS, type EventButtonCategory } from "../../../../src/features/cardiac-resus/presentation";
 import { MinuteRuler } from "../../../../src/features/cardiac-resus/MinuteRuler";
+import { applyWatchCommand, type WatchCommand } from "../../../../src/domain/cardiac-resus/watchPreview";
+import { WatchPreviewPanel } from "../../../../src/features/cardiac-resus/WatchPreviewPanel";
 import { ActionOverlay } from "../../../../src/features/cardiac-resus/ActionOverlay";
 import { createSerializedArrestSessionWriter, getActiveArrestSession, saveEndedArrestSession } from "../../../../src/services/cardiacResusStorage";
 import { Background } from "../../../../src/ui/Background";
@@ -130,6 +132,22 @@ export default function ActiveCardiacResusSession() {
     saveWriter.save(updated).catch(() => setActionError(failureMessage));
     hapticToolOpen();
     return true;
+  };
+
+  const applyRemoteWatchCommand = async (command: WatchCommand): Promise<"saved" | "rejected"> => {
+    const current = sessionRef.current;
+    if (!current || current.status !== "active" || ending) return "rejected";
+    const updated = applyWatchCommand(current, command, Date.now());
+    if (updated === current) {
+      if (!current.events.some(event => event.id === "watch-" + command.id)) return "rejected";
+      // Retry the durable write before acknowledging a retried command.
+      await saveWriter.save(current);
+      return "saved";
+    }
+    sessionRef.current = updated;
+    setSession(updated);
+    await saveWriter.save(updated);
+    return "saved";
   };
 
   const recordEvent = (type: ArrestEventType) => {
@@ -263,6 +281,7 @@ export default function ActiveCardiacResusSession() {
     <Background>
       <Screen>
         <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 28 }}>
+          {!ending && session.status === "active" ? <WatchPreviewPanel session={session} apply={applyRemoteWatchCommand} /> : null}
           <ResponsiveColumns>
             <ResponsiveColumn>
               <Pressable accessibilityRole="button" accessibilityLabel="Justér HLR-cyklustimer" onPress={() => openTimerAdjustment("cycleReset")} style={({ pressed }) => ({ opacity: pressed ? 0.78 : 1 })}>

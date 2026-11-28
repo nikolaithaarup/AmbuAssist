@@ -4,3 +4,30 @@ const raw=(id="123456789abc",events="0a,2m,3v,4n",count="4")=>["AAW1",id,(176726
 test("compiles timestamps and counts without counting non-shocks",()=>{const p=parseWatchQr(raw());const s=compileWatchQr([p]);expect(s.status).toBe("ended");expect(summarizeArrestSession(s)).toMatchObject({adrenalineCount:1,amiodaroneCount:1,shockCount:1,durationSeconds:10});expect(s.events[2].elapsedSeconds).toBe(2);});
 test("duplicate scans are idempotent and mixed sessions rejected",()=>{const p=parseWatchQr(raw());expect(addWatchQrPage([p],p)).toHaveLength(1);expect(()=>addWatchQrPage([p],parseWatchQr(raw("aaaaaaaaaaaa")))).toThrow();});
 test("rejects unknown events and times after finish",()=>{expect(()=>parseWatchQr(raw(undefined,"0z","1"))).toThrow();expect(()=>parseWatchQr(raw(undefined,"ba","1"))).toThrow();});
+
+import jsQR from "../../vendor/jsQR";
+const qrGenerator = require("../../../public/watch-qrcode.js");
+test("actual QR pixels round-trip through the phone decoder",()=>{
+ const data=raw(undefined,"0a,2m,3v,4n,5p,6c","6");
+ const qr=qrGenerator(0,"M");qr.addData(data,"Byte");qr.make();
+ const modules=qr.getModuleCount(),scale=5,size=(modules+8)*scale;
+ const rgba=new Uint8ClampedArray(size*size*4).fill(255);
+ for(let y=0;y<modules;y++)for(let x=0;x<modules;x++)if(qr.isDark(y,x)){
+   for(let dy=0;dy<scale;dy++)for(let dx=0;dx<scale;dx++){
+     const i=(((y+4)*scale+dy)*size+(x+4)*scale+dx)*4;rgba[i]=rgba[i+1]=rgba[i+2]=0;
+   }
+ }
+ const decoded=jsQR(rgba,size,size);
+ expect(decoded?.data).toBe(data);
+ const session=compileWatchQr([parseWatchQr(decoded!.data)]);
+ expect(summarizeArrestSession(session)).toMatchObject({adrenalineCount:1,amiodaroneCount:1,shockCount:2,shockVfCount:1,shockPvtCount:1});
+ expect(session.events.some(e=>e.type==="cycle_timer_reset")).toBe(true);
+});
+test("multipart scans reconstruct the complete log in chronological order",()=>{
+ const id="123456789abc",start=(1767268800).toString(36);
+ const p1=parseWatchQr(["AAW1",id,start,"k","b","1","2","0a,1v,2n,3c,4m,5p,6c,7a,8n,9c"].join(":"));
+ const p2=parseWatchQr(["AAW1",id,start,"k","b","2","2","aa"].join(":"));
+ const pages=addWatchQrPage(addWatchQrPage([],p2),p1);
+ expect(compileWatchQr(pages).events.filter(e=>e.source==="manual")).toHaveLength(11);
+ expect(()=>compileWatchQr([p1])).toThrow();
+});

@@ -25,6 +25,8 @@ import {
   parseStoredArrestSession,
   saveActiveArrestSession,
   saveEndedArrestSession,
+  getLatestWatchSession,
+  saveLatestWatchSession,
 } from "./cardiacResusStorage";
 
 const ACTIVE_KEY = "ambuassist.cardiac-resus.active.v1";
@@ -87,6 +89,21 @@ describe("CardiacResus storage", () => {
       "session_started", "adrenaline_given", "cycle_timer_reset", "adrenaline_timer_reset",
     ]);
     expect(parsed?.events[2].metadata).toEqual({ cycleNumberAtReset: 1 });
+  });
+
+  test("watch test import leaves active and latest clinical sessions untouched", async () => {
+    const original = createArrestSession("2026-07-12T10:00:00.000Z");
+    await saveEndedArrestSession(endArrestSession(original, "2026-07-12T10:04:00.000Z"));
+    await saveActiveArrestSession(original);
+    const activeBefore = mockStorage.get(ACTIVE_KEY), latestBefore = mockStorage.get(LATEST_KEY);
+    const watch = {...endArrestSession(original, "2026-07-12T10:05:00.000Z"), id:"watch-demo-123456789abc"};
+    await saveLatestWatchSession(watch);
+    expect((await getLatestWatchSession())?.id).toBe(watch.id);
+    expect(mockStorage.get(ACTIVE_KEY)).toBe(activeBefore);
+    expect(mockStorage.get(LATEST_KEY)).toBe(latestBefore);
+    await expect(saveEndedArrestSession(watch)).rejects.toThrow();
+    await expect(saveActiveArrestSession({...watch,status:"active"})).rejects.toThrow();
+    await expect(saveLatestWatchSession(endArrestSession(original, "2026-07-12T10:05:00.000Z"))).rejects.toThrow();
   });
 
   test("serialized writer cannot let an older slow save overwrite a newer session", async () => {

@@ -15,3 +15,6 @@ Start/Fortsæt uses the standard AmbuAssist labels. All six action buttons recor
 
 ## Compact watch view and access
 Yellow HLR timer and blue adrenaline timer, no visible text labels (accessible names retained); total time below main actions. Blue adrenaline, purple amiodarone, yellow VF/pVT buttons. All event buttons remain direct tap and undo. The phone Hjertestop menu exposes Brug Apple Watch (share/copy permanent URL) and Scan QR-kode (opens scanner; photo/text fallbacks). watchOS has no supported web API to remotely open its web viewer. Send the static link to yourself once in Messages and reuse it. If camera permissions are blocked by the SPA entry document, reopen the dedicated cardiac route before requesting the camera. All test data remains separate.
+
+## PWA summary integration
+After scanning all pages and reviewing, Gem og vis oversigt opens the normal Hjertestopoversigt route in watch-test mode. The latest imported watch session is available from the scanner. It is separately persisted, marked as a test, and cannot resume into or overwrite a clinical session. No cloud data or live synchronisation. The watch action rows are VF/adrenaline, pVT/amiodarone, no shock/new cycle, then finish and a total-time footer with alarm settings.

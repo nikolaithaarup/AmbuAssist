@@ -12,3 +12,6 @@ Foreground-only cues at 105s and 120s of each HLR cycle, and once at 240s after 
 
 ## Quick registration
 Start/Fortsæt uses the standard AmbuAssist labels. All six action buttons record immediately; VF and pVT are explicit choices on the main screen. The most recent entry can be undone for two seconds, including restoration of the derived timers. The same action is guarded against accidental double taps within 800 ms. Undo expires on page hide, session finish or a newer registration. A small test-version notice remains and imports stay isolated from clinical records. Finishing and deleting still require confirmation.
+
+## Compact watch view and access
+Yellow HLR timer and blue adrenaline timer, no visible text labels (accessible names retained); total time below main actions. Blue adrenaline, purple amiodarone, yellow VF/pVT buttons. All event buttons remain direct tap and undo. The phone Hjertestop menu exposes Brug Apple Watch (share/copy permanent URL) and Scan QR-kode (opens scanner; photo/text fallbacks). watchOS has no supported web API to remotely open its web viewer. Send the static link to yourself once in Messages and reuse it. If camera permissions are blocked by the SPA entry document, reopen the dedicated cardiac route before requesting the camera. All test data remains separate.

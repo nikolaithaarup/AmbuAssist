@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>AmbuAssist · Ur</title>
+<link rel="stylesheet" href="/watch.css">
+<script defer src="/watch.js"></script>
+</head>
+<body>
+<main>
+<header><span>AmbuAssist</span><span>SIMULATION</span></header>
+<section id="setup">
+<h1>Hjertestop · ur</h1>
+<p>Afprøv urvisningen uden telefon.</p>
+<button id="demo" class="yellow">Start demo</button>
+<form id="pair">
+<label for="code">Kode fra telefon</label>
+<input id="code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="25">
+<button type="submit">Forbind</button>
+</form>
+<p id="setup-status" role="status"></p>
+<noscript>Urets webvisning understøtter ikke JavaScript.</noscript>
+</section>
+<section id="session" hidden>
+<div id="status" role="status" class="status">Lokal demo</div>
+<div class="primary"><small>HLR-cyklus</small><strong id="cycle">00:00</strong><div class="track"><div id="progress"></div></div></div>
+<div class="secondary"><span>Total <b id="total">00:00</b></span><span>Adr. <b id="adrenaline">–</b></span></div>
+<div id="actions" class="buttons">
+<button data-action="adrenaline" class="blue">Adrenalin</button>
+<button data-action="amiodarone" class="blue">Amiodaron</button>
+<button id="shock" class="yellow">Stød</button>
+<button data-action="no_shock">Intet stød</button>
+</div>
+<div id="shock-options" class="buttons" hidden>
+<button data-action="shock_vf" class="yellow">VF</button>
+<button data-action="shock_pvt" class="yellow">pVT</button>
+<button id="cancel-shock" class="wide">Annuller</button>
+</div>
+<div id="confirm" hidden>
+<p id="confirm-label"></p>
+<div class="buttons"><button id="confirm-yes" class="yellow">Registrér</button><button id="confirm-no">Annuller</button></div>
+</div>
+<div id="receipt" role="status" aria-live="polite"></div>
+<button id="retry" hidden>Prøv igen</button>
+<button id="exit" class="exit">Afslut urvisning</button>
+</section>
+</main>
+</body>
+</html>

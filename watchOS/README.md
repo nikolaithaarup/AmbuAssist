@@ -9,3 +9,6 @@ Vendor sources: qrcode-generator (MIT), jsQR (Apache-2.0); license files include
 
 ## Simulation alarms
 Foreground-only cues at 105s and 120s of each HLR cycle, and once at 240s after a logged adrenaline event. Visual cue remains based on timestamp. Sounds are enabled by the Start/Fortsæt gesture if Web Audio is available; the Alarmer section has toggles and a Test alarm button. Vibration is feature-detected and disabled where unavailable. Actual output, volume, silent mode, sleep and background behavior need physical testing. No stale audio is replayed after a suspended page, and alarms stop when hidden or ended. No clinical alarm guarantee.
+
+## Quick registration
+Start/Fortsæt uses the standard AmbuAssist labels. All six action buttons record immediately; VF and pVT are explicit choices on the main screen. The most recent entry can be undone for two seconds, including restoration of the derived timers. The same action is guarded against accidental double taps within 800 ms. Undo expires on page hide, session finish or a newer registration. A small test-version notice remains and imports stay isolated from clinical records. Finishing and deleting still require confirmation.

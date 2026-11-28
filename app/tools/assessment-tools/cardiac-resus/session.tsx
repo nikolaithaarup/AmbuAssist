@@ -8,6 +8,7 @@ import {
   addCycleTimerResetEvent,
   addNoteEvent,
   addShockEvent,
+  addNoShockEvent,
   correctLatestManualArrestEvent,
   endArrestSession,
   endArrestSessionWithOutcome,
@@ -167,6 +168,10 @@ export default function ActiveCardiacResusSession() {
       (current) => addShockEvent(current, rhythm, new Date()),
       "Hændelsen kunne ikke gemmes lokalt.",
     )) setDialog(null);
+  };
+
+  const recordNoShock = () => {
+    if (commitSessionUpdate((current) => addNoShockEvent(current, new Date()), "Hændelsen kunne ikke gemmes lokalt.")) setDialog(null);
   };
 
   const saveNote = () => {
@@ -383,8 +388,7 @@ export default function ActiveCardiacResusSession() {
           <ActionOverlay>
             {dialog === "shock" ? (
               <>
-                <Title style={{ fontSize: 21 }}>Stød afgivet</Title>
-                <Text style={{ color: theme.colors.text, lineHeight: 21 }}>Vælg den rytme, som brugeren registrerer for stødet.</Text>
+                <Title style={{ fontSize: 21 }}>Rytmetjek / stød</Title>
                 <View style={{ flexDirection: "row", gap: 10 }}>
                   {(["VF", "pVT"] as const).map((rhythm) => (
                     <Pressable key={rhythm} onPress={() => recordShockRhythm(rhythm)} style={({ pressed }) => ({ flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1, borderColor: "#F4C542", backgroundColor: "#F4C542", opacity: pressed ? 0.65 : 1 })}>
@@ -392,6 +396,7 @@ export default function ActiveCardiacResusSession() {
                     </Pressable>
                   ))}
                 </View>
+                <Pressable onPress={recordNoShock} style={{ minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: "#526778" }}><Text style={{color:"#fff",fontWeight:"900"}}>Intet stød</Text></Pressable>
                 <Pressable onPress={() => setDialog(null)} style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}><Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>Annuller</Text></Pressable>
               </>
             ) : dialog === "note" ? (

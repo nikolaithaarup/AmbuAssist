@@ -5,6 +5,7 @@ import {
   addAdrenalineTimerResetEvent,
   addCycleTimerResetEvent,
   addShockEvent,
+  addNoShockEvent,
   addNoteEvent,
   createArrestSession,
   correctLatestManualArrestEvent,
@@ -176,7 +177,7 @@ describe("CardiacResus session utilities", () => {
   test.each(["VF", "pVT"] as const)("stores and formats a %s shock", (rhythm) => {
     const session = addShockEvent(createArrestSession(START), rhythm, "2026-07-12T10:01:00.000Z");
     const shock = session.events.at(-1)!;
-    expect(shock.metadata).toEqual({ shockRhythm: rhythm });
+    expect(shock.metadata).toMatchObject({ shockRhythm: rhythm, cycleNumberAtReset: 1 });
     expect(formatArrestEventLabel(shock)).toBe(`Stød afgivet · ${rhythm}`);
     const summary = summarizeArrestSession(session);
     expect(summary.shockCount).toBe(1);
@@ -397,3 +398,5 @@ describe("Whole-minute cardiac time adjustments", () => {
     expect(adjustManualArrestEventMinute(endArrestSession(session, now), original.id, 1, now)).toHaveProperty("status", "ended");
   });
 });
+
+test("shock and explicit no-shock reset HLR without resetting adrenaline or inflating counts",()=>{let s=addArrestEvent(createArrestSession("2026-07-12T10:00:00Z"),"adrenaline_given","2026-07-12T10:00:10Z");s=addShockEvent(s,"VF","2026-07-12T10:01:00Z");expect(getCycleDisplayState(s,"2026-07-12T10:01:15Z").elapsedInCycleSeconds).toBe(15);s=addNoShockEvent(s,"2026-07-12T10:02:00Z");expect(getCycleDisplayState(s,"2026-07-12T10:02:05Z").elapsedInCycleSeconds).toBe(5);expect(getSecondsSinceAdrenalineTimerAnchor(s,"2026-07-12T10:02:05Z")).toBe(115);expect(summarizeArrestSession(s).shockCount).toBe(1);s=correctLatestManualArrestEvent(s,"2026-07-12T10:02:06Z");expect(getCycleDisplayState(s,"2026-07-12T10:02:06Z").elapsedInCycleSeconds).toBe(66);});

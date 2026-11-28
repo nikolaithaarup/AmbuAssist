@@ -18,3 +18,5 @@ Yellow HLR timer and blue adrenaline timer, no visible text labels (accessible n
 
 ## PWA summary integration
 After scanning all pages and reviewing, Gem og vis oversigt opens the normal Hjertestopoversigt route in watch-test mode. The latest imported watch session is available from the scanner. It is separately persisted, marked as a test, and cannot resume into or overwrite a clinical session. No cloud data or live synchronisation. The watch action rows are VF/adrenaline, pVT/amiodarone, no shock/new cycle, then finish and a total-time footer with alarm settings.
+
+Start is primary on launch unless an active session exists; a previous completed QR is accessible separately and archived when starting anew. New VF/pVT/no-shock events restart HLR automatically and undo restores prior anchor. AAW2 supports new uppercase reset events; AAW1 historical logs are still accepted without retroactively changing timer semantics. Phone shock dialog also supports explicit no-shock.

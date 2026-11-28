@@ -132,3 +132,14 @@ export function getCardiacLandingSummary(
     outcomeOccurredAt: outcomeEvent?.occurredAt ?? null,
   };
 }
+
+export function getArrestHandover(session: ArrestSession) {
+  const effective = [...getEffectiveArrestEvents(session)].sort((a,b)=>Date.parse(a.occurredAt)-Date.parse(b.occurredAt));
+  const byType = (type: ArrestEventType) => effective.filter(e=>e.type===type);
+  const last = (events: ArrestEvent[]) => events.at(-1) ?? null;
+  const shocks=byType("shock_delivered"), adrenaline=byType("adrenaline_given"), amiodarone=byType("amiodarone_given");
+  const noShock=byType("rhythm_check").filter(e=>e.note?.startsWith("Stød ikke afgivet"));
+  const outcome=last(effective.filter(e=>e.type==="rosc"||e.type==="mors"));
+  const relevant=effective.filter(e=>["shock_delivered","adrenaline_given","amiodarone_given","rhythm_check","airway_event","rosc","mors","transport_decision","physician_instruction","free_note"].includes(e.type));
+  return {shocks,adrenaline,amiodarone,noShock,outcome,firstShock:shocks[0]??null,lastShock:last(shocks),lastAdrenaline:last(adrenaline),lastAmiodarone:last(amiodarone),relevant};
+}

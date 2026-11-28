@@ -31,3 +31,5 @@ test("multipart scans reconstruct the complete log in chronological order",()=>{
  expect(compileWatchQr(pages).events.filter(e=>e.source==="manual")).toHaveLength(11);
  expect(()=>compileWatchQr([p1])).toThrow();
 });
+
+test("AAW2 preserves shock and no-shock cycle anchors without extra registrations",()=>{const data=raw(undefined,"0a,2V,3P,4N","4").replace("AAW1","AAW2");const s=compileWatchQr([parseWatchQr(data)]);expect(s.events.filter(e=>e.metadata?.cycleNumberAtReset)).toHaveLength(3);expect(summarizeArrestSession(s)).toMatchObject({shockCount:2,adrenalineCount:1,totalRecordedEvents:4});expect(()=>parseWatchQr(data.replace("AAW2","AAW1"))).toThrow();});

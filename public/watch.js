@@ -2,7 +2,8 @@
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id);}, labels={a:"Adrenalin givet",m:"Amiodaron givet",v:"Stød · VF",p:"Stød · pVT",n:"Stød ikke givet",c:"Ny HLR-cyklus"};
-var log=null,selected=null,page=0,codes=[],key="ambuassist.watch.demo.v2",maxEvents=120;
+var log=null,page=0,codes=[],key="ambuassist.watch.demo.v2",maxEvents=120;
+var undoEntry=null,undoUntil=0,undoTimer=null,lastTapAction=null,lastTapAt=0;
 var audio=null,previousAlert=null,activeOscillators=[],vibrationAvailable=typeof navigator.vibrate==="function";
 $("vibrate-enabled").checked=vibrationAvailable;$("vibrate-enabled").disabled=!vibrationAvailable;
 function audioStatus(){ $("alarm-status").textContent=($("sound-enabled").checked?(audio&&audio.state==="running"?"Lyd klar · test på uret":"Lyd ikke bekræftet · tryk Test alarm"):"Lyd slået fra")+". "+(vibrationAvailable?"Vibration: test på enheden.":"Vibration ikke understøttet."); }
@@ -16,8 +17,11 @@ if(vibrationAvailable&&$("vibrate-enabled").checked){try{var pulses=[];kinds.for
 $("sound-enabled").onchange=function(){if(this.checked)unlockAudio();else{stopSound();audioStatus();}};$("vibrate-enabled").onchange=function(){if(!this.checked)stopVibration();};$("test-alarm").onclick=function(){unlockAudio().then(function(){signal(["cycle"]);});};audioStatus();
 function valid(x){return x&&/^[a-f0-9]{12}$/.test(x.id)&&Number.isSafeInteger(x.start)&&x.start>0&&Array.isArray(x.events)&&x.events.length<=maxEvents&&x.events.every(function(e,i){return Array.isArray(e)&&Number.isInteger(e[0])&&e[0]>=0&&e[0]<=86400&&!!labels[e[1]]&&(!i||e[0]>=x.events[i-1][0]);})&&(x.end===null||(Number.isInteger(x.end)&&x.end>=0&&x.end<=86400&&(!x.events.length||x.end>=x.events[x.events.length-1][0])));}
 function save(){try{localStorage.setItem(key,JSON.stringify(log));return true;}catch(e){return false;}}
-function receipt(t){$("receipt").textContent=t;}
-function show(id){["setup","session","export"].forEach(function(k){$(k).hidden=k!==id;});try{window.scrollTo(0,0);}catch(e){}}
+function receipt(t){$("receipt").textContent=t; $("receipt").hidden=!t;}
+function clearUndo(){if(undoTimer!==null)clearTimeout(undoTimer);undoTimer=null;undoEntry=null;undoUntil=0;$("undo-toast").hidden=true;}
+function offerUndo(entry){clearUndo();undoEntry=entry;undoUntil=Date.now()+2000;$("undo-label").textContent=labels[entry[1]];$("undo-toast").hidden=false;undoTimer=setTimeout(clearUndo,2000);}
+function undoRecent(){if(!undoEntry||Date.now()>=undoUntil||!log||log.end!==null||log.events[log.events.length-1]!==undoEntry){clearUndo();return;}log.events.pop();clearUndo();lastTapAction=null;lastTapAt=0;previousAlert=null;receipt(save()?"":"Kun i hukommelsen · hold siden åben");render();}
+function show(id){clearUndo();["setup","session","export"].forEach(function(k){$(k).hidden=k!==id;});try{window.scrollTo(0,0);}catch(e){}}
 function sec(){return Math.max(0,Math.floor(Date.now()/1000)-log.start);}
 function fmt(n){n=Math.max(0,Math.floor(n));return ("0"+Math.floor(n/60)).slice(-Math.max(2,String(Math.floor(n/60)).length))+":"+("0"+n%60).slice(-2);}
 function render(){if(!log||log.end!==null||$("session").hidden)return;var t=sec(),cycle=0,adr=null;log.events.forEach(function(e){if(e[1]==="c")cycle=e[0];if(e[1]==="a")adr=e[0];});var c=Math.max(0,t-cycle)%120;
@@ -25,19 +29,25 @@ var state={t:t,cycle:cycle,adr:adr,hidden:document.hidden===true,wall:Date.now()
 if(window.watchAlerts)signal(window.watchAlerts.cues(previousAlert,state));previousAlert=state;
 var cycleDue=t-cycle>=120&&c<10,pre=c>=105,adrDue=adr!==null&&t-adr>=240;
 var messages=[];if(pre)messages.push("15 sek. til rytmetjek");if(cycleDue)messages.push("HLR-cyklus slut");if(adrDue)messages.push("Adrenalin · kontrollér tid");$("timer-alert").textContent=messages.join(" · ");$("timer-alert").hidden=!messages.length;document.querySelector(".timer").classList.toggle("precharge",pre||cycleDue);$("cycle").textContent=fmt(c);$("total").textContent=fmt(t);$("adrenaline").textContent=adr===null?"–":fmt(t-adr);$("progress").style.width=c/120*100+"%";}
-function reset(){selected=null;$("actions").hidden=false;$("shock-options").hidden=true;$("confirm").hidden=true;}
-function start(){previousAlert=null;unlockAudio();var bytes=new Uint8Array(6);try{crypto.getRandomValues(bytes);}catch(e){$("setup-status").textContent="Sikker tilfældighed er ikke tilgængelig.";return;}var id=Array.prototype.map.call(bytes,function(b){return ("0"+b.toString(16)).slice(-2);}).join("");log={id:id,start:Math.floor(Date.now()/1000),end:null,events:[]};var saved=save();reset();show("session");receipt(saved?"":"Kun i hukommelsen · hold siden åben");render();}
-function choose(a){if(!log||log.end!==null||!labels[a])return;selected=a;$("actions").hidden=true;$("shock-options").hidden=true;$("confirm-label").textContent=labels[a]+"?";$("confirm").hidden=false;}
-function record(){if(!selected||!log||log.end!==null)return;var a=selected;reset();if(log.events.length>=maxEvents){receipt("Log fuld · afslut og scan");return;}var t=sec();if(t>86400||(log.events.length&&t<log.events[log.events.length-1][0])){receipt("Urets tid ændret · registrering afvist");return;}log.events.push([t,a]);receipt((save()?"Demo · ":"Kun i hukommelse · ")+labels[a]);render();}
+function reset(){clearUndo();$("finish-confirm").hidden=true;}
+function start(){lastTapAction=null;lastTapAt=0;previousAlert=null;unlockAudio();var bytes=new Uint8Array(6);try{crypto.getRandomValues(bytes);}catch(e){$("setup-status").textContent="Sikker tilfældighed er ikke tilgængelig.";return;}var id=Array.prototype.map.call(bytes,function(b){return ("0"+b.toString(16)).slice(-2);}).join("");log={id:id,start:Math.floor(Date.now()/1000),end:null,events:[]};var saved=save();reset();show("session");receipt(saved?"":"Kun i hukommelsen · hold siden åben");render();}
+function record(a){
+ if(!log||log.end!==null||!Object.prototype.hasOwnProperty.call(labels,a)||!$("finish-confirm").hidden)return;
+ var now=Date.now(),t=sec();
+ if(lastTapAction===a&&now-lastTapAt>=0&&now-lastTapAt<800)return;
+ if(log.events.length>=maxEvents){receipt("Log fuld · afslut og scan");return;}
+ if(t>86400||(log.events.length&&t<log.events[log.events.length-1][0])){receipt("Urets tid ændret · registrering afvist");return;}
+ var entry=[t,a];log.events.push(entry);lastTapAction=a;lastTapAt=now;
+ receipt(save()?"":"Kun i hukommelsen · hold siden åben");offerUndo(entry);render();
+}
 function buildCodes(){var count=Math.max(1,Math.ceil(log.events.length/10)),arr=[];for(var i=0;i<count;i++){var e=log.events.slice(i*10,(i+1)*10).map(function(x){return x[0].toString(36)+x[1];}).join(",");arr.push(["AAW1",log.id,log.start.toString(36),log.end.toString(36),log.events.length.toString(36),(i+1).toString(36),count.toString(36),e].join(":"));}return arr;}
 function draw(){var value=codes[page];$("raw").value=value;$("page-info").textContent=(page+1)+"/"+codes.length+" · "+log.events.length+" hændelser";$("pages").hidden=codes.length<=1;$("prev").disabled=page===0;$("next").disabled=page===codes.length-1;$("qr").textContent="";$("export-error").textContent="";try{var q=window.qrcode(0,"M");q.addData(value,"Byte");q.make();$("qr").innerHTML=q.createSvgTag(4,16);}catch(e){$("export-error").textContent="QR kunne ikke vises. Brug tekstkoden.";} }
 function exportLog(){codes=buildCodes();page=0;show("export");draw();}
-try{var old=JSON.parse(localStorage.getItem(key)||"null");if(valid(old)){log=old;$("start").hidden=true;$("resume").hidden=false;$("resume").textContent=log.end===null?"Fortsæt demo":"Vis seneste QR";}}catch(e){}
+try{var old=JSON.parse(localStorage.getItem(key)||"null");if(valid(old)){log=old;$("start").hidden=true;$("resume").hidden=false;$("resume").textContent=log.end===null?"Fortsæt":"Vis seneste QR";}}catch(e){}
 $("start").onclick=start;$("resume").onclick=function(){if(!log)return;if(log.end!==null)exportLog();else{previousAlert=null;unlockAudio();reset();show("session");render();}};
-$("shock").onclick=function(){$("actions").hidden=true;$("shock-options").hidden=false;};
-$("cancel").onclick=reset;$("no").onclick=reset;Array.prototype.forEach.call(document.querySelectorAll("[data-action]"),function(b){b.onclick=function(){choose(b.getAttribute("data-action"));};});$("yes").onclick=record;
-$("undo").onclick=function(){if(!log||log.end!==null||!log.events.length)return;if(!window.confirm("Fortryd seneste registrering?"))return;log.events.pop();receipt(save()?"Seneste fjernet":"Kun i hukommelsen");render();};
+Array.prototype.forEach.call(document.querySelectorAll("[data-action]"),function(b){b.onclick=function(){record(b.getAttribute("data-action"));};});
+$("undo").onclick=undoRecent;
 $("finish").onclick=function(){reset();$("finish-confirm").hidden=false;};$("finish-no").onclick=function(){$("finish-confirm").hidden=true;};$("finish-yes").onclick=function(){if(!log||log.end!==null)return;var t=sec();if(t>86400||(log.events.length&&t<log.events[log.events.length-1][0])){receipt("Ugyldig sluttid · kontrollér ur");return;}log.end=t;previousAlert=null;stopSound();stopVibration();save();$("finish-confirm").hidden=true;exportLog();};
 $("prev").onclick=function(){if(page>0){page--;draw();}};$("next").onclick=function(){if(page+1<codes.length){page++;draw();}};$("restart").onclick=function(){$("restart-confirm").hidden=false;};$("restart-no").onclick=function(){$("restart-confirm").hidden=true;};$("restart-yes").onclick=function(){try{localStorage.removeItem(key);}catch(e){}log=null;$("restart-confirm").hidden=true;$("start").hidden=false;$("resume").hidden=true;show("setup");};
-setInterval(render,250);document.addEventListener("visibilitychange",function(){previousAlert=null;if(document.hidden){stopSound();stopVibration();}render();});
+setInterval(render,250);document.addEventListener("visibilitychange",function(){previousAlert=null;if(document.hidden){clearUndo();stopSound();stopVibration();}else if(undoEntry&&Date.now()>=undoUntil)clearUndo();render();});
 }());

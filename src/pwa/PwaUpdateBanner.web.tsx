@@ -2,19 +2,21 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { theme } from "../ui/theme";
 
 type PwaUpdateBannerProps = {
+  isDa: boolean;
   updating: boolean;
+  failed: boolean;
   onUpdate: () => void;
   onDismiss: () => void;
 };
 
 /** Prominent update prompt, shown only when the manager confirms a safe route. */
-export function PwaUpdateBanner({ updating, onUpdate, onDismiss }: PwaUpdateBannerProps) {
+export function PwaUpdateBanner({ isDa, updating, failed, onUpdate, onDismiss }: PwaUpdateBannerProps) {
   return (
     <Modal
       visible
       transparent
       animationType="fade"
-      onRequestClose={onDismiss}
+      onRequestClose={updating ? () => undefined : onDismiss}
     >
       <View
         testID="pwa-update-modal"
@@ -22,30 +24,30 @@ export function PwaUpdateBanner({ updating, onUpdate, onDismiss }: PwaUpdateBann
         style={[styles.backdrop, { backdropFilter: "blur(12px)" } as never]}
       >
         <View style={styles.dialog}>
-          <Text accessibilityRole="header" style={styles.title}>Ny version klar</Text>
+          <Text accessibilityRole="header" style={styles.title}>{isDa ? "Ny version klar" : "New version ready"}</Text>
           <Text style={styles.description}>
-            Opdatér AmbuAssist for at få den nyeste version.
+            {failed ? (isDa ? "Opdateringen mislykkedes. Prøv igen." : "Update failed. Please try again.") : (isDa ? "Opdatér AmbuAssist for at få den nyeste version." : "Update AmbuAssist to get the latest version.")}
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Opdatér AmbuAssist"
+            accessibilityLabel={isDa ? "Opdatér AmbuAssist" : "Update AmbuAssist"}
             accessibilityState={{ disabled: updating }}
             disabled={updating}
             onPress={onUpdate}
             style={({ pressed }) => [styles.action, { opacity: pressed || updating ? 0.72 : 1 }]}
           >
             <Text style={styles.actionText}>
-              {updating ? "Opdaterer…" : "Opdatér nu"}
+              {updating ? (isDa ? "Opdaterer…" : "Updating…") : failed ? (isDa ? "Prøv igen" : "Try again") : (isDa ? "Opdatér nu" : "Update now")}
             </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Senere"
+            accessibilityLabel={isDa ? "Senere" : "Later"}
             disabled={updating}
             onPress={onDismiss}
             style={styles.dismiss}
           >
-            <Text style={styles.dismissText}>Senere</Text>
+            <Text style={styles.dismissText}>{isDa ? "Senere" : "Later"}</Text>
           </Pressable>
         </View>
       </View>
@@ -94,7 +96,7 @@ const styles = StyleSheet.create({
   action: {
     minHeight: 52,
     borderRadius: theme.radii.control,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: theme.colors.headingAccent,
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 20,

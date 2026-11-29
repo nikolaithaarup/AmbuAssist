@@ -9,7 +9,7 @@ describe("AmbuAssist PWA update banner", () => {
     let renderer;
     act(() => {
       renderer = TestRenderer.create(
-        <PwaUpdateBanner updating={false} onUpdate={update} onDismiss={dismiss} />,
+        <PwaUpdateBanner isDa failed={false} updating={false} onUpdate={update} onDismiss={dismiss} />,
       );
     });
     const root = renderer.root;
@@ -26,13 +26,22 @@ describe("AmbuAssist PWA update banner", () => {
     act(() => renderer.unmount());
   });
 
+  test("offers a retry in English when the update fails", () => {
+    let renderer;
+    act(() => { renderer = TestRenderer.create(<PwaUpdateBanner isDa={false} failed updating={false} onUpdate={jest.fn()} onDismiss={jest.fn()} />); });
+    expect(renderer.root.findByProps({ accessibilityLabel: "Update AmbuAssist" }).props.disabled).toBe(false);
+    expect(renderer.root.findByProps({ accessibilityLabel: "Later" }).props.disabled).toBe(false);
+    expect(renderer.root.findAll(node => node.props.children === "Try again").length).toBeGreaterThan(0);
+    act(() => renderer.unmount());
+  });
+
   test("disables the update and dismiss actions while reloading", () => {
     const update = jest.fn();
     const dismiss = jest.fn();
     let renderer;
     act(() => {
       renderer = TestRenderer.create(
-        <PwaUpdateBanner updating onUpdate={update} onDismiss={dismiss} />,
+        <PwaUpdateBanner isDa failed={false} updating onUpdate={update} onDismiss={dismiss} />,
       );
     });
     const root = renderer.root;

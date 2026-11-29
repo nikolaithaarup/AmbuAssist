@@ -11,7 +11,7 @@ export function parsePwaVersion(value: unknown): PwaVersion | null {
 }
 
 export function isSafePwaUpdatePath(pathname: string): boolean {
-  return pathname === "/" || pathname === "/home";
+  return pathname === "/" || pathname === "/home" || pathname === "/home/";
 }
 
 export function shouldApplyPwaUpdate({
@@ -36,14 +36,19 @@ export function shouldApplyPwaUpdate({
 export async function fetchAvailablePwaBuildId(
   fetcher: typeof fetch = fetch,
 ): Promise<string | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetcher(`/version.json?t=${Date.now()}`, {
       cache: "no-store",
+      signal: controller.signal,
       headers: { Accept: "application/json" },
     });
     if (!response.ok) return null;
     return parsePwaVersion(await response.json())?.buildId ?? null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timeout);
   }
 }

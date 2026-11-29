@@ -165,6 +165,19 @@ describe("Home responsive mobile layout", () => {
     expect(root.findByProps({ testID: "ambu-home-menu" }).props.style.alignSelf).toBe("center");
   });
 
+  test("keeps the tab bar rounded and responsive to actual safe-area width", () => {
+    const root = renderHome();
+    const bar = root.findByProps({testID:"ambu-bottom-navigation"});
+    expect(bar.props.style.borderRadius).toBe(24);
+    expect(bar.props.style.width).toBe("100%");
+    expect(bar.props.style.maxWidth).toBe(560);
+    for (const width of [260, 320, 390, 430, 560]) {
+      act(()=>bar.props.onLayout({nativeEvent:{layout:{width}}}));
+      const settings = root.findAllByType(Text).find(node=>node.props.children==="Indstillinger" && node.props.numberOfLines===2);
+      expect(settings.props.style.fontSize).toBe(width<340?10:11);
+    }
+  });
+
   test("opens real home, favourites, settings and contact tabs", () => {
     const root = renderHome();
     const tab = (label) => root.findAll(node => node.props.accessibilityRole === "tab" && node.props.accessibilityLabel === label && typeof node.props.onPress === "function")[0];

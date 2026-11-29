@@ -15,7 +15,7 @@ const num = (v: unknown): v is number => typeof v === "number" && Number.isFinit
 function parseSnapshot(v: unknown): Snapshot | null {
   if (!object(v) || !num(v.startedAt) || !num(v.cycleAnchor) || !num(v.cycleDuration) ||
       v.cycleDuration < 1 || v.cycleDuration > 600 || !(v.adrenalineAnchor === null || num(v.adrenalineAnchor))) return null;
-  return { startedAt: v.startedAt, cycleAnchor: v.cycleAnchor, cycleDuration: v.cycleDuration, adrenalineAnchor: v.adrenalineAnchor };
+  return { startedAt: v.startedAt, cycleAnchor: v.cycleAnchor, cycleDuration: v.cycleDuration, adrenalineAnchor: typeof v.adrenalineAnchor === "number" ? v.adrenalineAnchor : null };
 }
 function database() {
   const name = "ambuassist-watch-simulation";

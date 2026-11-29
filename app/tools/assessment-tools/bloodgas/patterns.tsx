@@ -32,8 +32,8 @@ export default function PatternsPage() {
 
   const values = useMemo(() => parseBloodGasFormValues(form), [form]);
   const formSummary = useMemo(() => getFormSummary(form), [form]);
-  const patternCodes = useMemo(() => findBloodGasPatterns(values), [values]);
-  const infectionCodes = useMemo(() => findInfectionPatterns(values, false, false), [values]);
+  const patternCodes = useMemo(() => findBloodGasPatterns(values).filter(code => !["bg_pattern_hypoxemia", "bg_pattern_low_so2", "bg_pattern_hhs", "bg_pattern_dehydration"].includes(code)), [values]);
+  const infectionCodes = useMemo(() => findInfectionPatterns(values, false, false).filter(code => code !== "bg_infection_stress_hyperglycemia"), [values]);
   const patterns = patternCodes.map((code) => t(code as Key));
   const infection = infectionCodes.map((code) => t(code as Key));
   const acidBase = patternCodes.filter((code) => /acidosis|dka/.test(code)).map((code) => t(code as Key));
@@ -78,6 +78,9 @@ export default function PatternsPage() {
               {concise.length ? concise.map((item, index) => <Text key={`${item}-${index}`} style={{ color: theme.colors.text, lineHeight: 21 }}>• {item}</Text>) : <Subtle>{isDa ? "Ingen mønstre fundet ud fra indtastede præcise værdier. Det udelukker ikke sygdom." : "No patterns found from the entered exact values. This does not exclude illness."}</Subtle>}
             </View>
 
+            <ResultSection label={isDa ? "Supplér efter klinisk behov" : "Consider further assessment"}>
+              <Text style={{ color: theme.colors.mutedText, lineHeight: 20 }}>{isDa ? "Sammenhold med ABCDE, vitalparametre, anamnese og udvikling. Overvej blodketoner ved mistanke om hyperglykæmisk krise, og følg lokale retningslinjer." : "Correlate with ABCDE, vital signs, history and clinical progression. Consider blood ketones when hyperglycaemic crisis is suspected, and follow local protocols."}</Text>
+            </ResultSection>
             <CollapsibleCard title={isDa ? "Syre-base" : "Acid-base"}>
               <ResultSection label={isDa ? "Fund" : "Findings"}>{acidBase.length ? acidBase.map((item, i) => <Text key={i} style={{ color: theme.colors.mutedText, lineHeight: 20 }}>• {item}</Text>) : <Subtle>{isDa ? "Ingen tydelige syre-base-mønstre." : "No clear acid-base patterns."}</Subtle>}</ResultSection>
             </CollapsibleCard>

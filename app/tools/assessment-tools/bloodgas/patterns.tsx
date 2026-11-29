@@ -59,7 +59,7 @@ export default function PatternsPage() {
         <ResponsiveColumn>
           <View style={{ gap: 12 }}>
             <VgasScanner isDa={isDa} form={form} onConfirm={confirmed => { setForm(current => applyConfirmedScan(current, confirmed)); setSubmitted(false); }} onReviewState={pending => { setReviewPending(pending); setSubmitted(false); }} />
-            {!reviewPending && <><GroupedBloodGasInput values={form} onChange={onChange} isDa={isDa} />
+            {!reviewPending && <><GroupedBloodGasInput values={form} onChange={onChange} isDa={isDa} excludeCrp />
             <BloodGasInputCard values={form} onChange={onChange} fields={["crp"]} title="CRP" /></> }
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               <Text style={{ color: theme.colors.accentMuted, fontWeight: "700" }}>{isDa ? `${formSummary.entered} indtastet` : `${formSummary.entered} entered`}</Text>

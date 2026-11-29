@@ -1,6 +1,8 @@
 import { useRouter } from "expo-router";
 import { ScrollView, View } from "react-native";
 import { BloodGasPageHeader } from "../../../../src/features/bloodgas/BloodGasPresentation";
+import { useSettings } from "../../../../src/state/settings";
+import { Platform } from "react-native";
 import { useT } from "../../../../src/i18n/useT";
 import { Background } from "../../../../src/ui/Background";
 import { NavigationCard } from "../../../../src/ui/NavigationCard";
@@ -15,6 +17,8 @@ const TOOLS = [
 export default function BloodGasPage() {
   const router = useRouter();
   const { t } = useT();
+  const { settings } = useSettings();
+  const scanAvailable = Platform.OS === "web" && process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW === "1";
 
   return (
     <Background>
@@ -25,7 +29,7 @@ export default function BloodGasPage() {
             {TOOLS.map((tool) => (
               <NavigationCard
                 key={tool.path}
-                title={tool.path.endsWith("/patterns") ? "VGAS / CRP" : t(tool.titleKey)}
+                title={tool.path.endsWith("/patterns") ? (scanAvailable ? (settings.language === "da" ? "VGAS / CRP · Scan eller indtast" : "Blood gas / CRP · Scan or enter") : "VGAS / CRP") : t(tool.titleKey)}
                 compact
                 onPress={() => router.push(tool.path)}
               />

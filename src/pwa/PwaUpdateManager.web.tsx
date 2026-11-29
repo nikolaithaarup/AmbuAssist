@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "expo-router";
-import { getActiveArrestSession } from "../services/cardiacResusStorage";
+import { inspectActiveArrestSession } from "../services/cardiacResusStorage";
+import { useSettings } from "../state/settings";
 import { PwaUpdateBanner } from "./PwaUpdateBanner.web";
 import {
   CURRENT_PWA_BUILD_ID,
@@ -9,105 +10,124 @@ import {
   shouldApplyPwaUpdate,
 } from "./update";
 
-const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+const UPDATE_CHECK_INTERVAL_MS = 60 * 1000;
 
 export default function PwaUpdateManager() {
   const pathname = usePathname();
+  const { settings } = useSettings();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const checkingRef = useRef(false);
+  const applyingRef = useRef(false);
+  const mountedRef = useRef(false);
   const [availableBuildId, setAvailableBuildId] = useState<string | null>(null);
   const [dismissedBuildId, setDismissedBuildId] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const safeNow = useCallback(() => (
+    isSafePwaUpdatePath(pathnameRef.current) &&
+    isSafePwaUpdatePath(window.location.pathname) &&
+    document.visibilityState === "visible"
+  ), []);
 
   const checkForUpdate = useCallback(async () => {
-    if (checkingRef.current || !isSafePwaUpdatePath(pathname)) return;
+    if (checkingRef.current || applyingRef.current || !safeNow() || !navigator.onLine) return;
     checkingRef.current = true;
     try {
       const buildId = await fetchAvailablePwaBuildId();
+      if (!mountedRef.current || !safeNow()) return;
       if (!buildId) return;
       if (buildId === CURRENT_PWA_BUILD_ID) {
         setAvailableBuildId(null);
         return;
       }
-
-      // Never offer a reload while there is a locally recorded active arrest.
-      const hasActiveArrestSession = Boolean(await getActiveArrestSession());
-      setAvailableBuildId(
-        shouldApplyPwaUpdate({
-          availableBuildId: buildId,
-          pathname,
-          hasActiveArrestSession,
-        })
-          ? buildId
-          : null,
-      );
+      const { session, corrupted } = await inspectActiveArrestSession();
+      if (!mountedRef.current || !safeNow()) return;
+      setAvailableBuildId(shouldApplyPwaUpdate({
+        availableBuildId: buildId,
+        pathname: pathnameRef.current,
+        hasActiveArrestSession: Boolean(session) || corrupted,
+      }) ? buildId : null);
     } catch {
-      // An unavailable session store is not proof that it is safe to reload.
-      setAvailableBuildId(null);
+      if (mountedRef.current) setAvailableBuildId(null);
     } finally {
       checkingRef.current = false;
     }
-  }, [pathname]);
+  }, [safeNow]);
 
   useEffect(() => {
-    void checkForUpdate();
-    const onOnline = () => void checkForUpdate();
-    const onPageShow = () => void checkForUpdate();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void checkForUpdate();
-    };
-    window.addEventListener("online", onOnline);
-    window.addEventListener("pageshow", onPageShow);
-    document.addEventListener("visibilitychange", onVisible);
-    const interval = window.setInterval(() => void checkForUpdate(), UPDATE_CHECK_INTERVAL_MS);
+    mountedRef.current = true;
+    const onResume = () => void checkForUpdate();
+    window.addEventListener("online", onResume);
+    window.addEventListener("pageshow", onResume);
+    window.addEventListener("focus", onResume);
+    document.addEventListener("visibilitychange", onResume);
+    const interval = window.setInterval(onResume, UPDATE_CHECK_INTERVAL_MS);
+    onResume();
     return () => {
+      mountedRef.current = false;
       window.clearInterval(interval);
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("pageshow", onPageShow);
-      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onResume);
+      window.removeEventListener("pageshow", onResume);
+      window.removeEventListener("focus", onResume);
+      document.removeEventListener("visibilitychange", onResume);
     };
   }, [checkForUpdate]);
 
-  const applyUpdate = useCallback(async () => {
-    if (!availableBuildId || updating || !isSafePwaUpdatePath(pathname)) return;
-    setUpdating(true);
-    try {
-      // Re-check immediately before the user-triggered reload. No automatic
-      // refresh, no storage clearing and no interrupted clinical workflow.
-      const currentBuildId = await fetchAvailablePwaBuildId();
-      if (!currentBuildId || currentBuildId === CURRENT_PWA_BUILD_ID) {
-        setAvailableBuildId(null);
-        return;
-      }
+  useEffect(() => {
+    // Returning to Home immediately checks again, rather than waiting for the timer.
+    setAvailableBuildId(null);
+    setFailed(false);
+    void checkForUpdate();
+  }, [pathname, checkForUpdate]);
 
-      const hasActiveArrestSession = Boolean(await getActiveArrestSession());
+  const applyUpdate = useCallback(async () => {
+    if (!availableBuildId || applyingRef.current || !safeNow()) return;
+    applyingRef.current = true;
+    setUpdating(true);
+    setFailed(false);
+    try {
+      const buildId = await fetchAvailablePwaBuildId();
+      if (!mountedRef.current || !safeNow()) return;
+      if (!buildId) { setFailed(true); return; }
+      if (buildId === CURRENT_PWA_BUILD_ID) { setAvailableBuildId(null); return; }
+      const { session, corrupted } = await inspectActiveArrestSession();
+      // Re-check the actual current route after asynchronous work, never a stale closure.
+      if (!mountedRef.current || !safeNow()) return;
       if (!shouldApplyPwaUpdate({
-        availableBuildId: currentBuildId,
-        pathname,
-        hasActiveArrestSession,
+        availableBuildId: buildId,
+        pathname: pathnameRef.current,
+        hasActiveArrestSession: Boolean(session) || corrupted,
       })) {
         setAvailableBuildId(null);
         return;
       }
-
+      // HTML is network-loaded; immutable JS bundles use fingerprinted URLs.
+      // Never clear storage or reload automatically on a worker change.
       window.location.reload();
     } catch {
-      // Stay on the current version if the network or local storage fails.
-      setAvailableBuildId(null);
+      if (mountedRef.current) setFailed(true);
     } finally {
-      setUpdating(false);
+      applyingRef.current = false;
+      if (mountedRef.current) setUpdating(false);
     }
-  }, [availableBuildId, pathname, updating]);
+  }, [availableBuildId, safeNow]);
 
-  const showBanner =
-    isSafePwaUpdatePath(pathname) &&
-    availableBuildId !== null &&
-    availableBuildId !== dismissedBuildId;
+  const showBanner = isSafePwaUpdatePath(pathname) &&
+    availableBuildId !== null && availableBuildId !== dismissedBuildId;
 
   return showBanner ? (
     <PwaUpdateBanner
+      isDa={settings.language === "da"}
       updating={updating}
+      failed={failed}
       onUpdate={() => void applyUpdate()}
-      onDismiss={() => setDismissedBuildId(availableBuildId)}
+      onDismiss={() => {
+        if (applyingRef.current) return;
+        setDismissedBuildId(availableBuildId);
+        setFailed(false);
+      }}
     />
   ) : null;
 }

@@ -311,7 +311,7 @@ export default function Home() {
           ))}
         </View>
       ) : null}
-      {tab === "favourites" ? (
+      {(tab === "favourites" || (tab === "home" && favouriteTools.length > 0)) ? (
         <>
           <HomeSectionHeader
             title={settings.language === "da" ? "Favoritter" : "Favourites"}
@@ -329,7 +329,7 @@ export default function Home() {
       {HOME_TOOLS.map((tool) => renderTool(tool))}</>}
       {tab === "settings" && <><HomeSectionHeader title={settings.language === "da" ? "Indstillinger" : "Settings"} /><Subtle>{settings.language === "da" ? "Sprog" : "Language"}</Subtle><View style={{flexDirection:"row",gap:10}}>{(["da","en"] as const).map(language=><LanguageButton key={language} language={language} selected={settings.language===language} compact onPress={()=>setLanguage(language)}/>)}</View></>}
 
-      {tab === "settings" && <><View style={{ height: 8 }} />
+      {(tab === "home" || tab === "settings") && <><View style={{ height: 8 }} />
       <HomeSectionHeader title="App & support" />
       <NavigationCard
         compact

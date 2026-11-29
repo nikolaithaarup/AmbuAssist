@@ -8,14 +8,23 @@ export function parseNumber(value: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-export type FieldValidation = "empty" | "invalid" | "implausible" | "valid";
+export type FieldValidation = "empty" | "invalid" | "implausible" | "valid" | "bounded";
+
+/** A measurement limit is evidence of a bound, not an exact observation. */
+export function parseMeasurementBound(raw: string): { operator: "<" | ">"; value: number } | undefined {
+  const match = raw.trim().match(/^([<>])\s*(.+)$/);
+  if (!match) return undefined;
+  const value = parseNumber(match[2]);
+  return value === undefined ? undefined : { operator: match[1] as "<" | ">", value };
+}
 
 export function validateBloodGasField(key: keyof BloodGasFormValues, raw: string): FieldValidation {
   if (!raw.trim()) return "empty";
-  const value = parseNumber(raw);
+  const bound = parseMeasurementBound(raw);
+  const value = bound?.value ?? parseNumber(raw);
   if (value === undefined) return "invalid";
   const { min, max } = VGAS_FIELDS[key].plausible;
-  return value < min || value > max ? "implausible" : "valid";
+  return value < min || value > max ? "implausible" : bound ? "bounded" : "valid";
 }
 
 export function makeEmptyBloodGasFormValues(): BloodGasFormValues {

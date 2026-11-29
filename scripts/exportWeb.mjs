@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, copyFileSync, cpSync } from "node:fs";
 import { resolve } from "node:path";
 
 function resolveBuildId() {
@@ -26,6 +26,18 @@ if (assets.status !== 0) process.exit(assets.status ?? 1);
 const audioAssets = spawnSync(process.execPath, [resolve("scripts", "buildWatchAudio.mjs")], { stdio: "inherit" });
 if (audioAssets.error) throw audioAssets.error;
 if (audioAssets.status !== 0) process.exit(audioAssets.status ?? 1);
+
+// Production exposes the de-identified scanner test workflow only; scanned data cannot trigger clinical assessment.
+if (process.env.VERCEL_ENV === "production") {
+  process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW = "1";
+} else if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feat/vgas-camera-review") {
+  process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW = "1";
+}
+if (process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW === "1") {
+  const ocr = spawnSync(process.execPath, [resolve("scripts", "prepareVgasOcr.mjs")], { stdio: "inherit" });
+  if (ocr.error) throw ocr.error;
+  if (ocr.status !== 0) process.exit(ocr.status ?? 1);
+}
 
 const buildId = resolveBuildId();
 const versionPath = resolve("public", "version.json");
@@ -56,3 +68,7 @@ for (const name of ["watch.html", "watch.css", "watch.js", "watch-alerts.js", "w
   copyFileSync(resolve("public", name), resolve("dist", name));
 }
 
+
+if (process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW === "1") {
+  cpSync(resolve("public", "vgas-ocr"), resolve("dist", "vgas-ocr"), { recursive: true });
+}

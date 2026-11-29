@@ -31,6 +31,12 @@ describe("compact VGAS entry", () => {
     expect(renderer.root.findAllByType(Text).some((node) => node.props.children === "Kontrollér værdien og enheden")).toBe(true);
   });
 
+  test("shows every VGAS field without expanding groups in the unified workspace", () => {
+    let renderer;
+    act(() => { renderer = TestRenderer.create(<GroupedBloodGasInput values={makeEmptyBloodGasFormValues()} onChange={jest.fn()} isDa flat excludeCrp />); });
+    expect(renderer.root.findAllByType(TextInput)).toHaveLength(16);
+  });
+
   test("shows common acid-base values first and progressively discloses other groups", () => {
     let renderer;
     act(() => {

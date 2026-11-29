@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Animated,
   Platform,
@@ -17,6 +17,7 @@ import {
 
 type NavigationCardProps = {
   title: string;
+  leadingIcon?: ReactNode;
   description?: string;
   onPress: () => void;
   favourite?: boolean;
@@ -40,6 +41,7 @@ const platformDepth = Platform.select<StyleProp<ViewStyle>>({
 
 export function NavigationCard({
   title,
+  leadingIcon,
   description,
   onPress,
   favourite = false,
@@ -146,6 +148,7 @@ export function NavigationCard({
           opacity: pressed ? 0.88 : 1,
         })}
       >
+        {leadingIcon}
         <View style={{ flex: 1, minWidth: 0, alignItems: "flex-start", gap: 4 }}>
           <Text
             style={{

@@ -27,9 +27,9 @@ const audioAssets = spawnSync(process.execPath, [resolve("scripts", "buildWatchA
 if (audioAssets.error) throw audioAssets.error;
 if (audioAssets.status !== 0) process.exit(audioAssets.status ?? 1);
 
-// Never enable the experimental scanner in a Vercel production build.
+// Production exposes the de-identified scanner test workflow only; scanned data cannot trigger clinical assessment.
 if (process.env.VERCEL_ENV === "production") {
-  delete process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW;
+  process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW = "1";
 } else if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feat/vgas-camera-review") {
   process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW = "1";
 }

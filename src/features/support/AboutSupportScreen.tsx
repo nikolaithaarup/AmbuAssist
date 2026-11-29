@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { useState, type ReactNode } from "react";
+import { type ReactNode, useState, type ReactNode } from "react";
 import { Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useT } from "../../i18n/useT";
 import { useAuth } from "../../auth/AuthProvider";
@@ -48,7 +48,7 @@ function Body({ children }: { children: ReactNode }) {
   return <Text style={{ color: theme.colors.text, lineHeight: 21, fontSize: 14 }}>{children}</Text>;
 }
 
-export function AboutSupportScreen({ initialSection }: { initialSection?: AboutSupportSection }) {
+export function AboutSupportScreen({ initialSection, footer }: { initialSection?: AboutSupportSection; footer?: import("react").ReactNode }) {
   const { t, lang } = useT();
   const { state, logout } = useAuth();
   const [openSection, setOpenSection] = useState<AboutSupportSection | null>(initialSection === "limitations" ? "medical" : initialSection === "contact" ? null : initialSection ?? null);
@@ -86,7 +86,7 @@ export function AboutSupportScreen({ initialSection }: { initialSection?: AboutS
   return (
     <Background>
       <Screen>
-        <ScrollView contentContainerStyle={{ gap: 15, paddingBottom: 26 }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{flex:1,minHeight:0}} contentContainerStyle={{ gap: 15, paddingBottom: 26 }} keyboardShouldPersistTaps="handled">
           <SupportQuickActions
             language={lang}
             onEmail={() => void openEmail()}
@@ -163,6 +163,7 @@ export function AboutSupportScreen({ initialSection }: { initialSection?: AboutS
           </View>
           <Subtle style={{ textAlign: "center" }}>SynapseStudio · AmbuAssist v{appVersion}</Subtle>
         </ScrollView>
+        {footer}
       </Screen>
     </Background>
   );

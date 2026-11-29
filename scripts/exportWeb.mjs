@@ -27,6 +27,12 @@ const audioAssets = spawnSync(process.execPath, [resolve("scripts", "buildWatchA
 if (audioAssets.error) throw audioAssets.error;
 if (audioAssets.status !== 0) process.exit(audioAssets.status ?? 1);
 
+if (process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW === "1") {
+  const ocr = spawnSync(process.execPath, [resolve("scripts", "prepareVgasOcr.mjs")], { stdio: "inherit" });
+  if (ocr.error) throw ocr.error;
+  if (ocr.status !== 0) process.exit(ocr.status ?? 1);
+}
+
 const buildId = resolveBuildId();
 const versionPath = resolve("public", "version.json");
 const expoCliPath = resolve("node_modules", "expo", "bin", "cli");

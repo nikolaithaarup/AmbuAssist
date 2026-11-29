@@ -3,6 +3,7 @@ import TestRenderer, { act } from "react-test-renderer";
 import { Pressable, Text, View } from "react-native";
 
 const mockPush = jest.fn();
+const mockSetParams = jest.fn();
 const mockSetLanguage = jest.fn();
 let mockWidth = 390;
 
@@ -13,7 +14,8 @@ jest
   .mockImplementation(() => ({ width: mockWidth, height: 844 }));
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, setParams: mockSetParams }),
+  useLocalSearchParams: () => ({}),
 }));
 
 jest.mock("../../state/settings", () => ({
@@ -153,13 +155,29 @@ describe("Home responsive mobile layout", () => {
         probe.props.onLayout({ nativeEvent: { layout: { width: 150 } } }),
       );
     });
-    expect(root.findByProps({ testID: "ambu-home-menu" }).props.style.width).toBe(296);
+    expect(root.findByProps({ testID: "ambu-home-menu" }).props.style.width).toBe(298);
 
     act(() => {
       probes[0].props.onLayout({ nativeEvent: { layout: { width: 194 } } });
     });
-    expect(root.findByProps({ testID: "ambu-home-menu" }).props.style.width).toBe(312);
+    expect(root.findByProps({ testID: "ambu-home-menu" }).props.style.width).toBe(330);
     expect(root.findByProps({ testID: "ambu-home-menu" }).props.style.alignSelf).toBe("center");
+  });
+
+  test("opens real home, favourites, settings and contact tabs", () => {
+    const root = renderHome();
+    const tab = (label) => root.findAllByType(Pressable).find(node => node.props.accessibilityRole === "tab" && node.props.accessibilityLabel === label);
+    expect(tab("Hjem").props.accessibilityState.selected).toBe(true);
+    act(() => tab("Favoritter").props.onPress());
+    expect(tab("Favoritter").props.accessibilityState.selected).toBe(true);
+    expect(root.findAllByProps({testID:"navigation-card"})).toHaveLength(0);
+    act(() => tab("Indstillinger").props.onPress());
+    expect(tab("Indstillinger").props.accessibilityState.selected).toBe(true);
+    act(() => tab("Kontakt").props.onPress());
+    expect(mockPush).toHaveBeenCalledWith("/tools/contact");
+    act(() => tab("Hjem").props.onPress());
+    expect(tab("Hjem").props.accessibilityState.selected).toBe(true);
+    expect(root.findAllByProps({testID:"navigation-card"}).length).toBeGreaterThan(0);
   });
 
   test("uses the balanced branded hero and title-only cards in the web PWA", () => {

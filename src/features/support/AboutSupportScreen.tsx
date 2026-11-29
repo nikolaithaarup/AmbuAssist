@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { type ReactNode, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useT } from "../../i18n/useT";
 import { useAuth } from "../../auth/AuthProvider";
@@ -48,7 +48,7 @@ function Body({ children }: { children: ReactNode }) {
   return <Text style={{ color: theme.colors.text, lineHeight: 21, fontSize: 14 }}>{children}</Text>;
 }
 
-export function AboutSupportScreen({ initialSection, footer }: { initialSection?: AboutSupportSection; footer?: import("react").ReactNode }) {
+export function AboutSupportScreen({ initialSection, footer }: { initialSection?: AboutSupportSection; footer?: ReactNode }) {
   const { t, lang } = useT();
   const { state, logout } = useAuth();
   const [openSection, setOpenSection] = useState<AboutSupportSection | null>(initialSection === "limitations" ? "medical" : initialSection === "contact" ? null : initialSection ?? null);

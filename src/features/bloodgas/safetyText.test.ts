@@ -23,7 +23,8 @@ describe("VGAS safety wording", () => {
   });
 
   test("keeps the VGAS home compact and removes duplicate development/status panels", () => {
-    expect(home).toContain("compact");
+    expect(home).toContain('export { default } from "./patterns"');
+    expect(home).not.toContain("NavigationCard");
     expect(home).not.toContain("BloodGasProvenance");
     expect(home).not.toContain("Under udvikling");
     expect(prelaunch).not.toContain("Under udvikling");
@@ -42,4 +43,13 @@ describe("VGAS safety wording", () => {
   expect(screen).toContain("submitted && !reviewPending && !scanTest");
   expect(screen).toContain("applyConfirmedScan(makeEmptyBloodGasFormValues(), confirmed)");
   expect(screen).toContain("setForm(makeEmptyBloodGasFormValues()); setScanTest(false)");
+});
+
+ test("scan starts directly on photo selection with no crop or per-value checkboxes", () => {
+  const scanner = readFileSync(join(__dirname, "VgasScanner.web.tsx"), "utf8");
+  expect(scanner).toContain("void scan(f)");
+  expect(scanner).toContain("cameraRef.current?.click()");
+  expect(scanner).toContain("Bekræft værdier");
+  expect(scanner).not.toContain('type="checkbox"');
+  expect(scanner).not.toContain("setCrop");
 });

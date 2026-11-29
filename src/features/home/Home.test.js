@@ -131,7 +131,8 @@ describe("Home responsive mobile layout", () => {
     ReactNative.Platform.OS = "web";
     const root = renderHome();
     const headings = root.findAllByProps({ testID: "home-section-header" });
-    expect(headings.filter((node) => node.type === View)).toHaveLength(2);
+    expect(headings.filter((node) => node.type === View)).toHaveLength(1);
+    expect(root.findAllByType(Text).some(node => node.props.children === "App & support")).toBe(false);
     const toolsHeading = root.findAllByType(Text).find((node) => node.props.children === "Værktøjer");
     expect(toolsHeading).toBeDefined();
     expect(toolsHeading.props.style.color).toBe(require("../../ui/theme").theme.colors.headingAccent);
@@ -173,6 +174,7 @@ describe("Home responsive mobile layout", () => {
     expect(root.findAllByProps({testID:"navigation-card"})).toHaveLength(0);
     act(() => tab("Indstillinger").props.onPress());
     expect(tab("Indstillinger").props.accessibilityState.selected).toBe(true);
+    expect(root.findAllByProps({testID:"navigation-card"})).toHaveLength(0);
     act(() => tab("Kontakt").props.onPress());
     expect(mockPush).toHaveBeenCalledWith("/tools/contact");
     act(() => tab("Hjem").props.onPress());

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { theme } from "./theme";
 
@@ -40,7 +41,11 @@ export function HomeBottomBar({active,onSelect,isDa}:{active:HomeTab;onSelect:(t
     {key:"settings",icon:"settings",label:isDa?"Indstillinger":"Settings"},
     {key:"contact",icon:"contact",label:isDa?"Kontakt":"Contact"}
   ];
-  return <View testID="ambu-bottom-navigation" style={{alignSelf:"center",width:"100%",maxWidth:600,flexDirection:"row",paddingVertical:5,borderTopWidth:1,borderTopColor:theme.colors.cardBorder,backgroundColor:theme.colors.backgroundBase}}>
-    {items.map(item=>{const selected=active===item.key;const color=selected?theme.colors.headingAccent:theme.colors.mutedText;return <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{selected}} accessibilityLabel={item.label} onPress={()=>onSelect(item.key)} style={({pressed})=>({flex:1,minHeight:50,alignItems:"center",justifyContent:"center",gap:4,opacity:pressed?0.7:1})}><HomeIcon name={item.icon} color={color}/><Text numberOfLines={1} adjustsFontSizeToFit style={{fontSize:11,color,fontWeight:selected?"700":"500"}}>{item.label}</Text></Pressable>;})}
+  const [availableWidth, setAvailableWidth] = useState(0);
+  const narrow = availableWidth > 0 && availableWidth < 340;
+  return <View style={{width:"100%",alignItems:"center",flexShrink:0,paddingHorizontal:8,paddingTop:5,paddingBottom:6}}>
+    <View testID="ambu-bottom-navigation" onLayout={event=>{const width=event.nativeEvent.layout.width;if(width>0)setAvailableWidth(old=>Math.abs(old-width)>1?width:old);}} style={{alignSelf:"center",width:"100%",maxWidth:560,minWidth:0,flexDirection:"row",padding:5,gap:2,borderWidth:1,borderColor:theme.colors.cardBorder,borderRadius:24,backgroundColor:theme.colors.cardElevated}}>
+    {items.map(item=>{const selected=active===item.key;const color=selected?theme.colors.headingAccent:theme.colors.mutedText;return <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{selected}} accessibilityLabel={item.label} onPress={()=>onSelect(item.key)} style={({pressed})=>({flex:1,minWidth:0,minHeight:48,borderRadius:19,paddingHorizontal:2,paddingVertical:4,alignItems:"center",justifyContent:"center",gap:3,backgroundColor:selected?theme.colors.accentSurface:"transparent",opacity:pressed?0.7:1})}><HomeIcon name={item.icon} color={color} size={narrow?19:21}/><Text numberOfLines={2} style={{fontSize:narrow?10:11,lineHeight:narrow?12:14,textAlign:"center",color,fontWeight:selected?"700":"500"}}>{item.label}</Text></Pressable>;})}
+    </View>
   </View>;
 }

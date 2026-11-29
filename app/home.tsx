@@ -385,6 +385,7 @@ export default function Home() {
         {pwa ? (
           <ScrollView
             testID="home-scroll"
+            style={{flex:1,minHeight:0}}
             contentContainerStyle={{
               paddingBottom: compact ? 12 : 18,
               paddingTop: compact ? 8 : 12,
@@ -422,6 +423,7 @@ export default function Home() {
           <>
             {hero}
             <ScrollView
+              style={{flex:1,minHeight:0}}
               contentContainerStyle={{
                 paddingBottom: 28,
                 paddingTop: compact ? 2 : 8,

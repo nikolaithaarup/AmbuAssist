@@ -1,6 +1,6 @@
 # VGAS scan prototype — review before deployment
 
-Branch only; not for clinical use. The camera feature is disabled unless EXPO_PUBLIC_VGAS_SCAN_PREVIEW=1 is set at build time. Native applications still use manual input.
+The production web build exposes an explicitly labelled de-identified test-only scanner. Scanned values cannot trigger the clinical assessment; leaving test mode clears the sample. Local development requires EXPO_PUBLIC_VGAS_SCAN_PREVIEW=1. Native applications still use manual input.
 
 ## Local preview
 
@@ -23,7 +23,7 @@ The parser is intentionally conservative. It may omit singleton tiles, distorted
 3. Build a de-identified analyser photo corpus with independently verified ground truth; measure field-level exact match, incorrect field association, false positives, missing units, inequality/minus/decimal errors and rejection rates. Include the known 16-tile layout, overlapping screenshots and conflicting values. Do not upload real patient identifiers.
 4. Implement guided crop/rotation, improve OCR geometry and source provenance per candidate, and validate patient/sample matching workflow.
 5. Clinically review all interpretation rules, reference intervals and wording with local governance; in particular DKA/HHS, mixed acid-base disturbances, compensation, glucose-corrected sodium and osmolality, potassium and CRP. The existing clinical engine is not clinically validated; do not enable a new diagnostic engine without review. Reference: 2024 international hyperglycaemic crises consensus, https://doi.org/10.2337/dci24-0032.
-6. Assess intended purpose, privacy, security, and applicable medical-device regulatory requirements before release. No clinical deployment from this branch until approvals and validation are completed.
+6. Assess intended purpose, privacy, security, and applicable medical-device regulatory requirements before release. No clinical use of scanned values until approvals and validation are completed.
 
 ## Manual test fixture (transcribed, not OCR performance evidence)
 

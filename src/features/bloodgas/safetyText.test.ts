@@ -35,3 +35,11 @@ describe("VGAS safety wording", () => {
     expect(danish).not.toContain("Muligt HHS-mønster");
   });
 });
+
+ test("scanned test samples cannot invoke clinical assessment and are cleared on exit", () => {
+  const screen = readFileSync(join(__dirname, "../../../app/tools/assessment-tools/bloodgas/patterns.tsx"), "utf8");
+  expect(screen).toContain("if (reviewPending || scanTest) return;");
+  expect(screen).toContain("submitted && !reviewPending && !scanTest");
+  expect(screen).toContain("applyConfirmedScan(makeEmptyBloodGasFormValues(), confirmed)");
+  expect(screen).toContain("setForm(makeEmptyBloodGasFormValues()); setScanTest(false)");
+});

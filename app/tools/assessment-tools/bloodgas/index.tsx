@@ -7,8 +7,8 @@ import { NavigationCard } from "../../../../src/ui/NavigationCard";
 import { Screen } from "../../../../src/ui/Ui";
 
 const TOOLS = [
-  { titleKey: "tool_bg_acidbase_title", path: "/tools/assessment-tools/bloodgas/acid-base" },
   { titleKey: "tool_bg_patterns_title", path: "/tools/assessment-tools/bloodgas/patterns" },
+  { titleKey: "tool_bg_acidbase_title", path: "/tools/assessment-tools/bloodgas/acid-base" },
   { titleKey: "tool_bg_infection_title", path: "/tools/assessment-tools/bloodgas/infection" },
 ] as const;
 
@@ -25,7 +25,7 @@ export default function BloodGasPage() {
             {TOOLS.map((tool) => (
               <NavigationCard
                 key={tool.path}
-                title={t(tool.titleKey)}
+                title={tool.path.endsWith("/patterns") ? "VGAS / CRP" : t(tool.titleKey)}
                 compact
                 onPress={() => router.push(tool.path)}
               />

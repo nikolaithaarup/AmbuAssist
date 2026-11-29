@@ -56,6 +56,7 @@ export function BloodGasInputCard({ values, onChange, fields, title, embedded = 
               />
               {validation === "invalid" ? <Text style={{ color: theme.colors.danger, fontSize: 12 }}>{isDa ? "Indtast et gyldigt tal" : "Enter a valid number"}</Text> : null}
               {validation === "implausible" ? <Text style={{ color: theme.colors.danger, fontSize: 12 }}>{isDa ? "Kontrollér værdien og enheden" : "Check the value and unit"}</Text> : null}
+              {validation === "bounded" ? <Text style={{ color: theme.colors.warn, fontSize: 12 }}>{isDa ? "Grænseværdi – ikke med i talbaseret vurdering." : "Measurement limit – excluded from numeric assessment."}</Text> : null}
               {field.reference ? <Text style={{ color: theme.colors.mutedText, fontSize: 11 }}>{isDa ? "Reference" : "Reference"}: {field.reference}{field.unit ? ` ${field.unit}` : ""}</Text> : null}
               {helper ? <Text style={{ color: theme.colors.mutedText, fontSize: 12, lineHeight: 17 }}>{helper}</Text> : null}
             </View>

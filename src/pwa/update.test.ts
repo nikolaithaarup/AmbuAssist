@@ -17,6 +17,7 @@ describe("PWA update coordination", () => {
   test("only treats the root and Home as safe automatic update points", () => {
     expect(isSafePwaUpdatePath("/")).toBe(true);
     expect(isSafePwaUpdatePath("/home")).toBe(true);
+    expect(isSafePwaUpdatePath("/home/")).toBe(true);
     expect(isSafePwaUpdatePath("/tools/destination")).toBe(false);
     expect(
       isSafePwaUpdatePath("/tools/assessment-tools/cardiac-resus/session"),
@@ -56,6 +57,18 @@ describe("PWA update coordination", () => {
   test("fails closed when the version request is interrupted", async () => {
     const failedFetch = jest.fn().mockRejectedValue(new Error("offline"));
     await expect(fetchAvailablePwaBuildId(failedFetch)).resolves.toBeNull();
+  });
+
+  test("aborts a stalled version request rather than blocking future checks", async () => {
+    jest.useFakeTimers();
+    try {
+      const fetcher = jest.fn((_url, options) => new Promise((_resolve, reject) => {
+        options.signal.addEventListener("abort", () => reject(new Error("aborted")));
+      }));
+      const request = fetchAvailablePwaBuildId(fetcher as typeof fetch);
+      jest.advanceTimersByTime(8000);
+      await expect(request).resolves.toBeNull();
+    } finally { jest.useRealTimers(); }
   });
 
   test("requests the version without accepting a cached response", async () => {

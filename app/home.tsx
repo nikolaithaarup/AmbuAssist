@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRouter, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import {
   Animated,
   Image,
@@ -18,6 +18,8 @@ import { useSettings } from "../src/state/settings";
 import { Background } from "../src/ui/Background";
 import { hapticFavourite, hapticToolOpen } from "../src/ui/haptics";
 import { NavigationCard } from "../src/ui/NavigationCard";
+import StaticEcg from "../src/ui/StaticEcg";
+import { HomeBottomBar, HomeIcon, iconForTool, type HomeTab } from "../src/ui/HomeNavigation";
 import { theme } from "../src/ui/theme";
 import { Screen, Subtle } from "../src/ui/Ui";
 import { usePressFeedback } from "../src/ui/motion";
@@ -145,6 +147,9 @@ export default function Home() {
   const { isExpanded } = useResponsiveLayout();
   const expanded = pwa && isExpanded;
   const router = useRouter();
+  const { tab: requestedTab } = useLocalSearchParams<{tab?:string}>();
+  const [tab,setTab] = useState<HomeTab>("home");
+  useEffect(()=>{if(requestedTab==="favourites"||requestedTab==="settings"||requestedTab==="home")setTab(requestedTab);},[requestedTab]);
   const { setLanguage, settings } = useSettings();
   const { t } = useT();
   const { favourites, isFavourite, toggleFavourite } = useFavourites();
@@ -161,7 +166,7 @@ export default function Home() {
   const webMenuWidth = Math.max(0, Math.min(
     440,
     availableMenuWidth,
-    longestLabel > 0 ? Math.max(296, Math.ceil(longestLabel + 118)) : 316,
+    longestLabel > 0 ? Math.max(296, Math.ceil(longestLabel + 148)) : 316,
   ));
   const measureTitle = (label: string, measured: number) => {
     if (measured <= 0) return;
@@ -186,6 +191,7 @@ export default function Home() {
     <NavigationCard
       key={`${titleOnly ? "favourite" : "tool"}-${tool.path}`}
       title={t(tool.titleKey)}
+      leadingIcon={<HomeIcon name={iconForTool(tool.path)} />}
       compact
       favourite={isFavourite(tool.path)}
       onPress={() => openTool(tool)}
@@ -264,6 +270,7 @@ export default function Home() {
           {t("homeTagline")}
         </Subtle>
       ) : null}
+      <StaticEcg color={theme.colors.headingAccent} />
     </View>
   );
 
@@ -304,32 +311,34 @@ export default function Home() {
           ))}
         </View>
       ) : null}
-      {favouriteTools.length > 0 ? (
+      {tab === "favourites" ? (
         <>
           <HomeSectionHeader
             title={settings.language === "da" ? "Favoritter" : "Favourites"}
             count={favouriteTools.length}
           />
-          {favouriteTools.map((tool) => renderTool(tool, true))}
+          {favouriteTools.length ? favouriteTools.map((tool) => renderTool(tool, true)) : <Subtle>{settings.language === "da" ? "Tryk på stjernen ved et værktøj for at gemme det." : "Tap the star next to a tool to save it."}</Subtle>}
           <View style={{ height: 6 }} />
         </>
       ) : null}
 
-      <HomeSectionHeader
+      {tab === "home" && <><HomeSectionHeader
         title={settings.language === "da" ? "Værktøjer" : "Tools"}
         count={HOME_TOOLS.length}
       />
-      {HOME_TOOLS.map((tool) => renderTool(tool))}
+      {HOME_TOOLS.map((tool) => renderTool(tool))}</>}
+      {tab === "settings" && <><HomeSectionHeader title={settings.language === "da" ? "Indstillinger" : "Settings"} /><Subtle>{settings.language === "da" ? "Sprog" : "Language"}</Subtle><View style={{flexDirection:"row",gap:10}}>{(["da","en"] as const).map(language=><LanguageButton key={language} language={language} selected={settings.language===language} compact onPress={()=>setLanguage(language)}/>)}</View></>}
 
-      <View style={{ height: 8 }} />
+      {tab === "settings" && <><View style={{ height: 8 }} />
       <HomeSectionHeader title="App & support" />
       <NavigationCard
         compact
         testID="home-about-support"
         title={t(ABOUT_SUPPORT_TOOL.titleKey)}
         secondary
+        leadingIcon={<HomeIcon name="settings"/>}
         onPress={() => openTool(ABOUT_SUPPORT_TOOL)}
-      />
+      /></>}
     </View>
   );
 
@@ -434,6 +443,7 @@ export default function Home() {
             </ScrollView>
           </>
         )}
+        <HomeBottomBar active={tab} isDa={settings.language==="da"} onSelect={next=>{if(next==="contact"){router.push("/tools/contact");}else{setTab(next);router.setParams({tab:next});}}}/>
       </Screen>
     </Background>
   );

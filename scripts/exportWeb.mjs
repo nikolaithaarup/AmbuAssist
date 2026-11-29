@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, copyFileSync, cpSync } from "node:fs";
 import { resolve } from "node:path";
 
 function resolveBuildId() {
@@ -27,6 +27,12 @@ const audioAssets = spawnSync(process.execPath, [resolve("scripts", "buildWatchA
 if (audioAssets.error) throw audioAssets.error;
 if (audioAssets.status !== 0) process.exit(audioAssets.status ?? 1);
 
+// Never enable the experimental scanner in a Vercel production build.
+if (process.env.VERCEL_ENV === "production") {
+  delete process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW;
+} else if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feat/vgas-camera-review") {
+  process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW = "1";
+}
 if (process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW === "1") {
   const ocr = spawnSync(process.execPath, [resolve("scripts", "prepareVgasOcr.mjs")], { stdio: "inherit" });
   if (ocr.error) throw ocr.error;
@@ -62,3 +68,7 @@ for (const name of ["watch.html", "watch.css", "watch.js", "watch-alerts.js", "w
   copyFileSync(resolve("public", name), resolve("dist", name));
 }
 
+
+if (process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW === "1") {
+  cpSync(resolve("public", "vgas-ocr"), resolve("dist", "vgas-ocr"), { recursive: true });
+}

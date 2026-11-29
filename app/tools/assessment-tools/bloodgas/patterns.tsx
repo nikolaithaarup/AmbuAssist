@@ -28,6 +28,7 @@ export default function PatternsPage() {
   const [form, setForm] = useState<BloodGasFormValues>(makeEmptyBloodGasFormValues());
   const [submitted, setSubmitted] = useState(false);
   const [reviewPending, setReviewPending] = useState(false);
+  const [scanTest, setScanTest] = useState(false);
   const bounds = (Object.keys(form) as BloodGasFieldKey[]).filter(key => validateBloodGasField(key, form[key]) === "bounded");
 
   const values = useMemo(() => parseBloodGasFormValues(form), [form]);
@@ -45,7 +46,7 @@ export default function PatternsPage() {
   };
 
   const assess = () => {
-    if (reviewPending) return;
+    if (reviewPending || scanTest) return;
     setSubmitted(true);
     if (!formSummary.issues) setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
   };
@@ -58,14 +59,15 @@ export default function PatternsPage() {
       <ResponsiveColumns>
         <ResponsiveColumn>
           <View style={{ gap: 12 }}>
-            <VgasScanner isDa={isDa} form={form} onConfirm={confirmed => { setForm(current => applyConfirmedScan(current, confirmed)); setSubmitted(false); }} onReviewState={pending => { setReviewPending(pending); setSubmitted(false); }} />
+            <VgasScanner isDa={isDa} form={form} onConfirm={confirmed => { setForm(applyConfirmedScan(makeEmptyBloodGasFormValues(), confirmed)); setScanTest(true); setSubmitted(false); }} onReviewState={pending => { setReviewPending(pending); setSubmitted(false); }} />
             {!reviewPending && <><GroupedBloodGasInput values={form} onChange={onChange} isDa={isDa} excludeCrp />
             <BloodGasInputCard values={form} onChange={onChange} fields={["crp"]} title="CRP" /></> }
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               <Text style={{ color: theme.colors.accentMuted, fontWeight: "700" }}>{isDa ? `${formSummary.entered} indtastet` : `${formSummary.entered} entered`}</Text>
               {formSummary.issues ? <Text style={{ color: theme.colors.danger, fontWeight: "800" }}>{isDa ? `${formSummary.issues} skal kontrolleres` : `${formSummary.issues} need checking`}</Text> : null}
             </View>
-            {!reviewPending && <PrimaryButton label={isDa ? "Vurdér prøvesvar" : "Assess results"} onPress={assess} />}
+            {!reviewPending && !scanTest && <PrimaryButton label={isDa ? "Vurdér prøvesvar" : "Assess results"} onPress={assess} />}
+            {scanTest && !reviewPending && <><Subtle>{isDa ? "Testaflæsning – ikke klinisk valideret. Klinisk vurdering er slået fra for scannede prøver." : "Test reading – not clinically validated. Assessment is disabled for scanned samples."}</Subtle><PrimaryButton label={isDa ? "Afslut test / ny manuel prøve" : "End test / new manual sample"} onPress={() => { setForm(makeEmptyBloodGasFormValues()); setScanTest(false); setSubmitted(false); }} /></>}
             {bounds.length > 0 && <Subtle>{isDa ? "Grænseværdier er bevaret, men ikke med i talbaseret vurdering. Resultatet er ufuldstændigt." : "Measurement limits are retained but excluded from numeric assessment. Results are incomplete."} {bounds.map(key => key + ": " + form[key]).join(" · ")}</Subtle>}
             {submitted && formSummary.issues ? <Text style={{ color: theme.colors.danger, fontWeight: "800" }}>{isDa ? "Ret markerede værdier før vurdering." : "Correct marked values before assessment."}</Text> : null}
             {submitted && !formSummary.issues && formSummary.entered === 0 ? <Text style={{ color: theme.colors.danger, fontWeight: "800" }}>{isDa ? "Indtast mindst én værdi." : "Enter at least one value."}</Text> : null}
@@ -73,7 +75,7 @@ export default function PatternsPage() {
         </ResponsiveColumn>
 
         <ResponsiveColumn>
-          {submitted && !reviewPending && !formSummary.issues && formSummary.entered > 0 ? <View style={{ gap: 12 }}>
+          {submitted && !reviewPending && !scanTest && !formSummary.issues && formSummary.entered > 0 ? <View style={{ gap: 12 }}>
             <View style={{ gap: 8, paddingTop: 2 }}>
               {concise.length ? concise.map((item, index) => <Text key={`${item}-${index}`} style={{ color: theme.colors.text, lineHeight: 21 }}>• {item}</Text>) : <Subtle>{isDa ? "Ingen mønstre fundet ud fra indtastede præcise værdier. Det udelukker ikke sygdom." : "No patterns found from the entered exact values. This does not exclude illness."}</Subtle>}
             </View>

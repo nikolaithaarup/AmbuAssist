@@ -5,11 +5,12 @@ import { BloodGasInputCard } from "./BloodGasInputCard";
 import { getGroupSummary, VGAS_INPUT_GROUPS } from "./inputGroups";
 import type { BloodGasFieldKey, BloodGasFormValues } from "./types";
 
-type Props = { values: BloodGasFormValues; onChange: (key: BloodGasFieldKey, value: string) => void; isDa: boolean; excludeCrp?: boolean };
+type Props = { values: BloodGasFormValues; onChange: (key: BloodGasFieldKey, value: string) => void; isDa: boolean; excludeCrp?: boolean; flat?: boolean };
 
-export function GroupedBloodGasInput({ values, onChange, isDa, excludeCrp = false }: Props) {
+export function GroupedBloodGasInput({ values, onChange, isDa, excludeCrp = false, flat = false }: Props) {
   const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(VGAS_INPUT_GROUPS.map((group) => [group.id, !!group.defaultOpen])));
   return <View style={{ gap: 10 }}>{VGAS_INPUT_GROUPS.filter(group => !excludeCrp || group.id !== "infection").map((group) => {
+    if (flat) return <View key={group.id} style={{gap:6,borderBottomWidth:1,borderBottomColor:theme.colors.divider,paddingBottom:10}}><BloodGasInputCard values={values} onChange={onChange} fields={group.fields} title={isDa ? group.titleDa : group.titleEn} compact /></View>;
     const expanded = !!open[group.id];
     const summary = getGroupSummary(group.fields, values);
     const summaryText = `${summary.entered}/${summary.total} ${isDa ? "værdier" : "values"}`;

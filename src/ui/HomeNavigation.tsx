@@ -1,0 +1,46 @@
+import { Pressable, Text, View } from "react-native";
+import { theme } from "./theme";
+
+const shapes = {
+  home: [[[3,11],[12,3],[21,11]],[[5,10],[5,21],[10,21],[10,14],[14,14],[14,21],[19,21],[19,10]]],
+  star: [[[12,2],[15,9],[22,9],[17,14],[19,22],[12,17],[5,22],[7,14],[2,9],[9,9],[12,2]]],
+  settings: [[[4,6],[20,6]],[[4,12],[20,12]],[[4,18],[20,18]],[[8,3],[8,9]],[[16,9],[16,15]],[[10,15],[10,21]]],
+  contact: [[[3,5],[21,5],[21,17],[11,17],[6,22],[6,17],[3,17],[3,5]],[[7,9],[17,9]],[[7,13],[14,13]]],
+  heart: [[[12,21],[3,12],[2,7],[5,4],[9,4],[12,7],[15,4],[19,4],[22,7],[21,12],[12,21]],[[4,12],[8,12],[10,9],[12,15],[15,11],[20,11]]],
+  pin: [[[12,22],[5,12],[4,8],[6,4],[12,2],[18,4],[20,8],[19,12],[12,22]],[[12,6],[15,9],[12,12],[9,9],[12,6]]],
+  bolt: [[[13,2],[4,14],[11,14],[10,22],[20,10],[13,10],[13,2]]],
+  drop: [[[12,2],[5,11],[4,16],[7,21],[12,22],[17,21],[20,16],[19,11],[12,2]]],
+  vial: [[[7,3],[17,3]],[[9,3],[9,10],[6,18],[7,21],[17,21],[18,18],[15,10],[15,3]],[[8,15],[16,15]]],
+  phone: [[[6,3],[3,6],[4,12],[8,17],[14,21],[19,21],[21,17],[16,13],[13,16],[8,11],[10,8],[6,3]]],
+  clipboard: [[[8,4],[4,4],[4,22],[20,22],[20,4],[16,4]],[[8,2],[16,2],[16,7],[8,7],[8,2]],[[8,12],[16,12]],[[8,16],[16,16]]],
+  grid: [[[3,3],[10,3],[10,10],[3,10],[3,3]],[[14,3],[21,3],[21,10],[14,10],[14,3]],[[3,14],[10,14],[10,21],[3,21],[3,14]],[[14,14],[21,14],[21,21],[14,21],[14,14]]]
+} as const;
+export type HomeIconName = keyof typeof shapes;
+export function HomeIcon({name,color=theme.colors.accentMuted,size=22}:{name:HomeIconName;color?:string;size?:number}) {
+  const scale=size/24;
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{width:size,height:size}}>
+    {shapes[name].flatMap((path,i)=>path.slice(1).map(([x,y],j)=>{const [a,b]=path[j];const dx=(x-a)*scale,dy=(y-b)*scale,len=Math.hypot(dx,dy);return <View key={i+"-"+j} style={{position:"absolute",left:(a+x)*scale/2-len/2,top:(b+y)*scale/2-0.8,width:len+0.5,height:1.6,borderRadius:1,backgroundColor:color,transform:[{rotate:Math.atan2(dy,dx)+"rad"}]}}/>;}))}
+  </View>;
+}
+export function iconForTool(path:string):HomeIconName {
+  if(path.endsWith("/cardiac-resus"))return "heart";
+  if(path.endsWith("/destination"))return "pin";
+  if(path.endsWith("/weight-joule-dose"))return "bolt";
+  if(path.endsWith("/trombolysis"))return "drop";
+  if(path.includes("/bloodgas"))return "vial";
+  if(path.endsWith("/support-numbers"))return "phone";
+  if(path.endsWith("/exams"))return "clipboard";
+  return "grid";
+}
+export type HomeTab = "home"|"favourites"|"settings"|"contact";
+export function HomeBottomBar({active,onSelect,isDa}:{active:HomeTab;onSelect:(tab:HomeTab)=>void;isDa:boolean}) {
+  const items: {key:HomeTab;icon:HomeIconName;label:string}[]=[
+    {key:"home",icon:"home",label:isDa?"Hjem":"Home"},
+    {key:"favourites",icon:"star",label:isDa?"Favoritter":"Favourites"},
+    {key:"settings",icon:"settings",label:isDa?"Indstillinger":"Settings"},
+    {key:"contact",icon:"contact",label:isDa?"Kontakt":"Contact"}
+  ];
+  return <View testID="ambu-bottom-navigation" style={{alignSelf:"center",width:"100%",maxWidth:600,flexDirection:"row",paddingVertical:5,borderTopWidth:1,borderTopColor:theme.colors.cardBorder,backgroundColor:theme.colors.backgroundBase}}>
+    {items.map(item=>{const selected=active===item.key;const color=selected?theme.colors.headingAccent:theme.colors.mutedText;return <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{selected}} accessibilityLabel={item.label} onPress={()=>onSelect(item.key)} style={({pressed})=>({flex:1,minHeight:50,alignItems:"center",justifyContent:"center",gap:4,opacity:pressed?0.7:1})}><HomeIcon name={item.icon} color={color}/><Text numberOfLines={1} adjustsFontSizeToFit style={{fontSize:11,color,fontWeight:selected?"700":"500"}}>{item.label}</Text></Pressable>;})}
+  </View>;
+}

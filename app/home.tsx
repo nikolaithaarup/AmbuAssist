@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { ABOUT_SUPPORT_TOOL, FAVOURITABLE_TOOLS, HOME_TOOLS, type ToolDefinition } from "../src/features/tools/catalog";
+import { FAVOURITABLE_TOOLS, HOME_TOOLS, type ToolDefinition } from "../src/features/tools/catalog";
 import { useT } from "../src/i18n/useT";
 import { useFavourites } from "../src/state/favourites";
 import { useSettings } from "../src/state/settings";
@@ -156,7 +156,7 @@ export default function Home() {
   const favouriteTools = FAVOURITABLE_TOOLS.filter((tool) => favourites.includes(tool.path));
   const [labelWidths, setLabelWidths] = useState<Record<string, number>>({});
   const menuLabels = Array.from(new Set(
-    [...favouriteTools, ...HOME_TOOLS, ABOUT_SUPPORT_TOOL].map((tool) => t(tool.titleKey)),
+    [...favouriteTools, ...HOME_TOOLS].map((tool) => t(tool.titleKey)),
   ));
   // Use the measured longest title (including translated and favourite tools)
   // rather than letting every card fill the available width.
@@ -329,16 +329,7 @@ export default function Home() {
       {HOME_TOOLS.map((tool) => renderTool(tool))}</>}
       {tab === "settings" && <><HomeSectionHeader title={settings.language === "da" ? "Indstillinger" : "Settings"} /><Subtle>{settings.language === "da" ? "Sprog" : "Language"}</Subtle><View style={{flexDirection:"row",gap:10}}>{(["da","en"] as const).map(language=><LanguageButton key={language} language={language} selected={settings.language===language} compact onPress={()=>setLanguage(language)}/>)}</View></>}
 
-      {(tab === "home" || tab === "settings") && <><View style={{ height: 8 }} />
-      <HomeSectionHeader title="App & support" />
-      <NavigationCard
-        compact
-        testID="home-about-support"
-        title={t(ABOUT_SUPPORT_TOOL.titleKey)}
-        secondary
-        leadingIcon={<HomeIcon name="settings"/>}
-        onPress={() => openTool(ABOUT_SUPPORT_TOOL)}
-      /></>}
+
     </View>
   );
 

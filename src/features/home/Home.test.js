@@ -166,7 +166,7 @@ describe("Home responsive mobile layout", () => {
 
   test("opens real home, favourites, settings and contact tabs", () => {
     const root = renderHome();
-    const tab = (label) => root.findAllByType(Pressable).find(node => node.props.accessibilityRole === "tab" && node.props.accessibilityLabel === label);
+    const tab = (label) => root.findAll(node => node.props.accessibilityRole === "tab" && node.props.accessibilityLabel === label && typeof node.props.onPress === "function")[0];
     expect(tab("Hjem").props.accessibilityState.selected).toBe(true);
     act(() => tab("Favoritter").props.onPress());
     expect(tab("Favoritter").props.accessibilityState.selected).toBe(true);

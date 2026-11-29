@@ -21,6 +21,7 @@ export type ArrestEventType =
   | "session_ended";
 
 export type ShockRhythm = "VF" | "pVT";
+export type NonShockRhythm = "ASYS" | "PEA";
 
 export type ArrestEvent = {
   id: string;
@@ -33,6 +34,7 @@ export type ArrestEvent = {
   correctedEventId?: string;
   metadata?: {
     shockRhythm?: ShockRhythm;
+    nonShockRhythm?: NonShockRhythm;
     cycleNumberAtReset?: number;
     timerElapsedSeconds?: number;
   };
@@ -267,7 +269,8 @@ export function addArrestEvent(
     previous.type === type &&
     timestamp - (toTimestamp(previous.occurredAt) ?? 0) < RAPID_EVENT_GUARD_MILLISECONDS &&
     (previous.note ?? "") === (trimmedNote ?? "") &&
-    (previous.metadata?.shockRhythm ?? null) === (metadata?.shockRhythm ?? null)
+    (previous.metadata?.shockRhythm ?? null) === (metadata?.shockRhythm ?? null) &&
+    (previous.metadata?.nonShockRhythm ?? null) === (metadata?.nonShockRhythm ?? null)
   ) {
     return session;
   }
@@ -340,9 +343,9 @@ export function addShockEvent(
   return addArrestEvent(session, "shock_delivered", now, undefined, "manual", { shockRhythm: rhythm, ...rhythmResetMetadata(session, now) });
 }
 
-export function addNoShockEvent(session: ArrestSession, now: TimeValue): ArrestSession {
-  const metadata = rhythmResetMetadata(session, now);
-  return addArrestEvent(session, "rhythm_check", now, "Stød ikke afgivet", "manual", metadata.cycleNumberAtReset === undefined ? undefined : metadata);
+export function addNoShockEvent(session: ArrestSession, now: TimeValue, rhythm?: NonShockRhythm): ArrestSession {
+  const metadata = { ...rhythmResetMetadata(session, now), ...(rhythm ? { nonShockRhythm: rhythm } : {}) };
+  return addArrestEvent(session, "rhythm_check", now, "Stød ikke afgivet", "manual", metadata.cycleNumberAtReset === undefined && !rhythm ? undefined : metadata);
 }
 
 export function addNoteEvent(

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { theme } from "../../ui/theme";
 import type { VgasScannerProps } from "./VgasScanner";
 import type { BloodGasFieldKey, BloodGasFormValues } from "./types";
-import { extractTileCandidates, isExactImportable, mergeScan, type OcrWord, type ScanReview } from "./scanCandidates";
+import { extractTileCandidates, isReviewableScan, mergeScan, type OcrWord, type ScanReview } from "./scanCandidates";
 
 type Line = { words: OcrWord[] };
 type Block = { paragraphs: { lines: Line[] }[] };
@@ -76,7 +76,7 @@ export function VgasScanner({isDa,form,onConfirm,onReviewState}:VgasScannerProps
   };
   const keys=Object.keys(review) as BloodGasFieldKey[];
   const chosen=(key:BloodGasFieldKey)=>edits[key]??(review[key]?.length===1?review[key]![0].raw:"");
-  const accepted=keys.filter(k=>checked[k]&&isExactImportable(k,chosen(k)));
+  const accepted=keys.filter(k=>checked[k]&&isReviewableScan(k,chosen(k)));
   if(process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW!=="1")return null;
   return <section style={{display:"flex",flexDirection:"column",gap:12,color:theme.colors.text}}>
     {!open?<button style={{...btn,background:theme.colors.headingAccent,color:theme.colors.onAccent}} onClick={()=>{setOpen(true);onReviewState(true);}}>{tr("Scan VGAS · testfunktion","Scan VGAS · preview")}</button>:<>
@@ -92,16 +92,17 @@ export function VgasScanner({isDa,form,onConfirm,onReviewState}:VgasScannerProps
       {!!message&&<small role="status">{message}</small>}
       {photos.map((url,i)=><details key={url} open={photos.length===1}><summary>{tr("Billede","Photo")} {i+1}</summary><img src={url} alt={tr("Prøvesvar til kontrol","Results for review")} style={{width:"100%",maxHeight:450,objectFit:"contain"}}/></details>)}
       {keys.map(key=>{
-        const items=review[key]!,raw=chosen(key),valid=isExactImportable(key,raw);
+        const items=review[key]!,raw=chosen(key),valid=isReviewableScan(key,raw);
         return <div key={key} style={{display:"grid",gap:5,borderBottom:"1px solid "+theme.colors.divider,paddingBottom:10}}>
           <label htmlFor={"scan-"+key}><strong>{labels[key]}</strong> {items[0].unit}</label>
           <small>{tr("Aflæst","Read")}: {items.map(c=>c.raw).join(" / ")}{items.length>1?" · "+tr("Modstridende værdier","Conflicting readings"):""}{items.some(c=>c.confidence<80)?" · "+tr("Usikker","Uncertain"):""}{form[key]?" · "+tr("Eksisterende","Existing")+": "+form[key]:""}</small>
           <input id={"scan-"+key} style={{...btn,fontWeight:400}} value={raw} inputMode="text" onChange={e=>{setEdits(old=>({...old,[key]:e.target.value}));setChecked(old=>({...old,[key]:false}));}}/>
-          {!valid&&<small style={{color:theme.colors.warn}}>{/^[<>]/.test(raw)?tr("Grænseværdi – kan ikke importeres som præcis værdi. Afklar manuelt.","Measurement limit – cannot be imported as an exact value. Resolve manually."):tr("Kontrollér tal og enhed.","Check number and unit.")}</small>}
+          {/^[<>]/.test(raw)&&valid&&<small style={{color:theme.colors.warn}}>{tr("Grænseværdi – bevares, men bruges ikke som præcist tal i beregninger.","Measurement limit – preserved, but not used as an exact number in calculations.")}</small>}
+          {!valid&&<small style={{color:theme.colors.warn}}>{tr("Kontrollér tal og enhed.","Check number and unit.")}</small>}
           <label style={{display:"flex",gap:8,alignItems:"center",minHeight:44}}><input type="checkbox" disabled={!valid||busy} checked={!!checked[key]&&valid} onChange={e=>setChecked(old=>({...old,[key]:e.target.checked}))}/>{tr("Kontrolleret mod originalen","Verified against original")}</label>
         </div>;
       })}
-      {!!keys.length&&<small>{tr("Kun markerede, præcise værdier importeres. Udelad usikre aflæsninger; de må ikke gættes.","Only checked exact values are imported. Omit uncertain readings; do not guess.")}</small>}
+      {!!keys.length&&<small>{tr("Kun markerede værdier importeres. Udelad usikre aflæsninger; de må ikke gættes.","Only checked values are imported. Omit uncertain readings; do not guess.")}</small>}
       <button style={{...btn,background:theme.colors.headingAccent,color:theme.colors.onAccent}} disabled={busy||!accepted.length} onClick={()=>{const values:Partial<BloodGasFormValues>={};accepted.forEach(k=>{values[k]=chosen(k);});onConfirm(values);reset();}}>{tr("Importér kontrollerede værdier","Import verified readings")} ({accepted.length})</button>
       <button style={btn} disabled={busy} onClick={reset}>{tr("Annullér scanning","Cancel scan")}</button>
     </>}

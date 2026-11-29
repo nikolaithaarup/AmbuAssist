@@ -66,11 +66,16 @@ export function isExactImportable(field: BloodGasFieldKey, raw: string): boolean
   return validateBloodGasField(field,raw)==="valid";
 }
 
+export function isReviewableScan(field: BloodGasFieldKey, raw: string): boolean {
+  const status = validateBloodGasField(field, raw);
+  return status === "valid" || status === "bounded";
+}
+
 export function applyConfirmedScan(form: BloodGasFormValues, confirmed: Partial<BloodGasFormValues>): BloodGasFormValues {
   const next = {...form};
   for (const key of Object.keys(confirmed) as BloodGasFieldKey[]) {
     const raw = confirmed[key];
-    if (raw!==undefined && isExactImportable(key,raw)) next[key]=raw;
+    if (raw!==undefined && isReviewableScan(key,raw)) next[key]=raw;
   }
   return next;
 }

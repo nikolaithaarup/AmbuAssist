@@ -42,3 +42,7 @@ html.round-watch .session-footer{flex-wrap:wrap;justify-content:center}
 .timer{padding:5px 0 8px;margin-bottom:5px}.timer-cell strong{font-size:clamp(24px,18.5vw,54px);letter-spacing:-.05em;line-height:1.12}.timer .track{height:4px;margin-top:4px}#actions button{min-height:48px}.timer-cell strong.long{font-size:clamp(18px,12vw,32px)}
 @media(max-width:155px){.timer-cell strong{font-size:clamp(20px,18.5vw,28px)}.event-choice .buttons button{font-size:11px}}
 html.round-watch .timer-cell strong{font-size:clamp(20px,13.5vw,42px)}html.round-watch .timer-cell strong.long{font-size:clamp(16px,10vw,28px)}html.round-watch .event-choice .buttons button{font-size:clamp(10px,5.5vw,16px);overflow-wrap:anywhere}
+
+/* Small timer labels and transient clock view; the timing engine never pauses. */
+.timer button.timer-cell{min-height:0;margin:0;padding:0;background:transparent;border-radius:5px;display:block;line-height:1;overflow:hidden;touch-action:manipulation}.timer .timer-cell small{font-size:clamp(9px,4.6vw,12px);font-weight:700;line-height:1.1;letter-spacing:.025em;margin:0 0 2px;color:#f4c542}.timer .adrenaline-timer small{color:#60a9ff}.timer .track,.timer .track>span{display:block}.timer.glance .timer-cell small,.timer.glance .timer-cell strong{color:#e4e7eb;outline:none}.timer.glance .track{visibility:hidden}.timer.glance #cycle{color:#e4e7eb}.timer.glance .adrenaline-timer.due strong{color:#e4e7eb;outline:none}.timer button.timer-cell:active{opacity:.85}
+html.round-watch .timer .timer-cell small{font-size:clamp(9px,4vw,11px)}

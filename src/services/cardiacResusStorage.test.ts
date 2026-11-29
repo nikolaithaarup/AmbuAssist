@@ -145,3 +145,5 @@ describe("CardiacResus storage", () => {
     expect(calls).toEqual([1, 2]);
   });
 });
+
+test("stored non-shock rhythm survives reload without becoming a shock",()=>{const s={schemaVersion:1,id:"watch-demo-123456789abc",startedAt:"2026-11-15T09:00:00.000Z",status:"ended",cycleDurationSeconds:120,endedAt:"2026-11-15T09:02:00.000Z",events:[{id:"r",type:"rhythm_check",source:"manual",occurredAt:"2026-11-15T09:01:00.000Z",elapsedSeconds:60,cycleNumber:1,note:"Stød ikke afgivet",metadata:{nonShockRhythm:"PEA",cycleNumberAtReset:1}}]};expect(parseStoredArrestSession(JSON.stringify(s))?.events[0]).toMatchObject({type:"rhythm_check",metadata:{nonShockRhythm:"PEA",cycleNumberAtReset:1}});});

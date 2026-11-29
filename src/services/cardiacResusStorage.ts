@@ -33,6 +33,9 @@ function parseEvent(value: unknown): ArrestEvent | null {
   const shockRhythm = event.metadata && typeof event.metadata === "object"
     ? (event.metadata as { shockRhythm?: unknown }).shockRhythm
     : undefined;
+  const nonShockRhythm = event.type === "rhythm_check" && event.metadata && typeof event.metadata === "object"
+    ? (event.metadata as { nonShockRhythm?: unknown }).nonShockRhythm
+    : undefined;
   const cycleNumberAtReset = event.metadata && typeof event.metadata === "object"
     ? (event.metadata as { cycleNumberAtReset?: unknown }).cycleNumberAtReset
     : undefined;
@@ -48,11 +51,12 @@ function parseEvent(value: unknown): ArrestEvent | null {
       ? (originalNote ? { note: originalNote } : {})
       : { note: `Ukendt tidligere hændelse: ${event.type}${originalNote ? ` · ${originalNote}` : ""}` }),
     ...(
-      shockRhythm === "VF" || shockRhythm === "pVT" ||
+      shockRhythm === "VF" || shockRhythm === "pVT" || nonShockRhythm === "ASYS" || nonShockRhythm === "PEA" ||
       (Number.isFinite(cycleNumberAtReset) && Number(cycleNumberAtReset) > 0)
         ? {
             metadata: {
               ...(shockRhythm === "VF" || shockRhythm === "pVT" ? { shockRhythm } : {}),
+              ...(nonShockRhythm === "ASYS" || nonShockRhythm === "PEA" ? { nonShockRhythm } : {}),
               ...(Number.isFinite(cycleNumberAtReset) && Number(cycleNumberAtReset) > 0
                 ? { cycleNumberAtReset: Math.floor(Number(cycleNumberAtReset)) }
                 : {}),

@@ -45,7 +45,7 @@ const EVENT_BUTTON_COLORS: Record<EventButtonCategory, { background: string; bor
   other: { background: "#526778", border: "#526778", text: "#FFFFFF" },
 };
 
-type SessionDialog = "end" | "shock" | "rosc" | "mors" | "note" | "correct" | "cycleReset" | "adrenalineReset" | "eventTime" | "partial" | null;
+type SessionDialog = "end" | "shock" | "noShock" | "rosc" | "mors" | "note" | "correct" | "cycleReset" | "adrenalineReset" | "eventTime" | "partial" | null;
 
 export default function ActiveCardiacResusSession() {
   const router = useRouter();
@@ -170,8 +170,8 @@ export default function ActiveCardiacResusSession() {
     )) setDialog(null);
   };
 
-  const recordNoShock = () => {
-    if (commitSessionUpdate((current) => addNoShockEvent(current, new Date()), "Hændelsen kunne ikke gemmes lokalt.")) setDialog(null);
+  const recordNoShock = (rhythm: "ASYS" | "PEA") => {
+    if (commitSessionUpdate((current) => addNoShockEvent(current, new Date(), rhythm), "Hændelsen kunne ikke gemmes lokalt.")) setDialog(null);
   };
 
   const saveNote = () => {
@@ -396,8 +396,21 @@ export default function ActiveCardiacResusSession() {
                     </Pressable>
                   ))}
                 </View>
-                <Pressable onPress={recordNoShock} style={{ minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: "#526778" }}><Text style={{color:"#fff",fontWeight:"900"}}>Intet stød</Text></Pressable>
+                <Pressable onPress={() => setDialog("noShock")} style={{ minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: "#526778" }}><Text style={{color:"#fff",fontWeight:"900"}}>Intet stød</Text></Pressable>
                 <Pressable onPress={() => setDialog(null)} style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}><Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>Annuller</Text></Pressable>
+              </>
+            ) : dialog === "noShock" ? (
+              <>
+                <Title style={{ fontSize: 21 }}>Intet stød · rytme</Title>
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  {(["ASYS", "PEA"] as const).map((rhythm) => (
+                    <Pressable key={rhythm} accessibilityRole="button" onPress={() => recordNoShock(rhythm)} style={({ pressed }) => ({ flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center", borderRadius: 14, backgroundColor: "#526778", opacity: pressed ? 0.65 : 1 })}>
+                      <Text style={{ color: "#fff", fontWeight: "900", fontSize: 18 }}>{rhythm}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {actionError ? <Text style={{ color: theme.colors.danger, fontWeight: "700" }}>{actionError}</Text> : null}
+                <Pressable onPress={() => setDialog("shock")} style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}><Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>Annuller</Text></Pressable>
               </>
             ) : dialog === "note" ? (
               <>

@@ -35,3 +35,6 @@ html.round-watch #setup h1{font-size:18px}
 html.round-watch #qr{max-width:100%}
 html.round-watch #undo-toast{left:12%;right:12%;bottom:12%;}
 html.round-watch .session-footer{flex-wrap:wrap;justify-content:center}
+
+/* Replace action buttons with a compact rhythm chooser; timers stay visible. */
+#no-shock-choice{border:1px solid #526778;border-radius:9px;padding:5px;margin:4px 0}#no-shock-title{margin:1px 0 5px;text-align:center;font-size:13px;font-weight:800;color:#e4e7eb}#no-shock-choice .buttons{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#no-shock-choice .buttons button{min-height:48px;font-size:clamp(15px,8vw,21px)}#rhythm-cancel{margin:4px 0 0;min-height:44px;font-size:13px}

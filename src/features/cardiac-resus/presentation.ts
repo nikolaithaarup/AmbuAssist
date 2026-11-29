@@ -42,8 +42,9 @@ export const VISIBLE_EVENT_BUTTONS: {
 ];
 
 export function formatArrestEventLabel(
-  event: { type: ArrestEventType; metadata?: { shockRhythm?: "VF" | "pVT" } },
+  event: { type: ArrestEventType; note?: string; metadata?: ArrestEvent["metadata"] },
 ): string {
+  if (event.type === "rhythm_check" && event.note?.startsWith("Stød ikke afgivet")) return event.metadata?.nonShockRhythm ? `Intet stød · ${event.metadata.nonShockRhythm}` : "Intet stød";
   const label = event.type === "shock_delivered" ? "Stød afgivet" : EVENT_LABELS_DA[event.type];
   return event.type === "shock_delivered" && event.metadata?.shockRhythm
     ? `${label} · ${event.metadata.shockRhythm}`

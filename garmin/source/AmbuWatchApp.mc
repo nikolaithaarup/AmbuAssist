@@ -191,6 +191,13 @@ class ArrestView extends WatchUi.View {
     function back() {
         if(exportMode){exportMode=false;qr=null;WatchUi.requestUpdate();return true;}
         if(confirming) { confirming=false; WatchUi.requestUpdate(); return true; }
+        // Consume BACK during an active session so an accidental press cannot
+        // close the foreground timer. Ending remains an explicit menu action.
+        if(started!=null && ended==null){
+            notice="Afslut via menu";
+            WatchUi.requestUpdate();
+            return true;
+        }
         return false;
     }
     function fmt(t) { return (t/60).format("%02d")+":"+(t%60).format("%02d"); }

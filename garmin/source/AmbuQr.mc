@@ -17,6 +17,7 @@ class AmbuQr {
     var matrixRight=36;
     var matrixUp=true;
     var bitmap=null;
+    var bitmapRef=null;
     var pixelScale=0;
     var renderRow=0;
     function initialize() {
@@ -131,7 +132,13 @@ class AmbuQr {
         pixelScale=(side*69/100)/(size+8);
         if(pixelScale<1){return false;}
         var extent=(size+8)*pixelScale;
-        bitmap=new Graphics.BufferedBitmap({:width=>extent,:height=>extent,:palette=>[Graphics.COLOR_WHITE,Graphics.COLOR_BLACK]});
+        var options={:width=>extent,:height=>extent,:palette=>[Graphics.COLOR_WHITE,Graphics.COLOR_BLACK]};
+        if(Graphics has :createBufferedBitmap){
+            bitmapRef=Graphics.createBufferedBitmap(options);
+            bitmap=bitmapRef.get() as Graphics.BufferedBitmap;
+        }else{
+            bitmap=new Graphics.BufferedBitmap(options);
+        }
         var dc=bitmap.getDc();
         dc.setColor(Graphics.COLOR_WHITE,Graphics.COLOR_WHITE);dc.clear();
         return true;

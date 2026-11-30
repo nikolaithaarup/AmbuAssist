@@ -36,6 +36,7 @@ class ArrestView extends WatchUi.View {
     var home = true;
     var focusIndex = 0;
     var lastReceiptAt = null;
+    var receiptLabels = ["VF OK", "ADR OK", "pVT OK", "AMIO OK", "Intet stød OK", "Cyklus OK"];
     var lastAction = null;
     var lastActionAt = null;
     var ended = null;
@@ -75,7 +76,7 @@ class ArrestView extends WatchUi.View {
     }
     function save() {
         try { Application.Storage.setValue("session", {"start"=>started, "end"=>ended, "events"=>events, "id"=>sid, "sound"=>sound, "haptic"=>haptic, "flashlight"=>flashlight}); }
-        catch(e){notice="Ikke gemt lokalt";}
+        catch(e){notice="Ikke gemt lokalt";lastReceiptAt=null;}
     }
     function newId(){
         Math.srand(Time.now().value() ^ System.getTimer());
@@ -186,8 +187,8 @@ class ArrestView extends WatchUi.View {
             try{
                 var result=Attention.setFlashlightMode(Attention.FLASHLIGHT_MODE_OFF,null);
                 if(result==Attention.FLASHLIGHT_RESULT_SUCCESS){flashActive=false;}
-                else{notice="Kontrollér lygte";System.println("AmbuAssist: flashlight off failed");}
-            }catch(e){notice="Kontrollér lygte";System.println("AmbuAssist: flashlight off exception");}
+                else{notice="Kontrollér lygte";lastReceiptAt=null;System.println("AmbuAssist: flashlight off failed");}
+            }catch(e){notice="Kontrollér lygte";lastReceiptAt=null;System.println("AmbuAssist: flashlight off exception");}
         }
     }
     function flashCue(){
@@ -229,8 +230,8 @@ class ArrestView extends WatchUi.View {
                 WatchUi.requestUpdate();return;
             }
             if(home){lastTick=null;WatchUi.requestUpdate();return;}
-            if(lastTick!=null && (t<lastTick || t-lastTick>2)){notice="Timer afbrudt · kontrollér";}
-            if(t<c || (adr!=null && t<adr)){notice="Urets tid ændret";lastTick=null;WatchUi.requestUpdate();return;}
+            if(lastTick!=null && (t<lastTick || t-lastTick>2)){notice="Timer afbrudt · kontrollér";lastReceiptAt=null;}
+            if(t<c || (adr!=null && t<adr)){notice="Urets tid ændret";lastReceiptAt=null;lastTick=null;WatchUi.requestUpdate();return;}
             if(lastTick!=null && t>=lastTick && t-lastTick<=2) {
                 var nowCycle=(t-c)%120; var oldCycle=(lastTick-c)%120;
                 if(adr!=null && lastAdr==adr && lastTick-adr<240 && t-adr>=240) { pulse(4); }
@@ -341,7 +342,7 @@ class ArrestView extends WatchUi.View {
         if(code.equals("V") || code.equals("P") || code.equals("N")){
             if((t-a[0])%120<=15){code=code.toLower();}
         }
-        events.add([t,code]);lastTick=null;notice=labels[i]+" OK";lastReceiptAt=t;save();
+        events.add([t,code]);lastTick=null;notice=receiptLabels[i];lastReceiptAt=t;save();
     }
     function back() {
         if(exportMode){stopQr();exportMode=false;qr=null;home=true;focusIndex=0;WatchUi.requestUpdate();return true;}
@@ -423,14 +424,21 @@ class ArrestView extends WatchUi.View {
         }else{
             var t=elapsed();var a=anchors();var c=t<a[0]?0:(t-a[0])%120;
             var adr=a[1]==null || t<a[1]?null:t-a[1];
-            line(dc,h*6/100,Graphics.FONT_XTINY,"Øvelse · "+fmt(t),0xBEC6CE);
+            fitText(dc,w/2,h*9/100,w*60/100,Graphics.FONT_XTINY,"Øvelse · "+fmt(t),0xBEC6CE);
             timerCell(dc,w*32/100,"HLR",fmt(c),c,120,c>=105?0xFFBD4C:0xF4C542,0x403821);
             timerCell(dc,w*68/100,"ADR",adr==null?"--:--":fmt(adr),adr==null?0:adr,240,0x60A9FF,0x233747);
             if(notice.length()>0 && (lastReceiptAt==null || t-lastReceiptAt<=4)){
-                // Receipts use the top line; never cover action hit targets.
-                dc.setColor(0x090B0D,0x090B0D);dc.fillRectangle(w*24/100,h*5/100,w*52/100,h*9/100);
+                // Preserve the elapsed time and the training label while showing receipts.
+                // A short receipt replaces the neutral footer label only while visible.
                 var receiptColor=lastReceiptAt==null || notice.equals("Ikke gemt lokalt")?0xFFBD4C:0x98E3AE;
-                fitText(dc,w/2,h*9/100,w*54/100,Graphics.FONT_XTINY,notice,receiptColor);
+                if(lastReceiptAt==null || notice.equals("Ikke gemt lokalt")){
+                    // Persistent faults are distinct from normal event acknowledgements.
+                    dc.setColor(0x090B0D,0x090B0D);dc.fillRectangle(w*20/100,h*4/100,w*60/100,h*10/100);
+                    fitText(dc,w/2,h*9/100,w*60/100,Graphics.FONT_XTINY,fmt(t)+" · Kontrollér",receiptColor);
+                }else{
+                    dc.setColor(0x090B0D,0x090B0D);dc.fillRectangle(w*20/100,h*4/100,w*60/100,h*10/100);
+                    fitText(dc,w/2,h*9/100,w*60/100,Graphics.FONT_XTINY,fmt(t)+" · "+notice,receiptColor);
+                }
             }
         }
         var aButtons=buttons();

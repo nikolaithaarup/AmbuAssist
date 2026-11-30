@@ -35,6 +35,8 @@ class ArrestView extends WatchUi.View {
     var exportMode = false;
     var home = true;
     var focusIndex = 0;
+    var clockShownAt = null;
+    const CLOCK_VIEW_MS = 4000;
     var lastReceiptAt = null;
     var receiptLabels = ["VF OK", "ADR OK", "pVT OK", "AMIO OK", "Intet stød OK", "Cyklus OK"];
     var lastAction = null;
@@ -154,6 +156,16 @@ class ArrestView extends WatchUi.View {
             stopQr();notice="QR fejl";WatchUi.requestUpdate();
         }
     }
+    function clockVisible(){
+        if(clockShownAt==null){return false;}
+        var now=System.getTimer();
+        if(now<clockShownAt || now-clockShownAt>=CLOCK_VIEW_MS){clockShownAt=null;return false;}
+        return true;
+    }
+    function localClock(){
+        var clock=System.getClockTime();
+        return clock.hour.format("%02d")+":"+clock.min.format("%02d");
+    }
     function elapsed() {
         if (started == null) { return 0; }
         if (ended != null) { return ended; }
@@ -177,7 +189,7 @@ class ArrestView extends WatchUi.View {
     }
     function onHide() {
         stopFlash();
-        stopQr();qr=null;exportMode=false;home=true;controls=false;confirming=false;eventMenu=0;focusIndex=0;
+        stopQr();qr=null;exportMode=false;home=true;controls=false;confirming=false;eventMenu=0;focusIndex=0;clockShownAt=null;
         if (timer != null) { timer.stop(); timer=null; }
         lastTick=null;
     }
@@ -226,7 +238,7 @@ class ArrestView extends WatchUi.View {
         if(started!=null && ended==null) {
             var t=elapsed(); var a=anchors(); var c=a[0]; var adr=a[1];
             if(t>=3600){
-                stopFlash();ended=3600;confirming=false;controls=false;eventMenu=0;home=true;focusIndex=0;notice="Session udløbet";save();
+                stopFlash();clockShownAt=null;ended=3600;confirming=false;controls=false;eventMenu=0;home=true;focusIndex=0;notice="Session udløbet";save();
                 WatchUi.requestUpdate();return;
             }
             if(home){lastTick=null;WatchUi.requestUpdate();return;}
@@ -234,9 +246,9 @@ class ArrestView extends WatchUi.View {
             if(t<c || (adr!=null && t<adr)){notice="Urets tid ændret";lastReceiptAt=null;lastTick=null;WatchUi.requestUpdate();return;}
             if(lastTick!=null && t>=lastTick && t-lastTick<=2) {
                 var nowCycle=(t-c)%120; var oldCycle=(lastTick-c)%120;
-                if(adr!=null && lastAdr==adr && lastTick-adr<240 && t-adr>=240) { pulse(4); }
-                else if(c==lastCycle && t>lastTick && nowCycle<oldCycle) { pulse(3); }
-                else if(c==lastCycle && oldCycle<105 && nowCycle>=105) { pulse(1); }
+                if(adr!=null && lastAdr==adr && lastTick-adr<240 && t-adr>=240) { clockShownAt=null; pulse(4); }
+                else if(c==lastCycle && t>lastTick && nowCycle<oldCycle) { clockShownAt=null; pulse(3); }
+                else if(c==lastCycle && oldCycle<105 && nowCycle>=105) { clockShownAt=null; pulse(1); }
             }
             lastTick=t; lastCycle=c; lastAdr=adr;
         }
@@ -293,6 +305,8 @@ class ArrestView extends WatchUi.View {
         addButton(a,"c","Ny cyklus",51,55,37,15,0x303944,Graphics.COLOR_WHITE);
         addButton(a,"undo","Fortryd",20,73,28,12,0x303944,events.size()>0?Graphics.COLOR_WHITE:0xA0A5AA);
         addButton(a,"finish","Afslut",52,73,28,12,0x412326,0xFFE7E7);
+        // Append instead of inserting: existing event-button focus indices stay stable.
+        addButton(a,"clockView","",17,11,66,23,0x090B0D,Graphics.COLOR_WHITE);
         return a;
     }
     function showQr(){
@@ -318,7 +332,7 @@ class ArrestView extends WatchUi.View {
             if(!active()){
                 started=Time.now().value();sid=newId();ended=null;events=[];lastAction=null;lastActionAt=null;lastReceiptAt=null;notice="";save();
             }else{notice="Genoptaget · kontrollér";}
-            home=false;controls=false;eventMenu=0;focusIndex=0;lastTick=null;
+            home=false;controls=false;eventMenu=0;focusIndex=0;lastTick=null;clockShownAt=null;
         }else if(id.equals("previous")){showQr();return;}
         else if(id.equals("settings") && home){controls=true;focusIndex=0;}
         else if(id.equals("closeSettings")){controls=false;focusIndex=0;}
@@ -326,18 +340,21 @@ class ArrestView extends WatchUi.View {
         else if(id.equals("haptic")){haptic=!haptic;save();}
         else if(id.equals("flash")){flashlight=!flashlight;if(!flashlight){stopFlash();}save();}
         else if(id.equals("test")){pulse(3);}
-        else if(id.equals("shockMenu") && active() && !home && eventMenu==0){eventMenu=1;focusIndex=2;}
-        else if(id.equals("medicineMenu") && active() && !home && eventMenu==0){eventMenu=2;focusIndex=2;}
+        else if(id.equals("clockView") && active() && !home && eventMenu==0 && !confirming && !controls){
+            clockShownAt=clockVisible()?null:System.getTimer();
+        }
+        else if(id.equals("shockMenu") && active() && !home && eventMenu==0){clockShownAt=null;eventMenu=1;focusIndex=2;}
+        else if(id.equals("medicineMenu") && active() && !home && eventMenu==0){clockShownAt=null;eventMenu=2;focusIndex=2;}
         else if(id.equals("eventBack")){closeEventMenu();}
         else if(id.equals("undo") && active() && !home && eventMenu==0){
             if(events.size()>0){events=events.slice(0,events.size()-1);lastAction=null;lastActionAt=null;notice="Fortrudt";lastReceiptAt=elapsed();save();lastTick=null;}
         }else if(id.equals("finish") && active() && !home && eventMenu==0){
-            confirming=true;focusIndex=0; // default to cancel
+            clockShownAt=null;confirming=true;focusIndex=0; // default to cancel
         }else if(id.equals("cancel")){confirming=false;focusIndex=0;}
         else if(id.equals("finishYes") && active() && confirming){
             var finishAt=elapsed();
             if(events.size()>0 && finishAt<events[events.size()-1][0]){notice="Kontrollér tid";confirming=false;focusIndex=0;WatchUi.requestUpdate();return;}
-            stopFlash();ended=finishAt>3600?3600:finishAt;confirming=false;controls=false;eventMenu=0;home=true;focusIndex=0;save();
+            stopFlash();clockShownAt=null;ended=finishAt>3600?3600:finishAt;confirming=false;controls=false;eventMenu=0;home=true;focusIndex=0;save();
             System.println("AmbuAssist: session finished");
             showQr();return;
         }else if(active() && !home && !controls && !confirming){
@@ -358,6 +375,7 @@ class ArrestView extends WatchUi.View {
         eventMenu=0;
     }
     function recordEvent(i){
+        clockShownAt=null;
         var t=elapsed();var code=codes[i];var a=anchors();
         if(events.size()>=120){notice="Log fuld";lastReceiptAt=null;return;}
         if(t>=3600 || t<a[0] || (a[1]!=null && t<a[1]) || (events.size()>0 && t<events[events.size()-1][0])){notice="Kontrollér tid";lastReceiptAt=null;return;}
@@ -374,7 +392,7 @@ class ArrestView extends WatchUi.View {
         if(confirming){confirming=false;focusIndex=0;WatchUi.requestUpdate();return true;}
         if(controls){controls=false;focusIndex=0;WatchUi.requestUpdate();return true;}
         if(eventMenu!=0){closeEventMenu();WatchUi.requestUpdate();return true;}
-        if(active() && !home){return true;}
+        if(active() && !home){if(clockVisible()){clockShownAt=null;WatchUi.requestUpdate();}return true;}
         return false;
     }
     function tap(x,y) {
@@ -418,7 +436,7 @@ class ArrestView extends WatchUi.View {
         var w=dc.getWidth();var h=dc.getHeight();
         var x=w*b[2]/100;var y=h*b[3]/100;var bw=w*b[4]/100;var bh=h*b[5]/100;
         var radius=h*3/100;
-        dc.setColor(b[6],b[6]);dc.fillRoundedRectangle(x,y,bw,bh,radius);
+        if(!b[0].equals("clockView")){dc.setColor(b[6],b[6]);dc.fillRoundedRectangle(x,y,bw,bh,radius);}
         if(focused){
             // Bright, three-pixel focus ring; retain original label contrast.
             dc.setColor(0x38D66B,Graphics.COLOR_TRANSPARENT);
@@ -426,7 +444,7 @@ class ArrestView extends WatchUi.View {
             dc.drawRoundedRectangle(x+1,y+1,bw-2,bh-2,radius-1);
             dc.drawRoundedRectangle(x+2,y+2,bw-4,bh-4,radius-2);
         }
-        fitText(dc,x+bw/2,y+bh/2,bw-8,Graphics.FONT_SMALL,b[1],b[7]);
+        if(!b[0].equals("clockView")){fitText(dc,x+bw/2,y+bh/2,bw-8,Graphics.FONT_SMALL,b[1],b[7]);}
     }
     function onUpdate(dc) {
         var h=dc.getHeight();screenH=h;screenW=dc.getWidth();
@@ -457,8 +475,18 @@ class ArrestView extends WatchUi.View {
             var t=elapsed();var a=anchors();var c=t<a[0]?0:(t-a[0])%120;
             var adr=a[1]==null || t<a[1]?null:t-a[1];
             fitText(dc,w/2,h*9/100,w*60/100,Graphics.FONT_XTINY,"Total "+fmt(t),0xBEC6CE);
+            if(eventMenu==0 && clockVisible()){
+                fitText(dc,w*32/100,h*15/100,w*32/100,Graphics.FONT_XTINY,"Total tid",0xBEC6CE);
+                fitText(dc,w*68/100,h*15/100,w*32/100,Graphics.FONT_XTINY,"Klokken",0xBEC6CE);
+                var timeFont=Graphics.FONT_MEDIUM;
+                var totalText=fmt(t);var clockText=localClock();
+                if(dc.getTextWidthInPixels(totalText,timeFont)>w*31/100 || dc.getTextWidthInPixels(clockText,timeFont)>w*31/100){timeFont=Graphics.FONT_SMALL;}
+                fitText(dc,w*32/100,h*24/100,w*32/100,timeFont,totalText,Graphics.COLOR_WHITE);
+                fitText(dc,w*68/100,h*24/100,w*32/100,timeFont,clockText,Graphics.COLOR_WHITE);
+            }else{
             timerCell(dc,w*32/100,c>=105?"HLR · KLAR":"HLR",fmt(c),c,120,c>=105?0xFFBD4C:0xF4C542,0x403821);
             timerCell(dc,w*68/100,adr!=null && adr>=240?"ADR · TID":"ADR",adr==null?"--:--":fmt(adr),adr==null?0:adr,240,0x60A9FF,0x233747);
+            }
             if(eventMenu!=0){fitText(dc,w/2,h*39/100,w*75/100,Graphics.FONT_XTINY,eventMenu==1?"Vælg rytme":"Vælg medicin",Graphics.COLOR_WHITE);}
             if(notice.length()>0 && (lastReceiptAt==null || t-lastReceiptAt<=4)){
                 // Keep elapsed time visible while showing a short receipt or warning.

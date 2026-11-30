@@ -282,7 +282,7 @@ class ArrestView extends WatchUi.View {
             return a;
         }
         if(home || !active()){
-            addButton(a,"start",active()?"Fortsæt hjertestop":"Start hjertestop",15,32,70,19,0xF4C542,Graphics.COLOR_BLACK);
+            addButton(a,"start",active()?(screenW<240?"Fortsæt":"Fortsæt hjertestop"):(screenW<240?"Start":"Start hjertestop"),15,32,70,19,0xF4C542,Graphics.COLOR_BLACK);
             if(ended!=null){addButton(a,"previous","Seneste QR",17,54,66,13,0x303944,Graphics.COLOR_WHITE);}
             addButton(a,"settings","Alarmer",25,ended!=null?70:56,50,12,0x181E24,Graphics.COLOR_WHITE);
             return a;
@@ -405,8 +405,15 @@ class ArrestView extends WatchUi.View {
     }
     function tap(x,y) {
         if(exportMode){
-            // Tapping the QR itself does not advance it accidentally.
-            if(qrTimer==null && qr==null && y>screenH*48/100){makeQr();return true;}
+            // Touch-first devices may have no UP/DOWN keys. Controls stay
+            // outside the QR quiet zone; touching the code itself does nothing.
+            if(x>=screenW*22/100 && x<screenW*78/100){
+                if(y>=screenH*85/100 && y<screenH*96/100){return back();}
+                if(y>=screenH*3/100 && y<screenH*15/100 && qrTimer==null && qr!=null && pages()>1){
+                    move(1);return true;
+                }
+                if(qrTimer==null && qr==null && y>=screenH*48/100 && y<screenH*68/100){makeQr();return true;}
+            }
             return false;
         }
         var a=buttons();
@@ -424,10 +431,29 @@ class ArrestView extends WatchUi.View {
         dc.setColor(color,Graphics.COLOR_TRANSPARENT);
         dc.drawText(dc.getWidth()/2,y,font,value,Graphics.TEXT_JUSTIFY_CENTER);
     }
+    function fittedFont(dc,font,value,maxWidth,maxHeight){
+        // Native font metrics differ by screen technology and device.
+        while(font>Graphics.FONT_XTINY &&
+            (dc.getTextWidthInPixels(value,font)>maxWidth || dc.getFontHeight(font)>maxHeight)){
+            if(font==Graphics.FONT_MEDIUM){font=Graphics.FONT_SMALL;}
+            else if(font==Graphics.FONT_SMALL){font=Graphics.FONT_TINY;}
+            else{font=Graphics.FONT_XTINY;}
+        }
+        return font;
+    }
     function fitText(dc,x,cy,maxWidth,font,value,color){
-        if(dc.getTextWidthInPixels(value,font)>maxWidth){font=Graphics.FONT_XTINY;}
+        font=fittedFont(dc,font,value,maxWidth,dc.getHeight()*12/100);
         dc.setColor(color,Graphics.COLOR_TRANSPARENT);
         dc.drawText(x,cy-dc.getFontHeight(font)/2,font,value,Graphics.TEXT_JUSTIFY_CENTER);
+    }
+    function qrNav(dc,top,label){
+        var w=dc.getWidth();var h=dc.getHeight();
+        var y=top?h*3/100:h*85/100;
+        var bh=h*10/100;
+        // Narrow, centred pills fit both round and rectangular screens.
+        dc.setColor(0x303944,0x303944);
+        dc.fillRoundedRectangle(w*26/100,y,w*48/100,bh,h*3/100);
+        fitText(dc,w/2,y+bh/2,w*44/100,Graphics.FONT_XTINY,label,Graphics.COLOR_WHITE);
     }
     function timerCell(dc,x,label,value,seconds,limit,color,track){
         var w=dc.getWidth();var h=dc.getHeight();
@@ -452,18 +478,27 @@ class ArrestView extends WatchUi.View {
             dc.drawRoundedRectangle(x+1,y+1,bw-2,bh-2,radius-1);
             dc.drawRoundedRectangle(x+2,y+2,bw-4,bh-4,radius-2);
         }
-        if(!b[0].equals("clockView")){fitText(dc,x+bw/2,y+bh/2,bw-8,Graphics.FONT_SMALL,b[1],b[7]);}
+        if(!b[0].equals("clockView")){
+            var font=fittedFont(dc,Graphics.FONT_SMALL,b[1],bw-8,bh-6);
+            fitText(dc,x+bw/2,y+bh/2,bw-8,font,b[1],b[7]);
+        }
     }
     function onUpdate(dc) {
         var h=dc.getHeight();screenH=h;screenW=dc.getWidth();
         dc.setColor(Graphics.COLOR_WHITE,0x090B0D); dc.clear();
         if(exportMode){
             if(qr!=null){
-                try{qr.draw(dc);line(dc,h*6/100,Graphics.FONT_XTINY,(qrPage+1).format("%d")+"/"+pages().format("%d"),Graphics.COLOR_WHITE);line(dc,h*87/100,Graphics.FONT_XTINY,pages()>1?"UP/DOWN · BACK":"BACK: start",0xBEC6CE);}
+                try{
+                    qr.draw(dc);
+                    var pageLabel=(qrPage+1).format("%d")+"/"+pages().format("%d");
+                    if(pages()>1){qrNav(dc,true,pageLabel+" Næste");}
+                    else{fitText(dc,screenW/2,h*9/100,screenW*46/100,Graphics.FONT_XTINY,pageLabel,Graphics.COLOR_WHITE);}
+                }
                 catch(e){System.println("AmbuAssist QR draw: "+e.getErrorMessage());qr=null;line(dc,h*40/100,Graphics.FONT_SMALL,"QR fejl",Graphics.COLOR_WHITE);}
             }
-            else if(qrTimer!=null){line(dc,h*40/100,Graphics.FONT_MEDIUM,"Danner QR…",0xF4C542);line(dc,h*55/100,Graphics.FONT_XTINY,"BACK: annuller",Graphics.COLOR_WHITE);}
-            else{line(dc,h*40/100,Graphics.FONT_SMALL,notice.length()>0?notice:"QR ikke tilgængelig",Graphics.COLOR_WHITE);line(dc,h*55/100,Graphics.FONT_XTINY,"START: prøv igen",Graphics.COLOR_WHITE);}
+            else if(qrTimer!=null){line(dc,h*40/100,Graphics.FONT_MEDIUM,"Danner QR…",0xF4C542);fitText(dc,screenW/2,h*57/100,screenW*70/100,Graphics.FONT_XTINY,"Vent…",Graphics.COLOR_WHITE);}
+            else{line(dc,h*40/100,Graphics.FONT_SMALL,notice.length()>0?notice:"QR ikke tilgængelig",Graphics.COLOR_WHITE);fitText(dc,screenW/2,h*57/100,screenW*70/100,Graphics.FONT_XTINY,"Prøv igen",Graphics.COLOR_WHITE);}
+            qrNav(dc,false,"Tilbage");
             return;
         }
         var w=dc.getWidth();

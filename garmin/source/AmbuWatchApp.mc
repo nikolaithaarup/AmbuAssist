@@ -38,21 +38,21 @@ class ArrestView extends WatchUi.View {
     var clockShownAt = null;
     const CLOCK_VIEW_MS = 4000;
     var lastReceiptAt = null;
-    var receiptLabels = ["VF OK", "ADR OK", "pVT OK", "AMIO OK", "Intet stød OK", "Cyklus OK"];
+    var receiptLabels = ["VF OK", "ADR OK", "pVT OK", "AMIO OK", "Intet stød OK", "Cyklus OK", "ASYS OK", "PEA OK"];
     var lastAction = null;
     var lastActionAt = null;
     var ended = null;
     var events = [];
     var timer = null;
     var controls = false;
-    var eventMenu = 0; // 0 main, 1 shock, 2 medicine
+    var eventMenu = 0; // 0 main, 1 shock, 2 medicine, 3 no shock
     var screenW = 280;
     var screenH = 280;
     var confirming = false;
     var lastTick = null;
     var lastCycle = 0;
     var lastAdr = null;
-    var codes = ["V", "a", "P", "m", "N", "c"];
+    var codes = ["V", "a", "P", "m", "N", "c", "S", "E"];
     function initialize() {
         View.initialize();
         var stored = Application.Storage.getValue("session");
@@ -94,7 +94,7 @@ class ArrestView extends WatchUi.View {
     function pages(){return events.size()==0?1:(events.size()+9)/10;}
     function payload(){
         var version="AAW1";
-        for(var i=0;i<events.size();i++){var c=events[i][1];if(c.equals("V")||c.equals("P")||c.equals("N")){version="AAW2";}}
+        for(var i=0;i<events.size();i++){var c=events[i][1];if(c.equals("S")||c.equals("s")||c.equals("E")||c.equals("e")){version="AAW3";break;}if(c.equals("V")||c.equals("P")||c.equals("N")){version="AAW2";}}
         var p=version+":"+sid+":"+base36(started)+":"+base36(ended)+":"+base36(events.size())+":"+base36(qrPage+1)+":"+base36(pages())+":";
         var limit=(qrPage+1)*10;
         for(var i=qrPage*10;i<events.size() && i<limit;i++){
@@ -176,7 +176,7 @@ class ArrestView extends WatchUi.View {
         var c = 0; var a = null;
         for (var i=0; i<events.size(); i++) {
             var e = events[i]; var code = e[1];
-            if (code.equals("V") || code.equals("P") || code.equals("N") || code.equals("c")) { c=e[0]; }
+            if (code.equals("V") || code.equals("P") || code.equals("N") || code.equals("S") || code.equals("E") || code.equals("c")) { c=e[0]; }
             if (code.equals("a")) { a=e[0]; }
         }
         return [c,a];
@@ -299,9 +299,15 @@ class ArrestView extends WatchUi.View {
             addButton(a,"eventBack","Tilbage",22,68,56,13,0x303944,Graphics.COLOR_WHITE);
             return a;
         }
+        if(eventMenu==3){
+            addButton(a,"S","ASYS",15,45,34,18,0x303944,Graphics.COLOR_WHITE);
+            addButton(a,"E","PEA",51,45,34,18,0x303944,Graphics.COLOR_WHITE);
+            addButton(a,"eventBack","Tilbage",22,68,56,13,0x303944,Graphics.COLOR_WHITE);
+            return a;
+        }
         addButton(a,"shockMenu","Stød",12,36,37,17,0xF4C542,Graphics.COLOR_BLACK);
         addButton(a,"medicineMenu","Medicin",51,36,37,17,0x216AC1,Graphics.COLOR_WHITE);
-        addButton(a,"N","Intet stød",12,55,37,15,0x303944,Graphics.COLOR_WHITE);
+        addButton(a,"noShockMenu","Intet stød",12,55,37,15,0x303944,Graphics.COLOR_WHITE);
         addButton(a,"c","Ny cyklus",51,55,37,15,0x303944,Graphics.COLOR_WHITE);
         addButton(a,"undo","Fortryd",20,73,28,12,0x303944,events.size()>0?Graphics.COLOR_WHITE:0xA0A5AA);
         addButton(a,"finish","Afslut",52,73,28,12,0x412326,0xFFE7E7);
@@ -345,6 +351,7 @@ class ArrestView extends WatchUi.View {
         }
         else if(id.equals("shockMenu") && active() && !home && eventMenu==0){clockShownAt=null;eventMenu=1;focusIndex=2;}
         else if(id.equals("medicineMenu") && active() && !home && eventMenu==0){clockShownAt=null;eventMenu=2;focusIndex=2;}
+        else if(id.equals("noShockMenu") && active() && !home && eventMenu==0){clockShownAt=null;eventMenu=3;focusIndex=2;}
         else if(id.equals("eventBack")){closeEventMenu();}
         else if(id.equals("undo") && active() && !home && eventMenu==0){
             if(events.size()>0){events=events.slice(0,events.size()-1);lastAction=null;lastActionAt=null;notice="Fortrudt";lastReceiptAt=elapsed();save();lastTick=null;}
@@ -362,7 +369,8 @@ class ArrestView extends WatchUi.View {
                 if(id.equals(codes[i])){
                     var allowed=(eventMenu==1 && (i==0 || i==2)) ||
                         (eventMenu==2 && (i==1 || i==3)) ||
-                        (eventMenu==0 && (i==4 || i==5));
+                        (eventMenu==3 && (i==6 || i==7)) ||
+                        (eventMenu==0 && i==5);
                     if(allowed){recordEvent(i);if(eventMenu!=0){closeEventMenu();}}
                     break;
                 }
@@ -371,7 +379,7 @@ class ArrestView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
     function closeEventMenu(){
-        focusIndex=eventMenu==2?1:0;
+        focusIndex=eventMenu==3?2:(eventMenu==2?1:0);
         eventMenu=0;
     }
     function recordEvent(i){
@@ -382,7 +390,7 @@ class ArrestView extends WatchUi.View {
         var stamp=System.getTimer();
         if(lastAction!=null && lastAction.equals(code) && lastActionAt!=null && stamp>=lastActionAt && stamp-lastActionAt<800){return;}
         lastAction=code;lastActionAt=stamp;
-        if(code.equals("V") || code.equals("P") || code.equals("N")){
+        if(code.equals("V") || code.equals("P") || code.equals("N") || code.equals("S") || code.equals("E")){
             if((t-a[0])%120<=15){code=code.toLower();}
         }
         events.add([t,code]);lastTick=null;notice=receiptLabels[i];lastReceiptAt=t;save();
@@ -487,7 +495,7 @@ class ArrestView extends WatchUi.View {
             timerCell(dc,w*32/100,c>=105?"HLR · KLAR":"HLR",fmt(c),c,120,c>=105?0xFFBD4C:0xF4C542,0x403821);
             timerCell(dc,w*68/100,adr!=null && adr>=240?"ADR · TID":"ADR",adr==null?"--:--":fmt(adr),adr==null?0:adr,240,0x60A9FF,0x233747);
             }
-            if(eventMenu!=0){fitText(dc,w/2,h*39/100,w*75/100,Graphics.FONT_XTINY,eventMenu==1?"Vælg rytme":"Vælg medicin",Graphics.COLOR_WHITE);}
+            if(eventMenu!=0){fitText(dc,w/2,h*39/100,w*75/100,Graphics.FONT_XTINY,eventMenu==2?"Vælg medicin":"Vælg rytme",Graphics.COLOR_WHITE);}
             if(notice.length()>0 && (lastReceiptAt==null || t-lastReceiptAt<=4)){
                 // Keep elapsed time visible while showing a short receipt or warning.
                 var receiptColor=lastReceiptAt==null || notice.equals("Ikke gemt lokalt")?0xFFBD4C:0x98E3AE;

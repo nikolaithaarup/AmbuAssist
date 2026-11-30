@@ -22,6 +22,10 @@ class ArrestView extends WatchUi.View {
     var sid = null;
     var sound = true;
     var haptic = true;
+    var flashlight = false;
+    var flashColor = null;
+    var flashTimer = null;
+    var flashActive = false;
     var notice = "";
     var qr = null;
     var qrTimer = null;
@@ -59,10 +63,20 @@ class ArrestView extends WatchUi.View {
             if(sid==null && started!=null){sid=newId();}
             if(saved.get("sound")!=null){sound=saved.get("sound");}
             if(saved.get("haptic")!=null){haptic=saved.get("haptic");}
+            if(saved.get("flashlight")!=null){flashlight=saved.get("flashlight");}
         }
+        // Prefer a low red flash where supported. White is the fallback.
+        if((Attention has :setFlashlightMode) && (Attention has :hasFlashlightColor)){
+            try{
+                if(Attention.hasFlashlightColor(Attention.FLASHLIGHT_COLOR_RED)){flashColor=Attention.FLASHLIGHT_COLOR_RED;}
+                else if(Attention.hasFlashlightColor(Attention.FLASHLIGHT_COLOR_WHITE)){flashColor=Attention.FLASHLIGHT_COLOR_WHITE;}
+            }catch(e){flashColor=null;}
+        }
+        if(flashColor!=null){controlLabels.add("Lygte");}
+        else{flashlight=false;}
     }
     function save() {
-        try { Application.Storage.setValue("session", {"start"=>started, "end"=>ended, "events"=>events, "id"=>sid, "sound"=>sound, "haptic"=>haptic}); }
+        try { Application.Storage.setValue("session", {"start"=>started, "end"=>ended, "events"=>events, "id"=>sid, "sound"=>sound, "haptic"=>haptic, "flashlight"=>flashlight}); }
         catch(e){notice="Ikke gemt lokalt";}
     }
     function newId(){
@@ -163,9 +177,33 @@ class ArrestView extends WatchUi.View {
         timer.start(method(:tick), 1000, true);
     }
     function onHide() {
+        stopFlash();
         stopQr();qr=null;exportMode=false;
         if (timer != null) { timer.stop(); timer=null; }
         lastTick=null;
+    }
+    function stopFlash() as Void {
+        if(flashTimer!=null){flashTimer.stop();flashTimer=null;}
+        if(flashActive && (Attention has :setFlashlightMode)){
+            try{
+                var result=Attention.setFlashlightMode(Attention.FLASHLIGHT_MODE_OFF,null);
+                if(result==Attention.FLASHLIGHT_RESULT_SUCCESS){flashActive=false;}
+                else{notice="Kontrollér lygte";System.println("AmbuAssist: flashlight off failed");}
+            }catch(e){notice="Kontrollér lygte";System.println("AmbuAssist: flashlight off exception");}
+        }
+    }
+    function flashCue(){
+        if(!flashlight || flashColor==null || !(Attention has :setFlashlightMode)){return;}
+        stopFlash();
+        // Single brief low-intensity flash, never a continuous or rapid strobe.
+        // Schedule the shutoff before activating the light.
+        try{
+            flashTimer=new Timer.Timer();
+            flashTimer.start(method(:stopFlash),500,false);
+            var result=Attention.setFlashlightMode(Attention.FLASHLIGHT_MODE_ON,{:color=>flashColor,:brightness=>Attention.FLASHLIGHT_BRIGHTNESS_LOW});
+            if(result==Attention.FLASHLIGHT_RESULT_SUCCESS){flashActive=true;}
+            else{stopFlash();notice="Lygte ikke tilgængelig";}
+        }catch(e){stopFlash();notice="Lygte ikke tilgængelig";}
     }
     function pulse(count) {
         if (haptic && (Attention has :vibrate)) {
@@ -183,12 +221,13 @@ class ArrestView extends WatchUi.View {
                 Attention.playTone({:toneProfile=>tones,:repeatCount=>1});
             }catch(e){notice="Lyd ikke tilgængelig";}
         }
+        flashCue();
     }
     function tick() as Void {
         if(started!=null && ended==null) {
             var t=elapsed(); var a=anchors(); var c=a[0]; var adr=a[1];
             if(t>=3600){
-                ended=3600;confirming=false;controls=false;completedChoice=0;notice="Session udløbet";save();
+                stopFlash();ended=3600;confirming=false;controls=false;completedChoice=0;notice="Session udløbet";save();
                 WatchUi.requestUpdate();return;
             }
             if(lastTick!=null && (t<lastTick || t-lastTick>2)){notice="Timer afbrudt · kontrollér";}
@@ -219,7 +258,7 @@ class ArrestView extends WatchUi.View {
         } else if(confirming) {
             var finishAt=elapsed();
             if(events.size()>0 && finishAt<events[events.size()-1][0]){notice="Kontrollér tid";confirming=false;WatchUi.requestUpdate();return;}
-            ended=finishAt>3600?3600:finishAt; confirming=false;controls=false;completedChoice=0; save();
+            stopFlash();ended=finishAt>3600?3600:finishAt; confirming=false;controls=false;completedChoice=0; save();
             System.println("AmbuAssist: session finished");
         } else if(controls) {
             if(controlIndex==0){
@@ -229,6 +268,7 @@ class ArrestView extends WatchUi.View {
             else if(controlIndex==2){sound=!sound;notice=sound?"Lyd til":"Lyd fra";save();}
             else if(controlIndex==3){haptic=!haptic;notice=haptic?"Vibration til":"Vibration fra";save();}
             else if(controlIndex==4){pulse(3);}
+            else if(controlIndex==5 && flashColor!=null){flashlight=!flashlight;if(!flashlight){stopFlash();}notice=flashlight?"Lygte til":"Lygte fra";save();}
         } else {
             var t=elapsed(); var code=codes[selected]; var a=anchors();
             if(events.size()>=120){notice="Log fuld";WatchUi.requestUpdate();return;}
@@ -306,7 +346,7 @@ class ArrestView extends WatchUi.View {
             line(dc,h*65/100,Graphics.FONT_XTINY,"START ja / BACK nej",Graphics.COLOR_WHITE);
         }else if(controls){
             line(dc,h*39/100,Graphics.FONT_XTINY,"MENU",Graphics.COLOR_WHITE);
-            var item=controlLabels[controlIndex]+(controlIndex==2?(sound?" til":" fra"):(controlIndex==3?(haptic?" til":" fra"):""));
+            var item=controlLabels[controlIndex]+(controlIndex==2?(sound?" til":" fra"):(controlIndex==3?(haptic?" til":" fra"):(controlIndex==5?(flashlight?" til":" fra"):"")));
             line(dc,h*50/100,Graphics.FONT_MEDIUM,item,0xF4C542);
             line(dc,h*65/100,Graphics.FONT_XTINY,"UP/DOWN · START",Graphics.COLOR_WHITE);
             line(dc,h*74/100,Graphics.FONT_XTINY,"BACK: tilbage",Graphics.COLOR_WHITE);

@@ -410,8 +410,8 @@ class ArrestView extends WatchUi.View {
         }
         var w=dc.getWidth();
         if(controls && !confirming){
-            line(dc,h*12/100,Graphics.FONT_SMALL,"Alarmer",0xF4C542);
-            if(active() && !home){line(dc,h*19/100,Graphics.FONT_XTINY,"Total "+fmt(elapsed()),Graphics.COLOR_WHITE);}
+            fitText(dc,w/2,h*13/100,w*62/100,Graphics.FONT_SMALL,"Alarmer",0xF4C542);
+            if(active() && !home){fitText(dc,w/2,h*21/100,w*66/100,Graphics.FONT_XTINY,"Total "+fmt(elapsed()),Graphics.COLOR_WHITE);}
         }else if(confirming){
             line(dc,h*15/100,Graphics.FONT_SMALL,"Afslut session?",0xF4C542);
             line(dc,h*29/100,Graphics.FONT_XTINY,"Total "+fmt(elapsed()),Graphics.COLOR_WHITE);
@@ -419,22 +419,22 @@ class ArrestView extends WatchUi.View {
         }else if(home || !active()){
             line(dc,h*12/100,Graphics.FONT_XTINY,"AmbuAssist · Øvelse",0xF4C542);
             line(dc,h*20/100,Graphics.FONT_MEDIUM,"Hjertestop",Graphics.COLOR_WHITE);
-            if(active()){line(dc,h*75/100,Graphics.FONT_XTINY,"Fortsæt for alarmer",0xFFBD4C);}
+            if(active()){fitText(dc,w/2,h*75/100,w*67/100,Graphics.FONT_XTINY,"Fortsæt for alarmer",0xFFBD4C);}
             else if(ended!=null){line(dc,h*83/100,Graphics.FONT_XTINY,"Senest "+fmt(ended),0xBEC6CE);}
         }else{
             var t=elapsed();var a=anchors();var c=t<a[0]?0:(t-a[0])%120;
             var adr=a[1]==null || t<a[1]?null:t-a[1];
             fitText(dc,w/2,h*9/100,w*60/100,Graphics.FONT_XTINY,"Øvelse · "+fmt(t),0xBEC6CE);
-            timerCell(dc,w*32/100,"HLR",fmt(c),c,120,c>=105?0xFFBD4C:0xF4C542,0x403821);
-            timerCell(dc,w*68/100,"ADR",adr==null?"--:--":fmt(adr),adr==null?0:adr,240,0x60A9FF,0x233747);
+            timerCell(dc,w*32/100,c>=105?"HLR · KLAR":"HLR",fmt(c),c,120,c>=105?0xFFBD4C:0xF4C542,0x403821);
+            timerCell(dc,w*68/100,adr!=null && adr>=240?"ADR · TID":"ADR",adr==null?"--:--":fmt(adr),adr==null?0:adr,240,0x60A9FF,0x233747);
             if(notice.length()>0 && (lastReceiptAt==null || t-lastReceiptAt<=4)){
-                // Preserve the elapsed time and the training label while showing receipts.
-                // A short receipt replaces the neutral footer label only while visible.
+                // Keep elapsed time visible while showing a short receipt or warning.
                 var receiptColor=lastReceiptAt==null || notice.equals("Ikke gemt lokalt")?0xFFBD4C:0x98E3AE;
                 if(lastReceiptAt==null || notice.equals("Ikke gemt lokalt")){
                     // Persistent faults are distinct from normal event acknowledgements.
                     dc.setColor(0x090B0D,0x090B0D);dc.fillRectangle(w*20/100,h*4/100,w*60/100,h*10/100);
-                    fitText(dc,w/2,h*9/100,w*60/100,Graphics.FONT_XTINY,fmt(t)+" · Kontrollér",receiptColor);
+                    var shortNotice=notice.equals("Ikke gemt lokalt")?"Ikke gemt":(notice.equals("Log fuld")?"Log fuld":(notice.equals("Kontrollér lygte")?"Tjek lygte":"Kontrollér"));
+                    fitText(dc,w/2,h*9/100,w*60/100,Graphics.FONT_XTINY,fmt(t)+" · "+shortNotice,receiptColor);
                 }else{
                     dc.setColor(0x090B0D,0x090B0D);dc.fillRectangle(w*20/100,h*4/100,w*60/100,h*10/100);
                     fitText(dc,w/2,h*9/100,w*60/100,Graphics.FONT_XTINY,fmt(t)+" · "+notice,receiptColor);

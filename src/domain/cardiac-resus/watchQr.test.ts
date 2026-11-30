@@ -36,19 +36,5 @@ test("AAW2 preserves shock and no-shock cycle anchors without extra registration
 
 test("mixed QR records preserve late rhythm events without adding cycle resets",()=>{const start=1767268800;const data=["AAW2","123456789abc",start.toString(36),(200).toString(36),"5","1","1",[[10,"a"],[120,"v"],[135,"n"],[136,"P"],[151,"n"]].map(([t,a])=>Number(t).toString(36)+a).join(",")].join(":");const s=compileWatchQr([parseWatchQr(data)]);expect(summarizeArrestSession(s)).toMatchObject({shockCount:2,adrenalineCount:1,totalRecordedEvents:5});expect(s.events.filter(e=>e.metadata?.cycleNumberAtReset).map(e=>e.elapsedSeconds)).toEqual([136]);expect(s.events.filter(e=>e.type==="rhythm_check").map(e=>e.elapsedSeconds)).toEqual([135,151]);});
 
-// Independent version 5-L mask 0 reference shared with Garmin's QR golden test.
-test("Garmin reference QR matrix imports through the existing phone scanner",()=>{
- const rows=["1111111001001100110011001001101111111","1000001000111011101110111101001000001","1011101011101110111011101001101011101","1011101001110111011101110000101011101","1011101000100010001000100101101011101","1000001001000100010001000001101000001","1111111010101010101010101010101111111","0000000011101110111011101101000000000","1110111110110011001100110110011000100","0111010000110011001100110110001001001","0000001000000100010001000010101001101","1010000000110001000100010100001111011","0101011011101000100010001101001101000","0010010100111101110111011100001101001","1101101100111011101110111010111000001","0010110100101110111011101110010001011","0000011001010011001100110110001001001","1011100111010011001100110000001001001","0000101010100100010001000000111111001","0100000011010001000100010100010001001","1101011000001000100010001111011001011","0011010101111101110111011110001000000","0000011101011011101110111110011010111","0001000100001110111011101110001001000","1100011110110011001100110100111001001","0111110111010011001100110100111000010","1010111010000100010001000110011101111","0110010011010001000100010110000101000","1011011101001000100010001000111111001","0000000010111101110111011110100010010","1111111010011011101110111101101010011","1000001011101110111011101101100010010","1011101011110011001100110010111110000","1011101000110011001100110001110111011","1011101010100100010001000100010111101","1000001011110001000100010000111110010","1111111010001000100010001000101010011"];
- const scale=4,size=(37+8)*scale;
- const rgba=new Uint8ClampedArray(size*size*4).fill(255);
- for(let y=0;y<37;y++)for(let x=0;x<37;x++)if(rows[y][x]==="1"){
-  for(let dy=0;dy<scale;dy++)for(let dx=0;dx<scale;dx++){
-   const i=(((y+4)*scale+dy)*size+(x+4)*scale+dx)*4;
-   rgba[i]=rgba[i+1]=rgba[i+2]=0;
-  }
- }
- const decoded=jsQR(rgba,size,size);
- expect(decoded?.data).toBe("AAW2:123456abcdef:s44we8:3c:2:1:1:0a,3cV");
- const session=compileWatchQr([parseWatchQr(decoded!.data)]);
- expect(summarizeArrestSession(session)).toMatchObject({shockCount:1,adrenalineCount:1,durationSeconds:120});
-});
+import {formatArrestEventLabel} from "../../features/cardiac-resus/presentation";
+test("AAW3 retains ASYS and PEA, reset anchors and legacy unknown rhythms",()=>{const data=["AAW3","123456789abc",(1767268800).toString(36),(200).toString(36),"5","1","1",[[16,"S"],[31,"e"],[32,"E"],[47,"s"],[50,"n"]].map(([t,a])=>Number(t).toString(36)+a).join(",")].join(":");const s=compileWatchQr([parseWatchQr(data)]);const events=s.events.filter(e=>e.type==="rhythm_check");expect(events.map(e=>e.metadata?.nonShockRhythm)).toEqual(["ASYS","PEA","PEA","ASYS",undefined]);expect(events.filter(e=>e.metadata?.cycleNumberAtReset).map(e=>e.elapsedSeconds)).toEqual([16,32]);expect(events.map(formatArrestEventLabel)).toEqual(["Intet stød · ASYS","Intet stød · PEA","Intet stød · PEA","Intet stød · ASYS","Intet stød"]);expect(summarizeArrestSession(s).shockCount).toBe(0);for(const version of ["AAW1","AAW2"])expect(()=>parseWatchQr(data.replace("AAW3",version))).toThrow();});

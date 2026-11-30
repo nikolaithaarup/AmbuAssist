@@ -24,6 +24,9 @@ class ArrestView extends WatchUi.View {
     var haptic = true;
     var notice = "";
     var qr = null;
+    var qrTimer = null;
+    var qrWork = null;
+    var qrStage = 0;
     var qrPage = 0;
     var exportMode = false;
     var completedChoice = 0;
@@ -85,15 +88,58 @@ class ArrestView extends WatchUi.View {
         }
         return p;
     }
+    function stopQr(){
+        if(qrTimer!=null){qrTimer.stop();qrTimer=null;}
+        qrWork=null;qrStage=0;
+    }
     function makeQr(){
+        stopQr();
         qr=null;
+        notice="";
         try{
-            System.println("AmbuAssist: QR encode start");
-            var candidate=new AmbuQr();
-            if(candidate.encode(payload())){qr=candidate;System.println("AmbuAssist: QR encoded");}
-            else{notice="QR ikke tilgængelig";}
-        }catch(e){notice="QR ikke tilgængelig";System.println("AmbuAssist QR: "+e.getErrorMessage());}
+            System.println("AmbuAssist: QR encode queued");
+            qrStage=1;
+            qrTimer=new Timer.Timer();
+            qrTimer.start(method(:qrTick),100,true);
+        }catch(e){
+            stopQr();notice="QR ikke tilgængelig";
+            System.println("AmbuAssist QR start: "+e.getErrorMessage());
+        }
         WatchUi.requestUpdate();
+    }
+    function qrTick() as Void {
+        if(!exportMode){stopQr();return;}
+        try{
+            if(qrStage==1){
+                qrWork=new AmbuQr();
+                qrStage=2;
+            }else if(qrStage==2){
+                if(!qrWork.begin(payload())){
+                    stopQr();notice="QR datafejl";WatchUi.requestUpdate();return;
+                }
+                qrStage=3;
+            }else if(qrStage==3){
+                if(qrWork.step()){
+                    qrStage=4;
+                    System.println("AmbuAssist: QR matrix ready");
+                }
+            }else if(qrStage==4){
+                if(!qrWork.startRender(screenW,screenH)){
+                    stopQr();notice="QR skærmfejl";WatchUi.requestUpdate();return;
+                }
+                qrStage=5;
+            }else if(qrStage==5){
+                if(qrWork.renderStep()){
+                    qr=qrWork;
+                    stopQr();
+                    System.println("AmbuAssist: QR ready");
+                    WatchUi.requestUpdate();
+                }
+            }
+        }catch(e){
+            System.println("AmbuAssist QR stage "+qrStage+": "+e.getErrorMessage());
+            stopQr();notice="QR fejl";WatchUi.requestUpdate();
+        }
     }
     function elapsed() {
         if (started == null) { return 0; }
@@ -117,6 +163,7 @@ class ArrestView extends WatchUi.View {
         timer.start(method(:tick), 1000, true);
     }
     function onHide() {
+        stopQr();qr=null;exportMode=false;
         if (timer != null) { timer.stop(); timer=null; }
         lastTick=null;
     }
@@ -157,7 +204,7 @@ class ArrestView extends WatchUi.View {
         if(started!=null && ended==null){WatchUi.requestUpdate();}
     }
     function move(delta) {
-        if(exportMode){qrPage=(qrPage+delta+pages())%pages();makeQr();return;}
+        if(exportMode){if(qrTimer==null && pages()>1){qrPage=(qrPage+delta+pages())%pages();makeQr();}return;}
         if(ended!=null){completedChoice=1-completedChoice;WatchUi.requestUpdate();return;}
         if(started==null || confirming) { return; }
         if(controls){controlIndex=(controlIndex+delta+controlLabels.size())%controlLabels.size();}
@@ -165,7 +212,7 @@ class ArrestView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
     function choose() {
-        if(exportMode){qrPage=(qrPage+1)%pages();makeQr();return;}
+        if(exportMode){if(qrTimer==null){if(qr==null){makeQr();}else if(pages()>1){qrPage=(qrPage+1)%pages();makeQr();}}return;}
         if(ended!=null && completedChoice==0){exportMode=true;qrPage=0;makeQr();return;}
         if(started==null || ended!=null) {
             started=Time.now().value();sid=newId(); ended=null; events=[]; selected=0;controls=false; lastTick=null;lastAction=null;lastActionAt=null;notice="";save();
@@ -197,7 +244,7 @@ class ArrestView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
     function back() {
-        if(exportMode){exportMode=false;qr=null;WatchUi.requestUpdate();return true;}
+        if(exportMode){stopQr();exportMode=false;qr=null;WatchUi.requestUpdate();return true;}
         if(confirming) { confirming=false; WatchUi.requestUpdate(); return true; }
         // Consume BACK during an active session so an accidental press cannot
         // close the foreground timer. Ending remains an explicit menu action.
@@ -231,7 +278,8 @@ class ArrestView extends WatchUi.View {
                 try{qr.draw(dc);line(dc,h*6/100,Graphics.FONT_XTINY,(qrPage+1).format("%d")+"/"+pages().format("%d"),Graphics.COLOR_WHITE);}
                 catch(e){System.println("AmbuAssist QR draw: "+e.getErrorMessage());qr=null;line(dc,h*40/100,Graphics.FONT_SMALL,"QR fejl",Graphics.COLOR_WHITE);}
             }
-            else{line(dc,h*40/100,Graphics.FONT_SMALL,"QR ikke tilgængelig",Graphics.COLOR_WHITE);}
+            else if(qrTimer!=null){line(dc,h*40/100,Graphics.FONT_MEDIUM,"Danner QR…",0xF4C542);line(dc,h*55/100,Graphics.FONT_XTINY,"BACK: annuller",Graphics.COLOR_WHITE);}
+            else{line(dc,h*40/100,Graphics.FONT_SMALL,notice.length()>0?notice:"QR ikke tilgængelig",Graphics.COLOR_WHITE);line(dc,h*55/100,Graphics.FONT_XTINY,"START: prøv igen",Graphics.COLOR_WHITE);}
             return;
         }
         if(started==null || ended!=null){line(dc,h*11/100,Graphics.FONT_XTINY,"AmbuAssist · Øvelse",0xF4C542);}

@@ -43,13 +43,13 @@ class ArrestView extends WatchUi.View {
     var events = [];
     var timer = null;
     var controls = false;
+    var eventMenu = 0; // 0 main, 1 shock, 2 medicine
     var screenW = 280;
     var screenH = 280;
     var confirming = false;
     var lastTick = null;
     var lastCycle = 0;
     var lastAdr = null;
-    var labels = ["Stød VF", "Adrenalin", "Stød pVT", "Amiodaron", "Intet stød", "Ny cyklus"];
     var codes = ["V", "a", "P", "m", "N", "c"];
     function initialize() {
         View.initialize();
@@ -177,7 +177,7 @@ class ArrestView extends WatchUi.View {
     }
     function onHide() {
         stopFlash();
-        stopQr();qr=null;exportMode=false;home=true;controls=false;confirming=false;focusIndex=0;
+        stopQr();qr=null;exportMode=false;home=true;controls=false;confirming=false;eventMenu=0;focusIndex=0;
         if (timer != null) { timer.stop(); timer=null; }
         lastTick=null;
     }
@@ -226,7 +226,7 @@ class ArrestView extends WatchUi.View {
         if(started!=null && ended==null) {
             var t=elapsed(); var a=anchors(); var c=a[0]; var adr=a[1];
             if(t>=3600){
-                stopFlash();ended=3600;confirming=false;controls=false;home=true;focusIndex=0;notice="Session udløbet";save();
+                stopFlash();ended=3600;confirming=false;controls=false;eventMenu=0;home=true;focusIndex=0;notice="Session udløbet";save();
                 WatchUi.requestUpdate();return;
             }
             if(home){lastTick=null;WatchUi.requestUpdate();return;}
@@ -275,14 +275,24 @@ class ArrestView extends WatchUi.View {
             addButton(a,"settings","Alarmer",25,ended!=null?70:56,50,12,0x181E24,Graphics.COLOR_WHITE);
             return a;
         }
-        for(var i=0;i<6;i++){
-            var row=i/2;
-            var color=(i==0||i==2)?0xF4C542:(i==1?0x216AC1:(i==3?0x7739AA:0x303944));
-            addButton(a,codes[i],labels[i],15+(i%2)*36,35+row*12,34,11,color,(i==0||i==2)?Graphics.COLOR_BLACK:Graphics.COLOR_WHITE);
+        if(eventMenu==1){
+            addButton(a,"V","VF",15,45,34,18,0xF4C542,Graphics.COLOR_BLACK);
+            addButton(a,"P","pVT",51,45,34,18,0xF4C542,Graphics.COLOR_BLACK);
+            addButton(a,"eventBack","Tilbage",22,68,56,13,0x303944,Graphics.COLOR_WHITE);
+            return a;
         }
-        addButton(a,"undo","Fortryd",19,72,28,10,0x303944,events.size()>0?Graphics.COLOR_WHITE:0xA0A5AA);
-        addButton(a,"finish","Afslut",53,72,28,10,0x412326,0xFFE7E7);
-        addButton(a,"settings","Alarmer",35,84,30,9,0x181E24,Graphics.COLOR_WHITE);
+        if(eventMenu==2){
+            addButton(a,"a","Adrenalin",13,45,36,18,0x216AC1,Graphics.COLOR_WHITE);
+            addButton(a,"m","Amiodaron",51,45,36,18,0x7739AA,Graphics.COLOR_WHITE);
+            addButton(a,"eventBack","Tilbage",22,68,56,13,0x303944,Graphics.COLOR_WHITE);
+            return a;
+        }
+        addButton(a,"shockMenu","Stød",12,36,37,17,0xF4C542,Graphics.COLOR_BLACK);
+        addButton(a,"medicineMenu","Medicin",51,36,37,17,0x216AC1,Graphics.COLOR_WHITE);
+        addButton(a,"N","Intet stød",12,55,37,15,0x303944,Graphics.COLOR_WHITE);
+        addButton(a,"c","Ny cyklus",51,55,37,15,0x303944,Graphics.COLOR_WHITE);
+        addButton(a,"undo","Fortryd",20,73,28,12,0x303944,events.size()>0?Graphics.COLOR_WHITE:0xA0A5AA);
+        addButton(a,"finish","Afslut",52,73,28,12,0x412326,0xFFE7E7);
         return a;
     }
     function showQr(){
@@ -308,29 +318,44 @@ class ArrestView extends WatchUi.View {
             if(!active()){
                 started=Time.now().value();sid=newId();ended=null;events=[];lastAction=null;lastActionAt=null;lastReceiptAt=null;notice="";save();
             }else{notice="Genoptaget · kontrollér";}
-            home=false;controls=false;focusIndex=0;lastTick=null;
+            home=false;controls=false;eventMenu=0;focusIndex=0;lastTick=null;
         }else if(id.equals("previous")){showQr();return;}
-        else if(id.equals("settings")){controls=true;focusIndex=0;}
+        else if(id.equals("settings") && home){controls=true;focusIndex=0;}
         else if(id.equals("closeSettings")){controls=false;focusIndex=0;}
         else if(id.equals("sound")){sound=!sound;save();}
         else if(id.equals("haptic")){haptic=!haptic;save();}
         else if(id.equals("flash")){flashlight=!flashlight;if(!flashlight){stopFlash();}save();}
         else if(id.equals("test")){pulse(3);}
-        else if(id.equals("undo") && active() && !home){
+        else if(id.equals("shockMenu") && active() && !home && eventMenu==0){eventMenu=1;focusIndex=2;}
+        else if(id.equals("medicineMenu") && active() && !home && eventMenu==0){eventMenu=2;focusIndex=2;}
+        else if(id.equals("eventBack")){closeEventMenu();}
+        else if(id.equals("undo") && active() && !home && eventMenu==0){
             if(events.size()>0){events=events.slice(0,events.size()-1);lastAction=null;lastActionAt=null;notice="Fortrudt";lastReceiptAt=elapsed();save();lastTick=null;}
-        }else if(id.equals("finish") && active() && !home){
+        }else if(id.equals("finish") && active() && !home && eventMenu==0){
             confirming=true;focusIndex=0; // default to cancel
         }else if(id.equals("cancel")){confirming=false;focusIndex=0;}
         else if(id.equals("finishYes") && active() && confirming){
             var finishAt=elapsed();
             if(events.size()>0 && finishAt<events[events.size()-1][0]){notice="Kontrollér tid";confirming=false;focusIndex=0;WatchUi.requestUpdate();return;}
-            stopFlash();ended=finishAt>3600?3600:finishAt;confirming=false;controls=false;home=true;focusIndex=0;save();
+            stopFlash();ended=finishAt>3600?3600:finishAt;confirming=false;controls=false;eventMenu=0;home=true;focusIndex=0;save();
             System.println("AmbuAssist: session finished");
             showQr();return;
         }else if(active() && !home && !controls && !confirming){
-            for(var i=0;i<codes.size();i++){if(id.equals(codes[i])){recordEvent(i);break;}}
+            for(var i=0;i<codes.size();i++){
+                if(id.equals(codes[i])){
+                    var allowed=(eventMenu==1 && (i==0 || i==2)) ||
+                        (eventMenu==2 && (i==1 || i==3)) ||
+                        (eventMenu==0 && (i==4 || i==5));
+                    if(allowed){recordEvent(i);if(eventMenu!=0){closeEventMenu();}}
+                    break;
+                }
+            }
         }
         WatchUi.requestUpdate();
+    }
+    function closeEventMenu(){
+        focusIndex=eventMenu==2?1:0;
+        eventMenu=0;
     }
     function recordEvent(i){
         var t=elapsed();var code=codes[i];var a=anchors();
@@ -348,7 +373,8 @@ class ArrestView extends WatchUi.View {
         if(exportMode){stopQr();exportMode=false;qr=null;home=true;focusIndex=0;WatchUi.requestUpdate();return true;}
         if(confirming){confirming=false;focusIndex=0;WatchUi.requestUpdate();return true;}
         if(controls){controls=false;focusIndex=0;WatchUi.requestUpdate();return true;}
-        if(active() && !home){controls=true;focusIndex=0;WatchUi.requestUpdate();return true;}
+        if(eventMenu!=0){closeEventMenu();WatchUi.requestUpdate();return true;}
+        if(active() && !home){return true;}
         return false;
     }
     function tap(x,y) {
@@ -417,16 +443,17 @@ class ArrestView extends WatchUi.View {
             line(dc,h*29/100,Graphics.FONT_XTINY,"Total "+fmt(elapsed()),Graphics.COLOR_WHITE);
             line(dc,h*36/100,Graphics.FONT_XTINY,events.size().format("%d")+" hændelser",0xBEC6CE);
         }else if(home || !active()){
-            line(dc,h*12/100,Graphics.FONT_XTINY,"AmbuAssist · Øvelse",0xF4C542);
+            line(dc,h*12/100,Graphics.FONT_XTINY,"AmbuAssist",0xF4C542);
             line(dc,h*20/100,Graphics.FONT_MEDIUM,"Hjertestop",Graphics.COLOR_WHITE);
             if(active()){fitText(dc,w/2,h*75/100,w*67/100,Graphics.FONT_XTINY,"Fortsæt for alarmer",0xFFBD4C);}
             else if(ended!=null){line(dc,h*83/100,Graphics.FONT_XTINY,"Senest "+fmt(ended),0xBEC6CE);}
         }else{
             var t=elapsed();var a=anchors();var c=t<a[0]?0:(t-a[0])%120;
             var adr=a[1]==null || t<a[1]?null:t-a[1];
-            fitText(dc,w/2,h*9/100,w*60/100,Graphics.FONT_XTINY,"Øvelse · "+fmt(t),0xBEC6CE);
+            fitText(dc,w/2,h*9/100,w*60/100,Graphics.FONT_XTINY,"Total "+fmt(t),0xBEC6CE);
             timerCell(dc,w*32/100,c>=105?"HLR · KLAR":"HLR",fmt(c),c,120,c>=105?0xFFBD4C:0xF4C542,0x403821);
             timerCell(dc,w*68/100,adr!=null && adr>=240?"ADR · TID":"ADR",adr==null?"--:--":fmt(adr),adr==null?0:adr,240,0x60A9FF,0x233747);
+            if(eventMenu!=0){fitText(dc,w/2,h*39/100,w*75/100,Graphics.FONT_XTINY,eventMenu==1?"Vælg rytme":"Vælg medicin",Graphics.COLOR_WHITE);}
             if(notice.length()>0 && (lastReceiptAt==null || t-lastReceiptAt<=4)){
                 // Keep elapsed time visible while showing a short receipt or warning.
                 var receiptColor=lastReceiptAt==null || notice.equals("Ikke gemt lokalt")?0xFFBD4C:0x98E3AE;

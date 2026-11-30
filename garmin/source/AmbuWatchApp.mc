@@ -6,6 +6,7 @@ using Toybox.Time;
 using Toybox.Attention;
 using Toybox.System;
 using Toybox.Math;
+using Toybox.Lang;
 
 class AmbuWatchApp extends Application.AppBase {
     function initialize() { AppBase.initialize(); }
@@ -40,12 +41,16 @@ class ArrestView extends WatchUi.View {
     var codes = ["V", "a", "P", "m", "N", "c"];
     function initialize() {
         View.initialize();
-        var saved = Application.Storage.getValue("session");
-        if (saved != null) {
-            started = saved["start"]; ended = saved["end"]; events = saved["events"]; sid=saved["id"];
+        var stored = Application.Storage.getValue("session");
+        if (stored instanceof Lang.Dictionary) {
+            var saved = stored as Lang.Dictionary;
+            started = saved.get("start"); ended = saved.get("end");
+            var savedEvents = saved.get("events");
+            if (savedEvents instanceof Lang.Array) { events = savedEvents as Lang.Array; }
+            sid = saved.get("id");
             if(sid==null && started!=null){sid=newId();}
-            if(saved["sound"]!=null){sound=saved["sound"];}
-            if(saved["haptic"]!=null){haptic=saved["haptic"];}
+            if(saved.get("sound")!=null){sound=saved.get("sound");}
+            if(saved.get("haptic")!=null){haptic=saved.get("haptic");}
         }
     }
     function save() {
@@ -123,7 +128,7 @@ class ArrestView extends WatchUi.View {
             }catch(e){notice="Lyd ikke tilgængelig";}
         }
     }
-    function tick() {
+    function tick() as Void {
         if(started!=null && ended==null) {
             var t=elapsed(); var a=anchors(); var c=a[0]; var adr=a[1];
             if(t>=3600){

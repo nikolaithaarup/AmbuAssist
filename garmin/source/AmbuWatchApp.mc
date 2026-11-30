@@ -33,11 +33,16 @@ class ArrestView extends WatchUi.View {
     var events = [];
     var timer = null;
     var selected = 0;
+    var controls = false;
+    var controlIndex = 0;
+    var screenW = 280;
+    var screenH = 280;
     var confirming = false;
     var lastTick = null;
     var lastCycle = 0;
     var lastAdr = null;
-    var labels = ["Stød VF", "Adrenalin", "Stød pVT", "Amiodaron", "Intet stød", "Ny cyklus", "Fortryd", "Afslut", "Lyd", "Vibration", "Test alarm"];
+    var labels = ["Stød VF", "Adrenalin", "Stød pVT", "Amiodaron", "Intet stød", "Ny cyklus"];
+    var controlLabels = ["Fortryd", "Afslut", "Lyd", "Vibration", "Test alarm"];
     var codes = ["V", "a", "P", "m", "N", "c"];
     function initialize() {
         View.initialize();
@@ -82,8 +87,12 @@ class ArrestView extends WatchUi.View {
     }
     function makeQr(){
         qr=null;
-        try{var candidate=new AmbuQr();if(candidate.encode(payload())){qr=candidate;}}
-        catch(e){notice="QR ikke tilgængelig";}
+        try{
+            System.println("AmbuAssist: QR encode start");
+            var candidate=new AmbuQr();
+            if(candidate.encode(payload())){qr=candidate;System.println("AmbuAssist: QR encoded");}
+            else{notice="QR ikke tilgængelig";}
+        }catch(e){notice="QR ikke tilgængelig";System.println("AmbuAssist QR: "+e.getErrorMessage());}
         WatchUi.requestUpdate();
     }
     function elapsed() {
@@ -132,7 +141,7 @@ class ArrestView extends WatchUi.View {
         if(started!=null && ended==null) {
             var t=elapsed(); var a=anchors(); var c=a[0]; var adr=a[1];
             if(t>=3600){
-                ended=3600;confirming=false;completedChoice=0;notice="Session udløbet";save();
+                ended=3600;confirming=false;controls=false;completedChoice=0;notice="Session udløbet";save();
                 WatchUi.requestUpdate();return;
             }
             if(lastTick!=null && (t<lastTick || t-lastTick>2)){notice="Timer afbrudt · kontrollér";}
@@ -145,35 +154,34 @@ class ArrestView extends WatchUi.View {
             }
             lastTick=t; lastCycle=c; lastAdr=adr;
         }
-        WatchUi.requestUpdate();
+        if(started!=null && ended==null){WatchUi.requestUpdate();}
     }
     function move(delta) {
         if(exportMode){qrPage=(qrPage+delta+pages())%pages();makeQr();return;}
         if(ended!=null){completedChoice=1-completedChoice;WatchUi.requestUpdate();return;}
         if(started==null || confirming) { return; }
-        selected=(selected+delta+labels.size())%labels.size();
+        if(controls){controlIndex=(controlIndex+delta+controlLabels.size())%controlLabels.size();}
+        else{selected=(selected+delta+labels.size())%labels.size();}
         WatchUi.requestUpdate();
     }
     function choose() {
         if(exportMode){qrPage=(qrPage+1)%pages();makeQr();return;}
         if(ended!=null && completedChoice==0){exportMode=true;qrPage=0;makeQr();return;}
         if(started==null || ended!=null) {
-            started=Time.now().value();sid=newId(); ended=null; events=[]; selected=0; lastTick=null;lastAction=null;lastActionAt=null;notice="";save();
+            started=Time.now().value();sid=newId(); ended=null; events=[]; selected=0;controls=false; lastTick=null;lastAction=null;lastActionAt=null;notice="";save();
         } else if(confirming) {
             var finishAt=elapsed();
             if(events.size()>0 && finishAt<events[events.size()-1][0]){notice="Kontrollér tid";confirming=false;WatchUi.requestUpdate();return;}
-            ended=finishAt>3600?3600:finishAt; confirming=false;completedChoice=0; save();
-        } else if(selected==7) {
-            confirming=true;
-        } else if(selected==8) {
-            sound=!sound;notice=sound?"Lyd til":"Lyd fra";save();
-        } else if(selected==9) {
-            haptic=!haptic;notice=haptic?"Vibration til":"Vibration fra";save();
-        } else if(selected==10) {
-            pulse(3);
-        } else if(selected==6) {
-            if(events.size()>0) { events=events.slice(0,events.size()-1);lastAction=null;lastActionAt=null;notice="Fortrudt";save(); }
-            lastTick=null;
+            ended=finishAt>3600?3600:finishAt; confirming=false;controls=false;completedChoice=0; save();
+            System.println("AmbuAssist: session finished");
+        } else if(controls) {
+            if(controlIndex==0){
+                if(events.size()>0){events=events.slice(0,events.size()-1);lastAction=null;lastActionAt=null;notice="Fortrudt";save();}
+                lastTick=null;controls=false;
+            }else if(controlIndex==1){confirming=true;}
+            else if(controlIndex==2){sound=!sound;notice=sound?"Lyd til":"Lyd fra";save();}
+            else if(controlIndex==3){haptic=!haptic;notice=haptic?"Vibration til":"Vibration fra";save();}
+            else if(controlIndex==4){pulse(3);}
         } else {
             var t=elapsed(); var code=codes[selected]; var a=anchors();
             if(events.size()>=120){notice="Log fuld";WatchUi.requestUpdate();return;}
@@ -194,9 +202,19 @@ class ArrestView extends WatchUi.View {
         // Consume BACK during an active session so an accidental press cannot
         // close the foreground timer. Ending remains an explicit menu action.
         if(started!=null && ended==null){
-            notice="Afslut via menu";
+            controls=!controls;controlIndex=0;
             WatchUi.requestUpdate();
             return true;
+        }
+        return false;
+    }
+    function tap(x,y) {
+        if(started==null || ended!=null || confirming || exportMode || controls){return false;}
+        var left=screenW*16/100;var right=screenW*84/100;
+        var top=screenH*35/100;var rowH=screenH*14/100;
+        if(x>=left && x<right && y>=top && y<top+3*rowH){
+            var row=(y-top)/rowH;var column=x<screenW/2?0:1;
+            selected=row*2+column;choose();return true;
         }
         return false;
     }
@@ -206,14 +224,17 @@ class ArrestView extends WatchUi.View {
         dc.drawText(dc.getWidth()/2,y,font,value,Graphics.TEXT_JUSTIFY_CENTER);
     }
     function onUpdate(dc) {
-        var h=dc.getHeight();
+        var h=dc.getHeight();screenH=h;screenW=dc.getWidth();
         dc.setColor(Graphics.COLOR_WHITE,Graphics.COLOR_BLACK); dc.clear();
         if(exportMode){
-            if(qr!=null){qr.draw(dc);line(dc,h*6/100,Graphics.FONT_XTINY,(qrPage+1).format("%d")+"/"+pages().format("%d"),Graphics.COLOR_WHITE);}
+            if(qr!=null){
+                try{qr.draw(dc);line(dc,h*6/100,Graphics.FONT_XTINY,(qrPage+1).format("%d")+"/"+pages().format("%d"),Graphics.COLOR_WHITE);}
+                catch(e){System.println("AmbuAssist QR draw: "+e.getErrorMessage());qr=null;line(dc,h*40/100,Graphics.FONT_SMALL,"QR fejl",Graphics.COLOR_WHITE);}
+            }
             else{line(dc,h*40/100,Graphics.FONT_SMALL,"QR ikke tilgængelig",Graphics.COLOR_WHITE);}
             return;
         }
-        line(dc,h*11/100,Graphics.FONT_XTINY,"AmbuAssist · Øvelse",0xF4C542);
+        if(started==null || ended!=null){line(dc,h*11/100,Graphics.FONT_XTINY,"AmbuAssist · Øvelse",0xF4C542);}
         if(started==null || ended!=null) {
             line(dc,h*35/100,Graphics.FONT_MEDIUM,ended==null?"Hjertestop":"Afsluttet",Graphics.COLOR_WHITE);
             if(ended!=null){line(dc,h*49/100,Graphics.FONT_SMALL,fmt(ended)+" / "+events.size().format("%d")+" hænd.",Graphics.COLOR_WHITE);}
@@ -222,25 +243,49 @@ class ArrestView extends WatchUi.View {
             return;
         }
         var t=elapsed(); var a=anchors(); var c=t<a[0]?0:(t-a[0])%120;
-        line(dc,h*23/100,Graphics.FONT_XTINY,"HLR     /     ADR",Graphics.COLOR_WHITE);
-        dc.setColor(c>=105?0xFF9B50:0xF4C542,Graphics.COLOR_TRANSPARENT);
-        dc.drawText(dc.getWidth()*30/100,h*31/100,Graphics.FONT_MEDIUM,fmt(c),Graphics.TEXT_JUSTIFY_CENTER);
+        var w=dc.getWidth();
+        line(dc,h*7/100,Graphics.FONT_XTINY,"Øvelse · "+fmt(t),Graphics.COLOR_WHITE);
+        dc.setColor(0xF4C542,Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w*32/100,h*16/100,Graphics.FONT_XTINY,"HLR",Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(0x60A9FF,Graphics.COLOR_TRANSPARENT);
-        dc.drawText(dc.getWidth()*70/100,h*31/100,Graphics.FONT_MEDIUM,a[1]==null || t<a[1]?"--:--":fmt(t-a[1]),Graphics.TEXT_JUSTIFY_CENTER);
-        line(dc,h*45/100,Graphics.FONT_XTINY,"Total "+fmt(t),Graphics.COLOR_WHITE);
-        if(confirming) {
-            line(dc,h*57/100,Graphics.FONT_SMALL,"Afslut session?",0xFF9B50);
-            line(dc,h*70/100,Graphics.FONT_XTINY,"START ja / BACK nej",Graphics.COLOR_WHITE);
-        } else {
-            line(dc,h*57/100,Graphics.FONT_SMALL,labels[selected]+(selected==8?(sound?" til":" fra"):(selected==9?(haptic?" til":" fra"):"")),selected==1?0x60A9FF:(selected==3?0xBB77FF:0xF4C542));
-            line(dc,h*70/100,Graphics.FONT_XTINY,"UP/DOWN · START",Graphics.COLOR_WHITE);
-            if(notice.length()>0){line(dc,h*80/100,Graphics.FONT_XTINY,notice,Graphics.COLOR_WHITE);}
+        dc.drawText(w*68/100,h*16/100,Graphics.FONT_XTINY,"ADR",Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(c>=105?0xFF9B50:0xF4C542,Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w*32/100,h*22/100,Graphics.FONT_MEDIUM,fmt(c),Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(0x60A9FF,Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w*68/100,h*22/100,Graphics.FONT_MEDIUM,a[1]==null || t<a[1]?"--:--":fmt(t-a[1]),Graphics.TEXT_JUSTIFY_CENTER);
+        if(confirming){
+            line(dc,h*47/100,Graphics.FONT_MEDIUM,"Afslut session?",0xFF9B50);
+            line(dc,h*65/100,Graphics.FONT_XTINY,"START ja / BACK nej",Graphics.COLOR_WHITE);
+        }else if(controls){
+            line(dc,h*39/100,Graphics.FONT_XTINY,"MENU",Graphics.COLOR_WHITE);
+            var item=controlLabels[controlIndex]+(controlIndex==2?(sound?" til":" fra"):(controlIndex==3?(haptic?" til":" fra"):""));
+            line(dc,h*50/100,Graphics.FONT_MEDIUM,item,0xF4C542);
+            line(dc,h*65/100,Graphics.FONT_XTINY,"UP/DOWN · START",Graphics.COLOR_WHITE);
+            line(dc,h*74/100,Graphics.FONT_XTINY,"BACK: tilbage",Graphics.COLOR_WHITE);
+        }else{
+            var left=w*16/100;var right=w*84/100;
+            var cellW=(right-left)/2;var cellH=h*14/100;
+            for(var i=0;i<6;i++){
+                var bx=left+(i%2)*cellW;var by=h*35/100+(i/2)*cellH;
+                var color=(i==0||i==2)?0xF4C542:(i==1?0x216AC1:(i==3?0x7739AA:0x303944));
+                dc.setColor(color,color);dc.fillRectangle(bx+2,by+2,cellW-4,cellH-4);
+                if(i==selected){dc.setColor(Graphics.COLOR_WHITE,Graphics.COLOR_TRANSPARENT);dc.drawRectangle(bx,by,cellW,cellH);}
+                dc.setColor((i==0||i==2)?Graphics.COLOR_BLACK:Graphics.COLOR_WHITE,Graphics.COLOR_TRANSPARENT);
+                dc.drawText(bx+cellW/2,by+(cellH-dc.getFontHeight(Graphics.FONT_XTINY))/2,Graphics.FONT_XTINY,labels[i],Graphics.TEXT_JUSTIFY_CENTER);
+            }
+            line(dc,h*79/100,Graphics.FONT_XTINY,"BACK: menu",Graphics.COLOR_WHITE);
         }
+        if(notice.length()>0){line(dc,h*86/100,Graphics.FONT_XTINY,notice,Graphics.COLOR_WHITE);}
+
     }
 }
 class ArrestInput extends WatchUi.InputDelegate {
     var view;
     function initialize(v) { InputDelegate.initialize(); view=v; }
+    function onTap(evt as WatchUi.ClickEvent) as Lang.Boolean {
+        var xy=evt.getCoordinates();
+        return view.tap(xy[0],xy[1]);
+    }
     function onKey(evt) {
         var k=evt.getKey();
         if(k==WatchUi.KEY_UP){view.move(-1);return true;}

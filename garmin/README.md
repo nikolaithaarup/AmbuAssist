@@ -19,8 +19,8 @@ Open the garmin subfolder in VS Code with the Monkey C extension, select the ins
 
 ## Workflow
 - The home screen defaults to Start hjertestop, or Fortsæt hjertestop for a saved active session. Alarms are not emitted on the resume screen; explicitly resume and check the timers. A completed session remains accessible through Seneste QR until a new session is started.
-- Six colour-coded event buttons share the same drawing and touch hit geometry. UP/DOWN moves focus; START activates the focused button. Touch works when supported and enabled. Same consecutive event within 800 ms is suppressed.
-- Fortryd and Afslut are on the main screen. BACK opens or closes the separate Alarmer screen during an active session. Timers continue while alarm settings or finish confirmation are open.
+- The active screen shows Stød, Medicin, Intet stød, Ny cyklus, Fortryd and Afslut. Stød opens VF/pVT; Medicin opens Adrenalin/Amiodaron. Opening or cancelling a chooser never records an event. Choosers default to Tilbage for physical-button safety; a selection returns to the active screen. UP/DOWN moves focus; START activates the focused button. Touch works when enabled. Same consecutive event within 800 ms is suppressed.
+- Fortryd and Afslut are on the active screen. BACK cancels a chooser or finish confirmation; on the active screen it is consumed to avoid exiting. Alarmer is available only on the home screen. Timers continue during event selection and finish confirmation.
 - Sound, vibration, test alarm and optional supported-device flashlight controls are separate from event registration. Flashlight is off by default and requires physical shutoff testing.
 - Afslut requires confirmation; default physical-button focus is Annuller. Confirming opens QR generation automatically. UP/DOWN or START changes QR page when ready; BACK returns home and cancels pending rendering. QR itself is not a touch target.
 - Training session expires at one hour, including after reopening. This is a training safeguard, not clinical session logic.

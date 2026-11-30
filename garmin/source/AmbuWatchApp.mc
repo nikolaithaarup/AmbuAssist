@@ -419,7 +419,13 @@ class ArrestView extends WatchUi.View {
         var x=w*b[2]/100;var y=h*b[3]/100;var bw=w*b[4]/100;var bh=h*b[5]/100;
         var radius=h*3/100;
         dc.setColor(b[6],b[6]);dc.fillRoundedRectangle(x,y,bw,bh,radius);
-        if(focused){dc.setColor(Graphics.COLOR_WHITE,Graphics.COLOR_TRANSPARENT);dc.drawRoundedRectangle(x,y,bw,bh,radius);}
+        if(focused){
+            // Bright, three-pixel focus ring; retain original label contrast.
+            dc.setColor(0x38D66B,Graphics.COLOR_TRANSPARENT);
+            dc.drawRoundedRectangle(x,y,bw,bh,radius);
+            dc.drawRoundedRectangle(x+1,y+1,bw-2,bh-2,radius-1);
+            dc.drawRoundedRectangle(x+2,y+2,bw-4,bh-4,radius-2);
+        }
         fitText(dc,x+bw/2,y+bh/2,bw-8,Graphics.FONT_SMALL,b[1],b[7]);
     }
     function onUpdate(dc) {

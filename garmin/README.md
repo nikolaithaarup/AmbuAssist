@@ -26,6 +26,8 @@ Open the garmin subfolder in VS Code with the Monkey C extension, select the ins
 - Training session expires at one hour, including after reopening. This is a training safeguard, not clinical session logic.
 - QR uses the existing AAW1/AAW2 contract: 10 events per page, version 5-L byte mode, mask 0, 4-module quiet zone. Generation is incremental to avoid watchdog termination. One simulator QR was successfully scanned and imported by the user before the UI redesign; repeat the test with the new layout and multiple pages.
 
+- On the active screen, tap the timer panel or select it with UP/DOWN and press START to show total duration and local 24-hour time for about four seconds. Tap/START again or BACK to dismiss. Alarm cues and event selections restore the normal HLR/ADR display immediately; the session timers keep running throughout.
+
 ## Shared web contract
 Reference: public/watch-alerts.js and public/watch.js. Cycle 120 s, pre-cue 105 s, adrenaline cue 240 s after administration; uppercase V/P/N and c reset cycle, a resets adrenaline, m records amiodarone. Early V/P/N within first 15 seconds use lowercase without resetting cycle. The node check-contract script guards the web reference behaviour; the native source is a separate port, not generated automatically. The QR reference fixtures are shared with the phone import tests. Future work: generate native constants from a single authoritative configuration and exercise native timing tests in CI.
 

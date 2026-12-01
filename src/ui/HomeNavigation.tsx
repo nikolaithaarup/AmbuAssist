@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { theme } from "./theme";
+import { useReducedMotionPreference } from "./motion";
 
 const shapes = {
   home: [[[3,11],[12,3],[21,11]],[[5,10],[5,21],[10,21],[10,14],[14,14],[14,21],[19,21],[19,10]]],
@@ -42,10 +43,11 @@ export function HomeBottomBar({active,onSelect,isDa}:{active:HomeTab;onSelect:(t
     {key:"contact",icon:"contact",label:isDa?"Kontakt":"Contact"}
   ];
   const [availableWidth, setAvailableWidth] = useState(0);
+  const reducedMotion = useReducedMotionPreference();
   const narrow = availableWidth > 0 && availableWidth < 340;
   return <View style={{width:"100%",alignItems:"center",flexShrink:0,paddingHorizontal:8,paddingTop:5,paddingBottom:6}}>
     <View testID="ambu-bottom-navigation" onLayout={event=>{const width=event.nativeEvent.layout.width;if(width>0)setAvailableWidth(old=>Math.abs(old-width)>1?width:old);}} style={{alignSelf:"center",width:"100%",maxWidth:560,minWidth:0,flexDirection:"row",padding:5,gap:2,borderWidth:1,borderColor:theme.colors.cardBorder,borderRadius:24,backgroundColor:theme.colors.cardElevated}}>
-    {items.map(item=>{const selected=active===item.key;const color=selected?theme.colors.headingAccent:theme.colors.mutedText;return <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{selected}} accessibilityLabel={item.label} onPress={()=>onSelect(item.key)} style={({pressed})=>({flex:1,minWidth:0,minHeight:48,borderRadius:19,paddingHorizontal:2,paddingVertical:4,alignItems:"center",justifyContent:"center",gap:3,backgroundColor:selected?theme.colors.accentSurface:"transparent",opacity:pressed?0.7:1})}><HomeIcon name={item.icon} color={color} size={narrow?19:21}/><Text numberOfLines={2} style={{fontSize:narrow?10:11,lineHeight:narrow?12:14,textAlign:"center",color,fontWeight:selected?"700":"500"}}>{item.label}</Text></Pressable>;})}
+    {items.map(item=>{const selected=active===item.key;const color=selected?theme.colors.headingAccent:theme.colors.mutedText;return <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{selected}} accessibilityLabel={item.label} onPress={()=>onSelect(item.key)} style={({pressed})=>({flex:1,minWidth:0,minHeight:48,borderRadius:19,paddingHorizontal:2,paddingVertical:4,alignItems:"center",justifyContent:"center",gap:3,backgroundColor:selected?theme.colors.accentSurface:"transparent",opacity:pressed?0.86:1,transform:[{scale:pressed&&!reducedMotion?0.97:1}]})}><HomeIcon name={item.icon} color={color} size={narrow?19:21}/><Text numberOfLines={2} style={{fontSize:narrow?10:11,lineHeight:narrow?12:14,textAlign:"center",color,fontWeight:selected?"700":"500"}}>{item.label}</Text></Pressable>;})}
     </View>
   </View>;
 }

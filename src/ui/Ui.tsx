@@ -157,6 +157,7 @@ export function PrimaryButton({
   disabled?: boolean;
 }) {
   const pressFeedback = usePressFeedback(0.98);
+  const [focused, setFocused] = useState(false);
 
   return (
     <Animated.View
@@ -168,13 +169,13 @@ export function PrimaryButton({
         accessibilityState={{ disabled }}
         onPressIn={pressFeedback.onPressIn}
         onPressOut={pressFeedback.onPressOut}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         disabled={disabled}
         style={({ pressed }) => [
           styles.btn,
-          pressed && {
-            opacity: 0.86,
-            backgroundColor: theme.colors.pressed,
-          },
+          focused && !disabled && styles.btnFocused,
+          pressed && { backgroundColor: theme.colors.accent },
           disabled && { opacity: 0.55 },
         ]}
       >
@@ -296,6 +297,11 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
     paddingHorizontal: 18,
     alignItems: "center",
+    justifyContent: "center",
+  },
+  btnFocused: {
+    borderColor: theme.colors.text,
+    ...(Platform.OS === "web" ? ({ outlineStyle: "solid", outlineWidth: 2, outlineColor: theme.colors.headingAccent, outlineOffset: 3 } as ViewStyle) : {}),
   },
   btnText: {
     color: theme.colors.onAccent,

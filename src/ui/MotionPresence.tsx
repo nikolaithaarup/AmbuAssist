@@ -30,6 +30,7 @@ export function MotionPresence({
 }: MotionPresenceProps) {
   const reducedMotion = useReducedMotionPreference(true);
   const [mounted, setMounted] = useState(visible);
+  const mountedRef = useRef(visible);
   const cachedChildren = useRef<ReactNode>(children);
   const opacity = useRef(new Animated.Value(visible ? 1 : 0)).current;
   const translateY = useRef(new Animated.Value(visible ? 0 : 6)).current;
@@ -39,82 +40,92 @@ export function MotionPresence({
 
   useEffect(() => {
     animation.current?.stop();
+    let cancelled = false;
+    let frame: number | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     if (reducedMotion) {
-      opacity.setValue(1);
-      translateY.setValue(0);
+      opacity.setValue(visible ? 1 : 0);
+      translateY.setValue(visible ? 0 : 6);
+      mountedRef.current = visible;
       setMounted(visible);
       return;
     }
 
     if (visible) {
       const enter = () => {
-        opacity.setValue(0);
-        translateY.setValue(6);
-        setMounted(true);
-        const frame = requestAnimationFrame(() => {
+        if (cancelled) return;
+        // Only a genuinely new mount starts offscreen. Reopening an
+        // exiting panel continues from its current presentation values.
+        if (!mountedRef.current) {
+          opacity.setValue(0);
+          translateY.setValue(6);
+          mountedRef.current = true;
+          setMounted(true);
+        }
+        frame = requestAnimationFrame(() => {
+          if (cancelled) return;
           animation.current = Animated.parallel([
             Animated.timing(opacity, {
               toValue: 1,
-              duration: 190,
-              easing: Easing.out(Easing.cubic),
+              duration: 180,
+              easing: Easing.bezier(0.23, 1, 0.32, 1),
               useNativeDriver: Platform.OS !== "web",
               isInteraction: false,
             }),
             Animated.timing(translateY, {
               toValue: 0,
-              duration: 220,
-              easing: Easing.bezier(0.22, 1, 0.36, 1),
+              duration: 200,
+              easing: Easing.bezier(0.23, 1, 0.32, 1),
               useNativeDriver: Platform.OS !== "web",
               isInteraction: false,
             }),
           ]);
           animation.current.start();
         });
-        return () => cancelAnimationFrame(frame);
       };
-
-      if (mounted || enterDelayMs <= 0) return enter();
-      const timer = setTimeout(enter, enterDelayMs);
-      return () => clearTimeout(timer);
+      if (mountedRef.current || enterDelayMs <= 0) enter();
+      else timer = setTimeout(enter, enterDelayMs);
+    } else if (mountedRef.current) {
+      animation.current = Animated.parallel([
+        Animated.timing(opacity, {
+          toValue: 0,
+          duration: 120,
+          easing: Easing.bezier(0.23, 1, 0.32, 1),
+          useNativeDriver: Platform.OS !== "web",
+          isInteraction: false,
+        }),
+        Animated.timing(translateY, {
+          toValue: 6,
+          duration: 140,
+          easing: Easing.bezier(0.23, 1, 0.32, 1),
+          useNativeDriver: Platform.OS !== "web",
+          isInteraction: false,
+        }),
+      ]);
+      animation.current.start(({ finished }) => {
+        if (finished && !cancelled) {
+          mountedRef.current = false;
+          setMounted(false);
+        }
+      });
     }
 
-    if (!mounted) return;
-    animation.current = Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 140,
-        easing: Easing.in(Easing.quad),
-        useNativeDriver: Platform.OS !== "web",
-        isInteraction: false,
-      }),
-      Animated.timing(translateY, {
-        toValue: -4,
-        duration: 150,
-        easing: Easing.in(Easing.quad),
-        useNativeDriver: Platform.OS !== "web",
-        isInteraction: false,
-      }),
-    ]);
-    animation.current.start(({ finished }) => {
-      if (finished) setMounted(false);
-    });
-
-    return () => animation.current?.stop();
-  }, [
-    enterDelayMs,
-    mounted,
-    opacity,
-    reducedMotion,
-    translateY,
-    visible,
-  ]);
+    return () => {
+      cancelled = true;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (timer !== undefined) clearTimeout(timer);
+      animation.current?.stop();
+    };
+  }, [enterDelayMs, opacity, reducedMotion, translateY, visible]);
 
   if (!mounted) return null;
 
   return (
     <Animated.View
       testID={testID}
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
       style={[
         style,
         {

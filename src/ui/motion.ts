@@ -71,6 +71,7 @@ export function useReducedMotionPreference(enabled = true) {
     if (!enabled) return;
     initializeReducedMotion();
     reducedMotionListeners.add(setReducedMotion);
+    setReducedMotion(cachedReducedMotion);
 
     return () => {
       reducedMotionListeners.delete(setReducedMotion);
@@ -109,8 +110,8 @@ export function usePressFeedback(
 
       Animated.spring(scale, {
         toValue: 1,
-        speed: 24,
-        bounciness: 4,
+        speed: 28,
+        bounciness: 0,
         useNativeDriver: Platform.OS !== "web",
         isInteraction: false,
       }).start();
@@ -124,6 +125,8 @@ export function usePressFeedback(
       scale.setValue(1);
     }
   }, [reducedMotion, scale]);
+
+  useEffect(() => () => scale.stopAnimation(), [scale]);
 
   return {
     animatedStyle: { transform: [{ scale }] },

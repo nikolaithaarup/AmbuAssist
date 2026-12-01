@@ -30,12 +30,12 @@ type NavigationCardProps = {
 const platformDepth = Platform.select<StyleProp<ViewStyle>>({
   ios: {
     shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.10,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
   },
-  android: { elevation: 3 },
-  web: { boxShadow: "0 6px 18px rgba(0,0,0,0.22)" } as ViewStyle,
+  android: { elevation: 1 },
+  web: { boxShadow: "0 2px 6px rgba(0,0,0,0.10)" } as ViewStyle,
   default: {},
 });
 
@@ -109,7 +109,7 @@ export function NavigationCard({
           borderRadius: pwa ? theme.radii.card : 18,
           borderWidth: 1,
           borderColor: focused || favouriteFocused
-            ? "rgba(174,190,144,0.52)"
+            ? theme.colors.accentMuted
             : secondary
               ? "rgba(190,202,165,0.12)"
               : "rgba(190,202,165,0.20)",
@@ -165,9 +165,9 @@ export function NavigationCard({
             <Text
               style={{
                 color: theme.colors.mutedText,
-                fontSize: 13,
-                lineHeight: 18,
-                fontWeight: "500",
+                fontSize: theme.typography.caption,
+                lineHeight: theme.typography.captionLineHeight,
+                fontWeight: "400",
               }}
             >
               {description}

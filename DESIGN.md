@@ -1,0 +1,3 @@
+# AmbuAssist design
+
+Operate mode: a clinical support interface, not a marketing surface. Preserve existing terminology, olive surfaces and yellow headings, and semantic warning and danger colours. Prioritize readable information, clear grouping, strong contrast, stable controls and immediate interaction. Shared design truth: `src/ui/theme.ts`, `src/ui/Ui.tsx`, `src/ui/NavigationCard.tsx`. Keep touch targets generous; use flat grouping rather than nested cards, avoid decorative motion and preserve reduced-motion support. Never change clinical algorithms, timers, medication logic or watch workflows in a visual polish pass. Validate phone widths, keyboard focus, touch, reduced motion and clinical regression checks before release.

@@ -40,13 +40,13 @@
   function pad(n){return ("0"+n).slice(-2);}
   function date(offset){return new Date((item.start+offset)*1000);}
   function day(d){return pad(d.getDate())+"-"+pad(d.getMonth()+1)+"-"+d.getFullYear();}
-  function clock(offset,full){var d=date(offset);return (full||day(d)!==day(date(0))?day(d)+" ":"")+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());}
-  function duration(n){return Math.floor(n/60)+" min "+pad(n%60)+" sek";}
+  function clock(offset,full){var d=date(offset);return (full||day(d)!==day(date(0))?day(d)+" ":"")+pad(d.getHours())+":"+pad(d.getMinutes());}
+  function duration(n){return n>0&&n<60?"under 1 min":Math.floor(n/60)+" min";}
   function group(regex,label){var entries=item.events.filter(function(e){return regex.test(e[1]);});return label+" ("+entries.length+")"+(entries.length?": "+entries.map(function(e){return clock(e[0],false);}).join(", "):"");}
   var shocks=item.events.filter(function(e){return /^[vVpP]$/.test(e[1]);}).length;
   var rhythms=item.events.filter(function(e){return /^[nNsSeE]$/.test(e[1]);}).length;
   var outcome=item.events.filter(function(e){return /^[RX]$/.test(e[1]);});
-  var lines=["HJERTESTOP","Start: "+clock(0,true),"Slut: "+clock(item.end,false)+(item.autoEnded?" (automatisk)":""),"Forløb: "+duration(item.end),"Registreret arresttid: "+duration(activeSeconds(item.events,item.end)),"","STØD ("+shocks+")",group(/^[vV]$/,"VF"),group(/^[pP]$/,"pVT"),"","MEDICIN",group(/^a$/,"Adrenalin"),group(/^m$/,"Amiodaron"),"","INTET STØD ("+rhythms+")",group(/^[sS]$/,"ASYS"),group(/^[eE]$/,"PEA")];
+  var lines=["HJERTESTOP","Start: "+clock(0,true),"Slut: "+clock(item.end,false)+(item.autoEnded?" (automatisk)":""), "Forloeb: "+duration(item.end),"Registreret arresttid: "+duration(activeSeconds(item.events,item.end)),"","STOED ("+shocks+")",group(/^[vV]$/,"VF"),group(/^[pP]$/,"pVT"),"","MEDICIN",group(/^a$/,"Adrenalin"),group(/^m$/,"Amiodaron"),"","INTET STOED ("+rhythms+")",group(/^[sS]$/,"ASYS"),group(/^[eE]$/,"PEA")];
   if(item.events.some(function(e){return /^[nN]$/.test(e[1]);}))lines.push(group(/^[nN]$/,"Rytme ikke angivet"));
   lines.push("","ROSC / RE-ARREST");
   if(outcome.length)outcome.forEach(function(e){lines.push((e[1]==="R"?"ROSC":"Re-arrest")+": "+clock(e[0],false));});else lines.push("Ikke registreret");

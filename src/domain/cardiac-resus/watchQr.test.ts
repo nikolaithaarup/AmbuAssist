@@ -62,21 +62,26 @@ test("rejects orphan re-arrest, double ROSC and events during ROSC",()=>{
   expect(()=>compileWatchQr(watch.buildCodes(item).map(parseWatchQr))).toThrow();
  }
 });
-test("Danish PPJ text is compact and round-trips UTF-8 QR pixels",()=>{
+test("PPJ text uses ASCII and minute precision and round-trips QR pixels",()=>{
  const item={id:"123456789abc",start:1767268800,end:500,events:[[10,"V"],[20,"a"],[60,"R"],[180,"X"],[200,"P"],[210,"m"],[220,"S"],[300,"R"]]};
  const value=watch.buildPpj(item);
  expect(value.split("\n")[0]).toBe("HJERTESTOP");
  expect(value).not.toContain("ØVELSE");
  expect(value).not.toContain("ikke dosis");
  expect(value).toContain("\nMEDICIN\n");
- expect(value).toContain("STØD (2)");
+ expect(value).toContain("STOED (2)");
+ expect(value).toContain("INTET STOED (1)");
+ expect(value).toContain("Forloeb: 8 min");
+ expect(value).not.toMatch(/[^\x00-\x7f]/);
+ expect(value).not.toMatch(/\d{2}:\d{2}:\d{2}/);
+ expect(value).not.toContain(" sek");
  expect(value).toContain("VF (1):");
  expect(value).toContain("pVT (1):");
  expect(value).toContain("Adrenalin (1):");
  expect(value).toContain("Amiodaron (1):");
  expect(value).toContain("ASYS (1):");
  expect(value).toContain("Re-arrest:");
- expect(value).toContain("Registreret arresttid: 3 min 00 sek");
+ expect(value).toContain("Registreret arresttid: 3 min");
  const old=qrGenerator.stringToBytes;
  try{
   qrGenerator.stringToBytes=watch.utf8Bytes;
@@ -87,3 +92,5 @@ test("Danish PPJ text is compact and round-trips UTF-8 QR pixels",()=>{
   expect(jsQR(rgba,size,size)?.data).toBe(value);
  }finally{qrGenerator.stringToBytes=old;}
 });
+
+test("PPJ retains dates across midnight and all events within the same minute",()=>{const start=new Date(2026,0,1,23,59,45).getTime()/1000;const item={id:"123456789abc",start,end:90,events:[[5,"V"],[10,"V"],[20,"a"],[70,"R"]]};const value=watch.buildPpj(item);expect(value).toContain("VF (2): 23:59, 23:59");expect(value).toContain("Adrenalin (1): 02-01-2026 00:00");expect(value).toContain("Slut: 02-01-2026 00:01");expect(value).not.toMatch(/\d{2}:\d{2}:\d{2}/);});

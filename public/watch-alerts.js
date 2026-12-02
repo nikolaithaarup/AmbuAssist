@@ -42,15 +42,15 @@
   function day(d){return pad(d.getDate())+"-"+pad(d.getMonth()+1)+"-"+d.getFullYear();}
   function clock(offset,full){var d=date(offset);return (full||day(d)!==day(date(0))?day(d)+" ":"")+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());}
   function duration(n){return Math.floor(n/60)+" min "+pad(n%60)+" sek";}
-  function group(regex,label){var entries=item.events.filter(function(e){return regex.test(e[1]);});return label+" ("+entries.length+"): "+(entries.length?entries.map(function(e){return clock(e[0],false);}).join(", "):"ingen registreret");}
+  function group(regex,label){var entries=item.events.filter(function(e){return regex.test(e[1]);});return label+" ("+entries.length+")"+(entries.length?": "+entries.map(function(e){return clock(e[0],false);}).join(", "):"");}
   var shocks=item.events.filter(function(e){return /^[vVpP]$/.test(e[1]);}).length;
   var rhythms=item.events.filter(function(e){return /^[nNsSeE]$/.test(e[1]);}).length;
   var outcome=item.events.filter(function(e){return /^[RX]$/.test(e[1]);});
-  var lines=["HJERTESTOP – ØVELSE / TEST (ikke patientjournal)","Start (ur): "+clock(0,true),"Afsluttet (ur): "+clock(item.end,true)+(item.autoEnded?" (automatisk)":""),"Registreret forløb: "+duration(item.end),"Tid i arresttilstand: "+duration(activeSeconds(item.events,item.end)),"","STØD ("+shocks+")",group(/^[vV]$/,"VF"),group(/^[pP]$/,"pVT"),"","MEDICIN (registreringer, ikke doser)",group(/^a$/,"Adrenalin"),group(/^m$/,"Amiodaron"),"","RYTMETJEK UDEN STØD ("+rhythms+")",group(/^[sS]$/,"ASYS"),group(/^[eE]$/,"PEA")];
+  var lines=["HJERTESTOP – ØVELSE (ikke journal)","Start (ur): "+clock(0,true),"Slut: "+clock(item.end,false)+(item.autoEnded?" (automatisk)":""),"Forløb: "+duration(item.end),"Registreret arresttid: "+duration(activeSeconds(item.events,item.end)),"","STØD ("+shocks+")",group(/^[vV]$/,"VF"),group(/^[pP]$/,"pVT"),"","MEDICIN (antal, ikke dosis)",group(/^a$/,"Adrenalin"),group(/^m$/,"Amiodaron"),"","RYTMETJEK UDEN STØD ("+rhythms+")",group(/^[sS]$/,"ASYS"),group(/^[eE]$/,"PEA")];
   if(item.events.some(function(e){return /^[nN]$/.test(e[1]);}))lines.push(group(/^[nN]$/,"Rytme ikke angivet"));
   lines.push("","ROSC / RE-ARREST");
   if(outcome.length)outcome.forEach(function(e){lines.push((e[1]==="R"?"ROSC":"Re-arrest")+": "+clock(e[0],false));});else lines.push("Ikke registreret");
-  lines.push("Seneste tilstand: "+(phase(item.events)!==null?"ROSC registreret":outcome.length?"Re-arrest registreret":"ROSC ikke registreret"));
+
   return lines.join("\n");
 }
   function buildCodes(item){var count=Math.max(1,Math.ceil(item.events.length/10)),arr=[];var version=item.events.some(function(e){return /^[RX]$/.test(e[1]);})?"AAW4":item.events.some(function(e){return /^[sSeE]$/.test(e[1]);})?"AAW3":item.events.some(function(e){return /^[VPN]$/.test(e[1]);})?"AAW2":"AAW1";for(var i=0;i<count;i++){var e=item.events.slice(i*10,(i+1)*10).map(function(x){return x[0].toString(36)+x[1];}).join(",");arr.push([version,item.id,item.start.toString(36),item.end.toString(36),item.events.length.toString(36),(i+1).toString(36),count.toString(36),e].join(":"));}return arr;}

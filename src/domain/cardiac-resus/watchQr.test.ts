@@ -73,7 +73,7 @@ test("Danish PPJ text is grouped, explicit about training and round-trips UTF-8 
  expect(value).toContain("Amiodaron (1):");
  expect(value).toContain("ASYS (1):");
  expect(value).toContain("Re-arrest:");
- expect(value).toContain("Tid i arresttilstand: 3 min 00 sek");
+ expect(value).toContain("Registreret arresttid: 3 min 00 sek");
  const old=qrGenerator.stringToBytes;
  try{
   qrGenerator.stringToBytes=watch.utf8Bytes;

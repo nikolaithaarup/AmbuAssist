@@ -65,7 +65,10 @@ test("rejects orphan re-arrest, double ROSC and events during ROSC",()=>{
 test("Danish PPJ text is grouped, explicit about training and round-trips UTF-8 QR pixels",()=>{
  const item={id:"123456789abc",start:1767268800,end:500,events:[[10,"V"],[20,"a"],[60,"R"],[180,"X"],[200,"P"],[210,"m"],[220,"S"],[300,"R"]]};
  const value=watch.buildPpj(item);
- expect(value).toContain("ØVELSE");
+ expect(value).toContain("HJERTESTOP · TEST");
+ expect(value).not.toContain("ØVELSE");
+ expect(value).not.toContain("ikke dosis");
+ expect(value).toContain("\nMEDICIN\n");
  expect(value).toContain("STØD (2)");
  expect(value).toContain("VF (1):");
  expect(value).toContain("pVT (1):");

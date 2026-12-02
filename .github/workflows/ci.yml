@@ -29,3 +29,11 @@ jobs:
 
       - name: Run TypeScript checks
         run: npx tsc --noEmit
+      - name: Export web build for browser smoke tests
+        run: EXPO_PUBLIC_APP_ORIGIN=http://127.0.0.1:4173 npm run web:export
+      - name: Install isolated browser test dependency
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Browser navigation and recovery smoke tests
+        run: node scripts/testBrowserAudit.mjs

@@ -1,5 +1,6 @@
 import {
   clearOfflineAccess,
+  OFFLINE_ACCESS_MAX_AGE_MS,
   getPortalLoginUrl,
   hasOfflineAccess,
   loadAmbuAssistSession,
@@ -130,6 +131,10 @@ describe("AmbuAssist Portal client", () => {
     try {
       await rememberOfflineAccess();
       await expect(hasOfflineAccess()).resolves.toBe(true);
+      const verifiedAt = Date.now();
+      const clock = jest.spyOn(Date, "now").mockReturnValue(verifiedAt + OFFLINE_ACCESS_MAX_AGE_MS + 1000);
+      await expect(hasOfflineAccess()).resolves.toBe(false);
+      clock.mockRestore();
       await clearOfflineAccess();
       await expect(hasOfflineAccess()).resolves.toBe(false);
     } finally {

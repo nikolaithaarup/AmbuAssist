@@ -388,19 +388,21 @@ function InstallGuide() {
   );
 }
 
-export function AboutSupportScreen({ initialSection }: { initialSection?: AboutSupportSection }) {
+export function AboutSupportScreen({ initialSection, footer }: { initialSection?: AboutSupportSection; footer?: ReactNode }) {
   const { t, lang } = useT();
   const { state, logout } = useAuth();
   const appVersion = Constants.expoConfig?.version ?? "–";
-  const initialOpen = initialSection === "limitations" ? "medical" : initialSection;
+  const initialOpen = initialSection === "limitations" ? "medical" : initialSection === "contact" ? undefined : initialSection;
   const [openSection, setOpenSection] = useState<Exclude<AboutSupportSection, "limitations"> | null>(initialOpen ?? null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
+  const [emailError, setEmailError] = useState(false);
   const toggle = (section: Exclude<AboutSupportSection, "limitations">) => {
     setOpenSection((old) => old === section ? null : section);
   };
 
   const openEmail = async (bug = false) => {
+    setEmailError(false);
     const subject = encodeURIComponent(bug
       ? (lang === "da" ? "Fejl i AmbuAssist" : "AmbuAssist bug report")
       : t("contact_email_subject"));
@@ -411,9 +413,9 @@ export function AboutSupportScreen({ initialSection }: { initialSection?: AboutS
       : t("contact_email_body_greeting") + "\n\n");
     const mailto = "mailto:" + SUPPORT_EMAIL + "?subject=" + subject + "&body=" + body;
     try {
-      await Linking.openURL((await Linking.canOpenURL(mailto)) ? mailto : "mailto:" + SUPPORT_EMAIL);
+      await Linking.openURL(mailto);
     } catch {
-      try { await Linking.openURL("mailto:" + SUPPORT_EMAIL); } catch { /* User can find the address under Kontakt. */ }
+      setEmailError(true);
     }
   };
   const openStudio = async () => {
@@ -431,7 +433,7 @@ export function AboutSupportScreen({ initialSection }: { initialSection?: AboutS
   return (
     <Background>
       <Screen>
-        <ScrollView contentContainerStyle={{ gap: 15, paddingBottom: 26 }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ gap: 15, paddingBottom: 26 }} keyboardShouldPersistTaps="handled">
           <View testID="about-product-identity">
             <SupportQuickActions
               language={lang}
@@ -441,6 +443,8 @@ export function AboutSupportScreen({ initialSection }: { initialSection?: AboutS
             onSibling={() => { void Linking.openURL("https://flashmedic.synapsestudio.dk").catch(() => {}); }}
             />
           </View>
+
+          {emailError ? <View accessibilityLiveRegion="polite"><Warning>{lang === "da" ? "Kunne ikke åbne e-mail. Kopiér adressen nedenfor." : "Could not open email. Copy the address below."}</Warning><Text selectable style={{ color: theme.colors.text }}>{SUPPORT_EMAIL}</Text></View> : null}
 
           <Text style={{ color: theme.colors.mutedText, fontSize: 12, lineHeight: 18, paddingHorizontal: 2 }}>
             {lang === "da"
@@ -523,6 +527,7 @@ export function AboutSupportScreen({ initialSection }: { initialSection?: AboutS
             <Subtle>SynapseStudio · AmbuAssist v{appVersion}</Subtle>
           </View>
         </ScrollView>
+        {footer ? <View style={{ flexShrink: 0 }} testID="about-navigation-footer">{footer}</View> : null}
       </Screen>
     </Background>
   );

@@ -10,6 +10,7 @@ const DEFAULT_SESSION_URL =
 const DEFAULT_LOGIN_URL = "https://portal.synapsestudio.dk/auth/ambuassist";
 const DEFAULT_APP_ORIGIN = "https://ambuassist.synapsestudio.dk";
 const OFFLINE_ACCESS_KEY = "ambuassist:offline-access-v1";
+export const OFFLINE_ACCESS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const RESUME_ATTEMPT_KEY = "ambuassist:portal-firstparty-resume-v1";
 const RESUME_COOLDOWN_MS = 15 * 60 * 1000;
 
@@ -87,7 +88,7 @@ export function clearResumeAttempt(): void {
 
 export async function rememberOfflineAccess(): Promise<void> {
   try {
-    window.localStorage.setItem(OFFLINE_ACCESS_KEY, "1");
+    window.localStorage.setItem(OFFLINE_ACCESS_KEY, String(Date.now()));
   } catch {
     // Browser privacy/storage settings may disable local persistence.
   }
@@ -95,7 +96,16 @@ export async function rememberOfflineAccess(): Promise<void> {
 
 export async function hasOfflineAccess(): Promise<boolean> {
   try {
-    return window.localStorage.getItem(OFFLINE_ACCESS_KEY) === "1";
+    const raw = window.localStorage.getItem(OFFLINE_ACCESS_KEY);
+    if (!raw) return false;
+    // Migrate old installations once, rather than strand a clinician on first offline launch after an update.
+    if (raw === "1") {
+      await rememberOfflineAccess();
+      return true;
+    }
+    const verifiedAt = Number(raw);
+    const age = Date.now() - verifiedAt;
+    return Number.isFinite(verifiedAt) && verifiedAt > 0 && age >= 0 && age <= OFFLINE_ACCESS_MAX_AGE_MS;
   } catch {
     return false;
   }

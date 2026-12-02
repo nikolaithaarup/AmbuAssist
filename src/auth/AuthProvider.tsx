@@ -56,6 +56,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (version !== lookupVersion.current) return;
     if (result.status === "authorized") {
       await rememberOfflineAccess();
+      if (version !== lookupVersion.current) return;
       clearResumeAttempt();
       setState(result);
       return;
@@ -63,9 +64,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (result.status === "error") {
       if (previous.status === "authorized") return;
       if (await hasOfflineAccess()) {
+        if (version !== lookupVersion.current) return;
         setState({ status: "authorized", session: offlineAmbuAssistSession() });
         return;
       }
+      if (version !== lookupVersion.current) return;
       setState(result);
       return;
     }
@@ -75,6 +78,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       return;
     }
     await clearOfflineAccess();
+    if (version !== lookupVersion.current) return;
     setState(result);
   }, []);
 

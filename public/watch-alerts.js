@@ -46,7 +46,7 @@
   var shocks=item.events.filter(function(e){return /^[vVpP]$/.test(e[1]);}).length;
   var rhythms=item.events.filter(function(e){return /^[nNsSeE]$/.test(e[1]);}).length;
   var outcome=item.events.filter(function(e){return /^[RX]$/.test(e[1]);});
-  var lines=["HJERTESTOP · TEST","Start: "+clock(0,true),"Slut: "+clock(item.end,false)+(item.autoEnded?" (automatisk)":""),"Forløb: "+duration(item.end),"Registreret arresttid: "+duration(activeSeconds(item.events,item.end)),"","STØD ("+shocks+")",group(/^[vV]$/,"VF"),group(/^[pP]$/,"pVT"),"","MEDICIN",group(/^a$/,"Adrenalin"),group(/^m$/,"Amiodaron"),"","INTET STØD ("+rhythms+")",group(/^[sS]$/,"ASYS"),group(/^[eE]$/,"PEA")];
+  var lines=["HJERTESTOP","Start: "+clock(0,true),"Slut: "+clock(item.end,false)+(item.autoEnded?" (automatisk)":""),"Forløb: "+duration(item.end),"Registreret arresttid: "+duration(activeSeconds(item.events,item.end)),"","STØD ("+shocks+")",group(/^[vV]$/,"VF"),group(/^[pP]$/,"pVT"),"","MEDICIN",group(/^a$/,"Adrenalin"),group(/^m$/,"Amiodaron"),"","INTET STØD ("+rhythms+")",group(/^[sS]$/,"ASYS"),group(/^[eE]$/,"PEA")];
   if(item.events.some(function(e){return /^[nN]$/.test(e[1]);}))lines.push(group(/^[nN]$/,"Rytme ikke angivet"));
   lines.push("","ROSC / RE-ARREST");
   if(outcome.length)outcome.forEach(function(e){lines.push((e[1]==="R"?"ROSC":"Re-arrest")+": "+clock(e[0],false));});else lines.push("Ikke registreret");

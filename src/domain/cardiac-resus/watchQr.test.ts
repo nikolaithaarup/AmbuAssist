@@ -38,3 +38,52 @@ test("mixed QR records preserve late rhythm events without adding cycle resets",
 
 import {formatArrestEventLabel} from "../../features/cardiac-resus/presentation";
 test("AAW3 retains ASYS and PEA, reset anchors and legacy unknown rhythms",()=>{const data=["AAW3","123456789abc",(1767268800).toString(36),(200).toString(36),"5","1","1",[[16,"S"],[31,"e"],[32,"E"],[47,"s"],[50,"n"]].map(([t,a])=>Number(t).toString(36)+a).join(",")].join(":");const s=compileWatchQr([parseWatchQr(data)]);const events=s.events.filter(e=>e.type==="rhythm_check");expect(events.map(e=>e.metadata?.nonShockRhythm)).toEqual(["ASYS","PEA","PEA","ASYS",undefined]);expect(events.filter(e=>e.metadata?.cycleNumberAtReset).map(e=>e.elapsedSeconds)).toEqual([16,32]);expect(events.map(formatArrestEventLabel)).toEqual(["Intet stød · ASYS","Intet stød · PEA","Intet stød · PEA","Intet stød · ASYS","Intet stød"]);expect(summarizeArrestSession(s).shockCount).toBe(0);for(const version of ["AAW1","AAW2"])expect(()=>parseWatchQr(data.replace("AAW3",version))).toThrow();});
+
+const watch = require("../../../public/watch-alerts.js");
+test("AAW4 preserves multiple ROSC and re-arrest transitions without counting them as shocks",()=>{
+ const item={id:"123456789abc",start:1767268800,end:500,events:[[10,"V"],[20,"a"],[60,"R"],[180,"X"],[200,"P"],[300,"R"]]};
+ const pages=watch.buildCodes(item).map(parseWatchQr);
+ const session=compileWatchQr(pages);
+ expect(pages[0].version).toBe(4);
+ expect(session.events.filter(e=>e.type==="rosc"||e.type==="re_arrest").map(e=>[e.elapsedSeconds,e.type])).toEqual([[60,"rosc"],[180,"re_arrest"],[300,"rosc"]]);
+ expect(summarizeArrestSession(session)).toMatchObject({shockCount:2,adrenalineCount:1,hasRosc:true,latestOutcome:"rosc"});
+ expect(watch.activeSeconds(item.events,item.end)).toBe(180);
+ expect(watch.anchors(item.events).cycle).toBe(200);
+ expect(watch.anchors(item.events.slice(0,4))).toEqual({cycle:180,adr:20});
+ expect(watch.phase(item.events)).toBe(300);
+ const rearrest=compileWatchQr(watch.buildCodes({...item,events:item.events.slice(0,4)}).map(parseWatchQr));
+ expect(summarizeArrestSession(rearrest).latestOutcome).toBeNull();
+ expect(()=>parseWatchQr(watch.buildCodes(item)[0].replace("AAW4","AAW3"))).toThrow();
+});
+test("rejects orphan re-arrest, double ROSC and events during ROSC",()=>{
+ for(const events of [[[10,"X"]],[[10,"R"],[20,"R"]],[[10,"R"],[20,"a"]]]){
+  const item={id:"123456789abc",start:1767268800,end:100,events};
+  expect(watch.validLifecycle(events)).toBe(false);
+  expect(()=>compileWatchQr(watch.buildCodes(item).map(parseWatchQr))).toThrow();
+ }
+});
+test("Danish PPJ text is compact and round-trips UTF-8 QR pixels",()=>{
+ const item={id:"123456789abc",start:1767268800,end:500,events:[[10,"V"],[20,"a"],[60,"R"],[180,"X"],[200,"P"],[210,"m"],[220,"S"],[300,"R"]]};
+ const value=watch.buildPpj(item);
+ expect(value.split("\n")[0]).toBe("HJERTESTOP");
+ expect(value).not.toContain("ØVELSE");
+ expect(value).not.toContain("ikke dosis");
+ expect(value).toContain("\nMEDICIN\n");
+ expect(value).toContain("STØD (2)");
+ expect(value).toContain("VF (1):");
+ expect(value).toContain("pVT (1):");
+ expect(value).toContain("Adrenalin (1):");
+ expect(value).toContain("Amiodaron (1):");
+ expect(value).toContain("ASYS (1):");
+ expect(value).toContain("Re-arrest:");
+ expect(value).toContain("Registreret arresttid: 3 min 00 sek");
+ const old=qrGenerator.stringToBytes;
+ try{
+  qrGenerator.stringToBytes=watch.utf8Bytes;
+  const qr=qrGenerator(0,"M");qr.addData(value,"Byte");qr.make();
+  const modules=qr.getModuleCount(),scale=5,size=(modules+8)*scale;
+  const rgba=new Uint8ClampedArray(size*size*4).fill(255);
+  for(let y=0;y<modules;y++)for(let x=0;x<modules;x++)if(qr.isDark(y,x))for(let dy=0;dy<scale;dy++)for(let dx=0;dx<scale;dx++){const i=(((y+4)*scale+dy)*size+(x+4)*scale+dx)*4;rgba[i]=rgba[i+1]=rgba[i+2]=0;}
+  expect(jsQR(rgba,size,size)?.data).toBe(value);
+ }finally{qrGenerator.stringToBytes=old;}
+});

@@ -36,7 +36,7 @@ export default function CardiacResusSummary() {
   const correctedEventIds = getCorrectedArrestEventIds(session);
   const handover = getArrestHandover(session);
   const clock = (event: {occurredAt:string} | null) => event ? formatArrestClock(event.occurredAt) : "Ikke registreret";
-  const outcome = handover.outcome?.type === "rosc" ? "ROSC" : handover.outcome?.type === "mors" ? "MORS" : "Ikke registreret";
+  const outcome = handover.outcome?.type === "rosc" ? "ROSC" : handover.outcome?.type === "mors" ? "MORS" : handover.outcome?.type === "re_arrest" ? "Re-arrest" : "Ikke registreret";
   const rows = [
     {label:"Stød",count:summary.shockCount,color:"#F4C542",detail:`VF ${summary.shockVfCount} · pVT ${summary.shockPvtCount}`,last:handover.lastShock,first:handover.firstShock},
     {label:"Adrenalin",count:summary.adrenalineCount,color:"#60A9FF",detail:"Registrerede administrationer",last:handover.lastAdrenaline,first:null},
@@ -57,7 +57,7 @@ export default function CardiacResusSummary() {
     <Background>
       <Screen>
         <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 28 }}>
-          <ToolPageHeader title="Hjertestopoversigt" subtitle={fromWatch ? "Apple Watch · øvelse" : "Lokalt gemt på denne enhed"} />
+          <ToolPageHeader title="Hjertestopoversigt" subtitle={fromWatch ? "Ur · øvelse" : "Lokalt gemt på denne enhed"} />
           <ToolSurface tone="accent">
             <ToolSectionLabel>Forløb</ToolSectionLabel>
             <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12}}>

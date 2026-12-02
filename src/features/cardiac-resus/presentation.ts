@@ -18,6 +18,7 @@ export const EVENT_LABELS_DA: Record<ArrestEventType, string> = {
   amiodarone_given: "Amiodaron givet",
   airway_event: "Luftvejshændelse",
   rosc: "ROSC registreret",
+  re_arrest: "Re-arrest registreret",
   mors: "MORS registreret",
   transport_decision: "Transportbeslutning registreret",
   physician_instruction: "Lægelig ordre registreret",
@@ -109,7 +110,7 @@ export type CardiacLandingSummary = {
 
 function latestOutcomeEvent(events: ArrestEvent[]): ArrestEvent | null {
   return events.reduce<ArrestEvent | null>((latest, event) => {
-    if (event.type !== "rosc" && event.type !== "mors") return latest;
+    if (event.type !== "rosc" && event.type !== "mors" && event.type !== "re_arrest") return latest;
     if (!latest) return event;
     return new Date(event.occurredAt).getTime() >= new Date(latest.occurredAt).getTime()
       ? event
@@ -130,7 +131,7 @@ export function getCardiacLandingSummary(
     adrenalineCount: summary.adrenalineCount,
     elapsedSeconds: getElapsedSeconds(session.startedAt, now),
     outcome: summary.latestOutcome,
-    outcomeOccurredAt: outcomeEvent?.occurredAt ?? null,
+    outcomeOccurredAt: summary.latestOutcome ? outcomeEvent?.occurredAt ?? null : null,
   };
 }
 
@@ -140,7 +141,7 @@ export function getArrestHandover(session: ArrestSession) {
   const last = (events: ArrestEvent[]) => events.at(-1) ?? null;
   const shocks=byType("shock_delivered"), adrenaline=byType("adrenaline_given"), amiodarone=byType("amiodarone_given");
   const noShock=byType("rhythm_check").filter(e=>e.note?.startsWith("Stød ikke afgivet"));
-  const outcome=last(effective.filter(e=>e.type==="rosc"||e.type==="mors"));
-  const relevant=effective.filter(e=>["shock_delivered","adrenaline_given","amiodarone_given","rhythm_check","airway_event","rosc","mors","transport_decision","physician_instruction","free_note"].includes(e.type));
+  const outcome=last(effective.filter(e=>e.type==="rosc"||e.type==="mors"||e.type==="re_arrest"));
+  const relevant=effective.filter(e=>["shock_delivered","adrenaline_given","amiodarone_given","rhythm_check","airway_event","rosc","re_arrest","mors","transport_decision","physician_instruction","free_note"].includes(e.type));
   return {shocks,adrenaline,amiodarone,noShock,outcome,firstShock:shocks[0]??null,lastShock:last(shocks),lastAdrenaline:last(adrenaline),lastAmiodarone:last(amiodarone),relevant};
 }

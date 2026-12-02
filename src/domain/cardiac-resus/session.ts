@@ -13,6 +13,7 @@ export type ArrestEventType =
   | "amiodarone_given"
   | "airway_event"
   | "rosc"
+  | "re_arrest"
   | "mors"
   | "transport_decision"
   | "physician_instruction"
@@ -127,7 +128,7 @@ export function isPrechargeCueActive(
 
 export function getLatestCycleTimerResetEvent(session: ArrestSession): ArrestEvent | null {
   return getEffectiveArrestEvents(session).reduce<ArrestEvent | null>((latest, event) => {
-    if (event.type !== "cycle_timer_reset" && !((event.type === "shock_delivered" || event.type === "rhythm_check") && event.metadata?.cycleNumberAtReset)) return latest;
+    if (event.type !== "cycle_timer_reset" && event.type !== "re_arrest" && !((event.type === "shock_delivered" || event.type === "rhythm_check") && event.metadata?.cycleNumberAtReset)) return latest;
     if (!latest) return event;
     return (toTimestamp(event.occurredAt) ?? 0) >= (toTimestamp(latest.occurredAt) ?? 0) ? event : latest;
   }, null);
@@ -210,7 +211,7 @@ export function summarizeArrestSession(session: ArrestSession): ArrestSessionSum
     if (!latest) return event.occurredAt;
     return (toTimestamp(event.occurredAt) ?? 0) >= (toTimestamp(latest) ?? 0) ? event.occurredAt : latest;
   }, undefined);
-  const outcomes = effectiveEvents.filter((event) => event.type === "rosc" || event.type === "mors");
+  const outcomes = effectiveEvents.filter((event) => event.type === "rosc" || event.type === "mors" || event.type === "re_arrest");
   const latestOutcomeEvent = outcomes.reduce<ArrestEvent | null>((latest, event) => {
     if (!latest) return event;
     return (toTimestamp(event.occurredAt) ?? 0) >= (toTimestamp(latest.occurredAt) ?? 0) ? event : latest;

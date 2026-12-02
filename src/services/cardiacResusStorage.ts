@@ -7,7 +7,7 @@ const LATEST_SESSION_KEY = "ambuassist.cardiac-resus.latest.v1";
 const KNOWN_EVENT_TYPES = new Set<ArrestEventType>([
   "session_started", "rhythm_check", "shock_delivered", "cpr_cycle_marker",
   "cycle_timer_reset", "adrenaline_given", "adrenaline_timer_reset",
-  "amiodarone_given", "airway_event", "rosc", "mors",
+  "amiodarone_given", "airway_event", "rosc", "re_arrest", "mors",
   "transport_decision", "physician_instruction", "free_note", "session_ended",
   "event_correction",
 ]);

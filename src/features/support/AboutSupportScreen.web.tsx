@@ -431,7 +431,7 @@ export function AboutSupportScreen({ initialSection, footer }: { initialSection?
   };
 
   return (
-    <Background>
+    <Background embedded>
       <Screen>
         <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ gap: 15, paddingBottom: 26 }} keyboardShouldPersistTaps="handled">
           <View testID="about-product-identity">

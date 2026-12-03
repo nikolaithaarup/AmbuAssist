@@ -105,8 +105,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };
+    const onOnline = () => void refresh();
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    return () => { document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("online", onOnline); };
   }, [refresh]);
 
   useEffect(() => {

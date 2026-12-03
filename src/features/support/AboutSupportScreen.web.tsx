@@ -485,7 +485,7 @@ export function AboutSupportScreen({ initialSection, footer }: { initialSection?
               <InfoRow label={t("about_info_version")} value={appVersion} />
             </SupportSection>
 
-            <SupportSection
+            {!footer ? <SupportSection
               id="account"
               title={t("account_title")}
               subtitle=""
@@ -519,7 +519,7 @@ export function AboutSupportScreen({ initialSection, footer }: { initialSection?
                 </Text>
               </Pressable>
               {logoutError ? <Warning>{t("account_logout_error")}</Warning> : null}
-            </SupportSection>
+            </SupportSection> : null}
             <InstallGuide />
           </View>
 

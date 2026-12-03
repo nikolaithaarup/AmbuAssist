@@ -1,4 +1,4 @@
-import { normalizeFavouritePaths, toggleFavouritePath } from "./favourites";
+import { normalizeFavouritePaths, toggleFavouritePath, moveFavouritePath } from "./favourites";
 
 describe("favourite helpers", () => {
   test("normalizes persisted tool paths and removes duplicates", () => {
@@ -19,3 +19,5 @@ describe("favourite helpers", () => {
     expect(toggleFavouritePath(["/tools/destination", "/tools/brandsaar"], "/tools/destination")).toEqual(["/tools/brandsaar"]);
   });
 });
+
+test("reorders favourites without mutating persisted input", () => { const original = ["/tools/a", "/tools/b", "/tools/c"]; expect(moveFavouritePath(original, "/tools/b", -1)).toEqual(["/tools/b", "/tools/a", "/tools/c"]); expect(moveFavouritePath(original, "/tools/a", -1)).toBe(original); expect(original[0]).toBe("/tools/a"); });

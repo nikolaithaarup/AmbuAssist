@@ -18,6 +18,8 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({}),
 }));
 
+jest.mock("../../auth/AuthProvider", () => ({ useAuth: () => ({ state: { status: "authorized", session: { assurance: "portal-session" } }, logout: jest.fn(), refresh: jest.fn() }) }));
+
 jest.mock("../../state/settings", () => ({
   useSettings: () => ({
     settings: { language: "da" },
@@ -30,6 +32,7 @@ jest.mock("../../state/favourites", () => ({
     favourites: [],
     isFavourite: () => false,
     toggleFavourite: jest.fn(),
+    moveFavourite: jest.fn(),
   }),
 }));
 

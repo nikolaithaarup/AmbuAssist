@@ -43,12 +43,14 @@ async function run() {
       });
       const page = await context.newPage();
       await page.goto(origin + "/home");
-      const nav = page.getByTestId("ambu-bottom-navigation");
+      const nav = page.getByTestId("ambu-bottom-navigation").filter({ visible: true });
       await assertVisibleInViewport(nav, viewport);
       await nav.getByRole("tab", { name: /Kontakt|Contact/ }).click();
-      await page.getByTestId("about-navigation-footer").waitFor({ state: "visible" });
-      await assertVisibleInViewport(nav, viewport);
-      await nav.getByRole("tab", { name: /Indstillinger|Settings/ }).click();
+      const contactNav = page.getByTestId("about-navigation-footer").getByTestId("ambu-bottom-navigation");
+      await assertVisibleInViewport(contactNav, viewport);
+      await contactNav.getByRole("tab", { name: /Indstillinger|Settings/ }).click();
+      await page.waitForURL(/\/home/);
+      await page.getByTestId("about-navigation-footer").waitFor({ state: "hidden" });
       await nav.getByRole("tab", { name: /Hjem|Home/ }).click();
       await assertVisibleInViewport(nav, viewport);
       if (viewport.width === 430) {

@@ -8,6 +8,7 @@ import {
   Pressable,
   ScrollView,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -24,6 +25,8 @@ import { theme } from "../src/ui/theme";
 import { Screen, Subtle } from "../src/ui/Ui";
 import { usePressFeedback } from "../src/ui/motion";
 import { useResponsiveLayout } from "../src/ui/responsive";
+import HomeAccountSettings from "../src/features/home/HomeAccountSettings";
+import { orderedFavouriteTools, filterToolSearch } from "../src/features/home/toolSearch";
 
 function LanguageButton({
   language,
@@ -152,8 +155,11 @@ export default function Home() {
   useEffect(()=>{if(requestedTab==="favourites"||requestedTab==="settings"||requestedTab==="home")setTab(requestedTab);},[requestedTab]);
   const { setLanguage, settings } = useSettings();
   const { t } = useT();
-  const { favourites, isFavourite, toggleFavourite } = useFavourites();
-  const favouriteTools = FAVOURITABLE_TOOLS.filter((tool) => favourites.includes(tool.path));
+  const { favourites, isFavourite, toggleFavourite, moveFavourite } = useFavourites();
+  const favouriteTools = orderedFavouriteTools(favourites, FAVOURITABLE_TOOLS);
+  const [query, setQuery] = useState("");
+  const [reordering, setReordering] = useState(false);
+  const visibleTools = query.trim() ? filterToolSearch(FAVOURITABLE_TOOLS, query, (tool) => t(tool.titleKey)) : HOME_TOOLS;
   const [labelWidths, setLabelWidths] = useState<Record<string, number>>({});
   const menuLabels = Array.from(new Set(
     [...favouriteTools, ...HOME_TOOLS].map((tool) => t(tool.titleKey)),
@@ -311,23 +317,25 @@ export default function Home() {
           ))}
         </View>
       ) : null}
-      {(tab === "favourites" || (tab === "home" && favouriteTools.length > 0)) ? (
+      {tab === "home" ? <TextInput testID="home-tool-search" accessibilityLabel={settings.language === "da" ? "Søg værktøjer" : "Search tools"} placeholder={settings.language === "da" ? "Søg værktøjer…" : "Search tools…"} placeholderTextColor={theme.colors.mutedText} value={query} onChangeText={setQuery} autoCorrect={false} style={{ minHeight: 46, borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: 12, paddingHorizontal: 12, color: theme.colors.text, backgroundColor: theme.colors.cardElevated }} /> : null}
+      {(tab === "favourites" || (tab === "home" && favouriteTools.length > 0 && !query.trim())) ? (
         <>
           <HomeSectionHeader
             title={settings.language === "da" ? "Favoritter" : "Favourites"}
             count={favouriteTools.length}
           />
-          {favouriteTools.length ? favouriteTools.map((tool) => renderTool(tool, true)) : <Subtle>{settings.language === "da" ? "Tryk på stjernen ved et værktøj for at gemme det." : "Tap the star next to a tool to save it."}</Subtle>}
+          {tab === "favourites" && favouriteTools.length > 1 ? <Pressable accessibilityRole="button" onPress={() => setReordering(value => !value)} style={{ minHeight: 44, justifyContent: "center" }}><Text style={{ color: theme.colors.headingAccent, fontWeight: "700" }}>{reordering ? (settings.language === "da" ? "Færdig" : "Done") : (settings.language === "da" ? "Skift rækkefølge" : "Reorder")}</Text></Pressable> : null}
+          {favouriteTools.length ? favouriteTools.map((tool, index) => tab === "favourites" && reordering ? <View key={tool.path} style={{ gap: 4 }}><Text style={{ color: theme.colors.text }}>{t(tool.titleKey)}</Text><View style={{ flexDirection: "row", gap: 12 }}>{([-1, 1] as const).map(direction => { const disabled = index + direction < 0 || index + direction >= favouriteTools.length; return <Pressable key={direction} accessibilityRole="button" accessibilityLabel={(settings.language === "da" ? (direction < 0 ? "Flyt op: " : "Flyt ned: ") : (direction < 0 ? "Move up: " : "Move down: ")) + t(tool.titleKey)} disabled={disabled} accessibilityState={{ disabled }} onPress={() => moveFavourite(tool.path, direction)} style={{ minHeight: 44, minWidth: 48, justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: 10, opacity: disabled ? 0.35 : 1 }}><Text style={{ color: theme.colors.text }}>{direction < 0 ? "↑" : "↓"}</Text></Pressable>; })}</View></View> : renderTool(tool, true)) : <Subtle>{settings.language === "da" ? "Tryk på stjernen ved et værktøj for at gemme det." : "Tap the star next to a tool to save it."}</Subtle>}
           <View style={{ height: 6 }} />
         </>
       ) : null}
 
       {tab === "home" && <><HomeSectionHeader
         title={settings.language === "da" ? "Værktøjer" : "Tools"}
-        count={HOME_TOOLS.length}
+        count={visibleTools.length}
       />
-      {HOME_TOOLS.map((tool) => renderTool(tool))}</>}
-      {tab === "settings" && <><HomeSectionHeader title={settings.language === "da" ? "Indstillinger" : "Settings"} /><Subtle>{settings.language === "da" ? "Sprog" : "Language"}</Subtle><View style={{flexDirection:"row",gap:10}}>{(["da","en"] as const).map(language=><LanguageButton key={language} language={language} selected={settings.language===language} compact onPress={()=>setLanguage(language)}/>)}</View></>}
+      {visibleTools.map((tool) => renderTool(tool))}{visibleTools.length === 0 ? <Subtle>{settings.language === "da" ? "Ingen værktøjer fundet" : "No tools found"}</Subtle> : null}</>}
+      {tab === "settings" && <><HomeSectionHeader title={settings.language === "da" ? "Indstillinger" : "Settings"} /><Subtle>{settings.language === "da" ? "Sprog" : "Language"}</Subtle><View style={{flexDirection:"row",gap:10}}>{(["da","en"] as const).map(language=><LanguageButton key={language} language={language} selected={settings.language===language} compact onPress={()=>setLanguage(language)}/>)}</View><HomeAccountSettings /></>}
 
 
     </View>

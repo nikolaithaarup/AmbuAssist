@@ -56,7 +56,7 @@ export default function ToolsLayout() {
   const pathname = usePathname();
   const { t } = useT();
   const { isFavourite, toggleFavourite } = useFavourites();
-  const showBack = pathname !== "/tools";
+  const showBack = pathname !== "/tools" && pathname !== "/tools/contact";
   const insets = useSafeAreaInsets();
   const { isCompact, isExpanded } = useResponsiveLayout();
   const showExpandedRail = Platform.OS === "web" && isExpanded;

@@ -46,6 +46,15 @@ describe("AboutSupportScreen web experience", () => {
 
   beforeEach(() => mockUseReducedMotionPreference.mockReturnValue(false));
 
+  test("renders the supplied contact navigation outside scrolling content", () => {
+    let renderer;
+    act(() => { renderer = TestRenderer.create(<AboutSupportScreen initialSection="contact" footer={<Text testID="contact-nav-probe">Navigation</Text>} />); });
+    const footer = renderer.root.findAllByProps({ testID: "about-navigation-footer" });
+    expect(footer.length).toBeGreaterThan(0);
+    expect(footer[0].findAllByProps({ testID: "contact-nav-probe" }).length).toBeGreaterThan(0);
+    act(() => renderer.unmount());
+  });
+
   test("keeps product identity and critical safety information visible", () => {
     let renderer;
     act(() => {

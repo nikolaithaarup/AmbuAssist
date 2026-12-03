@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { resolve, extname, sep } from "node:path";
+import { chromium } from "playwright";
+
+const root = resolve("dist");
+const origin = "http://127.0.0.1:4173";
+const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ttf": "font/ttf", ".wav": "audio/wav", ".webp": "image/webp" };
+const server = createServer(async (req, res) => {
+  try {
+    const path = resolve(root, "." + decodeURIComponent(new URL(req.url, origin).pathname));
+    if (path !== root && !path.startsWith(root + sep)) { res.writeHead(403).end(); return; }
+    for (const candidate of [path, path + ".html", resolve(path, "index.html")]) {
+      if (!(await stat(candidate).catch(() => null))?.isFile()) continue;
+      res.writeHead(200, { "Content-Type": types[extname(candidate)] ?? "application/octet-stream" });
+      res.end(await readFile(candidate)); return;
+    }
+    res.writeHead(404).end();
+  } catch { res.writeHead(500).end(); }
+});
+async function assertVisibleInViewport(locator, viewport) {
+  await locator.waitFor({ state: "visible", timeout: 30000 });
+  const box = await locator.boundingBox();
+  assert.ok(box && box.x >= -1 && box.y >= -1 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1, JSON.stringify({ box, viewport }));
+}
+async function run() {
+  await new Promise((ok, reject) => { server.once("error", reject); server.listen(4173, "127.0.0.1", ok); });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const viewport of [{ width: 320, height: 640 }, { width: 430, height: 780 }, { width: 1280, height: 800 }]) {
+      const context = await browser.newContext({ viewport, serviceWorkers: "block" });
+      let portalDown = false;
+      await context.route("**/*", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.origin === origin) return route.continue();
+        if (url.pathname === "/api/auth/product-session") {
+          const headers = { "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "access-control-allow-headers": "accept,content-type", "access-control-allow-methods": "GET,OPTIONS" };
+          if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+          return route.fulfill({ status: portalDown ? 503 : 200, headers, json: { user: { id: "local-browser-test", email: "fixture@example.test", emailVerified: true }, entitlements: { ambuassist: { granted: true } }, expiresAt: "2099-01-01T00:00:00.000Z" } });
+        }
+        return route.abort();
+      });
+      const page = await context.newPage();
+      await page.goto(origin + "/home");
+      const nav = page.getByTestId("ambu-bottom-navigation").filter({ visible: true });
+      await assertVisibleInViewport(nav, viewport);
+      await nav.getByRole("tab", { name: /Kontakt|Contact/ }).click();
+      const contactNav = page.getByTestId("about-navigation-footer").getByTestId("ambu-bottom-navigation");
+      await assertVisibleInViewport(contactNav, viewport);
+      await contactNav.getByRole("tab", { name: /Indstillinger|Settings/ }).click();
+      await page.waitForURL(/\/home/);
+      await page.getByTestId("about-navigation-footer").waitFor({ state: "hidden" });
+      await nav.getByRole("tab", { name: /Hjem|Home/ }).click();
+      await assertVisibleInViewport(nav, viewport);
+      if (viewport.width === 430) {
+        // Synthetic local test only: no production account, backend or patient data.
+        await page.goto(origin + "/tools/assessment-tools/cardiac-resus");
+        await page.getByRole("button", { name: "Start", exact: true }).click({ timeout: 30000 });
+        await page.getByRole("button", { name: "Afslut session", exact: true }).waitFor({ state: "visible" });
+        portalDown = true;
+        await page.reload();
+        await page.getByRole("button", { name: "Afslut session", exact: true }).waitFor({ state: "visible", timeout: 30000 });
+        await page.goto(origin + "/tools/assessment-tools/cardiac-resus");
+        await page.getByRole("button", { name: "Fortsæt", exact: true }).waitFor({ state: "visible", timeout: 30000 });
+      }
+      await context.close();
+    }
+    console.log("Browser smoke tests passed.");
+  } finally { await browser.close(); }
+}
+try { await run(); } finally { server.close(); }

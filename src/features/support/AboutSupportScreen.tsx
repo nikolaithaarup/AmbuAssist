@@ -129,7 +129,7 @@ export function AboutSupportScreen({ initialSection, footer }: { initialSection?
               <Body>AmbuAssist · {t("about_info_version")} {appVersion}</Body>
               <Body>{t("about_info_use_value")}</Body>
             </SupportSection>
-            <SupportSection
+            {!footer ? <SupportSection
               id="account"
               title={t("account_title")}
               subtitle=""
@@ -159,7 +159,7 @@ export function AboutSupportScreen({ initialSection, footer }: { initialSection?
                 </Text>
               </Pressable>
               {logoutError ? <Body>{t("account_logout_error")}</Body> : null}
-            </SupportSection>
+            </SupportSection> : null}
           </View>
           <Subtle style={{ textAlign: "center" }}>SynapseStudio · AmbuAssist v{appVersion}</Subtle>
         </ScrollView>

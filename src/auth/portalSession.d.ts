@@ -11,3 +11,6 @@ export function clearOfflineAccess(): Promise<void>;
 export function logoutAmbuAssistDevice(): Promise<void>;
 export function tryResumeRememberedDevice(): boolean;
 export function clearResumeAttempt(): void;
+
+export function signOutCurrentDevice(): Promise<void>;
+export function preparePortalLogin(): Promise<void>;

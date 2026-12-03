@@ -58,3 +58,6 @@ export function restoreRequestedUrl(): void {}
 
 export function tryResumeRememberedDevice(): boolean { return false; }
 export function clearResumeAttempt(): void {}
+
+export async function signOutCurrentDevice(): Promise<void> { await logoutAmbuAssistDevice(); }
+export async function preparePortalLogin(): Promise<void> {}

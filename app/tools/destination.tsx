@@ -11,6 +11,7 @@ import {
 } from "react-native";
 
 import { useT } from "../../src/i18n/useT";
+import { rankLocationSuggestions } from "../../src/domain/destination/locationSuggestions";
 import { resolveHospitalCode } from "../../src/domain/destination/resolution";
 import {
   parseHouseNumber,
@@ -723,21 +724,17 @@ export default function DestinationTool() {
   };
 
   const streetOptions = useMemo(() => {
-    const q = norm(streetQ);
     const all = uniqueStrings(
       STREET_SAMPLE.map((r) => getCanonicalStreetLabel(r.street)),
     ).sort((a, b) => a.localeCompare(b, "da"));
 
-    if (!q) return all;
-    return all.filter((street) => norm(street).includes(q));
+    return rankLocationSuggestions(all, streetQ);
   }, [STREET_SAMPLE, streetQ]);
 
   const kommuneOptions = useMemo(() => {
-    const q = norm(streetQ);
     const all = [...ALL_KOMMUNER].sort((a, b) => a.localeCompare(b, "da"));
 
-    if (!q) return all;
-    return all.filter((k) => norm(k).includes(q));
+    return rankLocationSuggestions(all, streetQ);
   }, [ALL_KOMMUNER, streetQ]);
 
   const manualLocationSections = useMemo<
@@ -2583,8 +2580,8 @@ export default function DestinationTool() {
                 }
                 emptyText={
                   lang === "da"
-                    ? "Ingen sikre forslag fundet."
-                    : "No safe suggestions found."
+                    ? "Ingen forslag fundet. Kontrollér stavningen."
+                    : "No suggestions found. Check the spelling."
                 }
                 maxHeight={260}
               />

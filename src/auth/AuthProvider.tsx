@@ -18,7 +18,7 @@ import {
   rememberOfflineAccess,
   hasOfflineAccess,
   clearOfflineAccess,
-  logoutAmbuAssistDevice,
+  signOutCurrentDevice,
   tryResumeRememberedDevice,
   clearResumeAttempt,
 } from "./portalSession";
@@ -83,10 +83,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const logout = useCallback(async () => {
-    await logoutAmbuAssistDevice();
+    lookupVersion.current += 1;
+    await signOutCurrentDevice();
     lookupVersion.current += 1;
     await clearOfflineAccess();
-    setState({ status: "unauthenticated" });
+    stateRef.current = { status: "unauthenticated" };
+    setState(stateRef.current);
   }, []);
 
   useEffect(() => {

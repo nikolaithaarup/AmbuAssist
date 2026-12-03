@@ -26,7 +26,11 @@ import { offlineAmbuAssistSession, type AuthState } from "./types";
 import { recordAppOpen } from "../analytics/usage";
 import { getSessionRefreshDelay } from "./sessionRefresh";
 
+type AccessCheck = "checking" | "verified" | "unavailable" | "not-authorized" | "local";
+
 type AuthContextValue = {
+  accessCheck: AccessCheck;
+  verifiedAt: number | null;
   state: AuthState;
   refresh: () => Promise<void>;
   logout: () => Promise<void>;
@@ -38,6 +42,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [state, setState] = useState<AuthState>({ status: "checking" });
+  const [accessCheck, setAccessCheck] = useState<AccessCheck>("checking");
+  const [verifiedAt, setVerifiedAt] = useState<number | null>(null);
   const shouldRecordOpen =
     state.status === "authorized" &&
     state.session.assurance === "portal-session";
@@ -51,6 +57,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const previous = stateRef.current;
     captureRequestedUrl(previous.status === "authorized");
     const version = ++lookupVersion.current;
+    setAccessCheck("checking");
     if (previous.status !== "authorized") setState({ status: "checking" });
     const result = await loadAmbuAssistSession();
     if (version !== lookupVersion.current) return;
@@ -58,10 +65,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       await rememberOfflineAccess();
       if (version !== lookupVersion.current) return;
       clearResumeAttempt();
+      setAccessCheck(result.session.assurance === "portal-session" ? "verified" : "local");
+      setVerifiedAt(result.session.assurance === "portal-session" ? Date.now() : null);
+      stateRef.current = result;
       setState(result);
       return;
     }
     if (result.status === "error") {
+      setAccessCheck("unavailable");
       if (previous.status === "authorized") return;
       if (await hasOfflineAccess()) {
         if (version !== lookupVersion.current) return;
@@ -72,6 +83,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setState(result);
       return;
     }
+    setAccessCheck("not-authorized");
+    setVerifiedAt(null);
     if (result.status === "unauthenticated" && tryResumeRememberedDevice()) {
       // First-party Portal navigation is underway; keep the current screen
       // rather than immediately showing the login form.
@@ -88,6 +101,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     lookupVersion.current += 1;
     await clearOfflineAccess();
     stateRef.current = { status: "unauthenticated" };
+    setAccessCheck("not-authorized");
+    setVerifiedAt(null);
     setState(stateRef.current);
   }, []);
 
@@ -145,12 +160,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const value = useMemo(
     () => ({
       state,
+      accessCheck,
+      verifiedAt,
       refresh,
       logout,
       authorizeLegacyNativeProfile,
       portalLoginUrl: getPortalLoginUrl,
     }),
-    [state, refresh, logout, authorizeLegacyNativeProfile],
+    [state, accessCheck, verifiedAt, refresh, logout, authorizeLegacyNativeProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

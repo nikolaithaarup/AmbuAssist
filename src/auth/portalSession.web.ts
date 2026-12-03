@@ -12,7 +12,7 @@ const DEFAULT_APP_ORIGIN = "https://ambuassist.synapsestudio.dk";
 const LOCAL_SIGNOUT_KEY = "ambuassist:local-signout-v1";
 let memorySignout: "pending" | "done" | null = null;
 function localSignout(): "pending" | "done" | null {
-  try { const value = typeof window !== "undefined" ? window.localStorage.getItem(LOCAL_SIGNOUT_KEY) : null; return value === "pending" || value === "done" ? value : memorySignout; } catch { return memorySignout; }
+  try { if (typeof window === "undefined") return memorySignout; const value = window.localStorage.getItem(LOCAL_SIGNOUT_KEY); return value === "pending" || value === "done" ? value : null; } catch { return memorySignout; }
 }
 function setLocalSignout(value: "pending" | "done" | null) {
   if (typeof window !== "undefined") { if (value) window.localStorage.setItem(LOCAL_SIGNOUT_KEY, value); else window.localStorage.removeItem(LOCAL_SIGNOUT_KEY); }
@@ -157,7 +157,7 @@ export async function logoutAmbuAssistDevice(): Promise<void> {
 let pendingLogout: Promise<void> | null = null;
 async function finishLocalSignout(): Promise<void> {
   if (localSignout() !== "pending") return;
-  if (!pendingLogout) pendingLogout = (async () => { await logoutAmbuAssistDevice(); setLocalSignout("done"); })().finally(() => { pendingLogout = null; });
+  if (!pendingLogout) pendingLogout = (async () => { await logoutAmbuAssistDevice(); if (localSignout() === "pending") setLocalSignout("done"); })().finally(() => { pendingLogout = null; });
   await pendingLogout;
 }
 /** Local logout is immediate; server revocation is retried when connectivity returns. */

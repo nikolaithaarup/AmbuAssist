@@ -31,9 +31,16 @@ async function run() {
     for (const viewport of [{ width: 320, height: 640 }, { width: 430, height: 780 }, { width: 1280, height: 800 }]) {
       const context = await browser.newContext({ viewport, serviceWorkers: "block" });
       let portalDown = false;
+      let logoutRequests = 0;
       await context.route("**/*", async (route) => {
         const url = new URL(route.request().url());
         if (url.origin === origin) return route.continue();
+        if (url.pathname === "/api/auth/ambuassist/device/logout") {
+          const headers = { "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "access-control-allow-headers": "accept,content-type", "access-control-allow-methods": "POST,OPTIONS" };
+          if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+          logoutRequests++;
+          return route.fulfill({ status: portalDown ? 503 : 204, headers });
+        }
         if (url.pathname === "/api/auth/product-session") {
           const headers = { "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "access-control-allow-headers": "accept,content-type", "access-control-allow-methods": "GET,OPTIONS" };
           if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
@@ -63,6 +70,27 @@ async function run() {
         await page.getByRole("button", { name: "Afslut session", exact: true }).waitFor({ state: "visible", timeout: 30000 });
         await page.goto(origin + "/tools/assessment-tools/cardiac-resus");
         await page.getByRole("button", { name: "Fortsæt", exact: true }).waitFor({ state: "visible", timeout: 30000 });
+      }
+      if (viewport.width === 320) {
+        await nav.getByRole("tab", { name: /Indstillinger|Settings/ }).click();
+        const status = page.getByTestId("account-access-status");
+        await status.getByText("Adgang bekræftet", { exact: true }).waitFor({ state: "visible" });
+        portalDown = true;
+        await page.getByRole("button", { name: "Kontrollér adgang", exact: true }).click();
+        await page.getByText("Adgang kunne ikke kontrolleres online", { exact: true }).waitFor({ state: "visible" });
+        await page.getByRole("button", { name: "Log ud", exact: true }).click();
+        await page.getByRole("button", { name: "Bekræft log ud", exact: true }).click();
+        await page.getByRole("button", { name: "Log ind i AmbuAssist", exact: true }).waitFor({ state: "visible" });
+        await page.reload();
+        await page.getByRole("button", { name: "Log ind i AmbuAssist", exact: true }).waitFor({ state: "visible" });
+        assert.equal(await page.evaluate(() => localStorage.getItem("ambuassist:offline-access-v1")), null);
+        assert.equal(await page.evaluate(() => localStorage.getItem("ambuassist:local-signout-v1")), "pending");
+        portalDown = false;
+        await page.evaluate(() => window.dispatchEvent(new Event("online")));
+        await page.waitForFunction(() => localStorage.getItem("ambuassist:local-signout-v1") === "done");
+        assert.ok(logoutRequests > 0);
+        await page.reload();
+        await page.getByRole("button", { name: "Log ind i AmbuAssist", exact: true }).waitFor({ state: "visible" });
       }
       await context.close();
     }

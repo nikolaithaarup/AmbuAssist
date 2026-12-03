@@ -5,9 +5,10 @@ import { Platform, StyleSheet, View } from "react-native";
 export function Background({
   children,
   variant = "default",
-}: PropsWithChildren<{ variant?: "default" | "home" }>) {
+  embedded = false,
+}: PropsWithChildren<{ variant?: "default" | "home"; embedded?: boolean }>) {
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, embedded && { minHeight: 0 }]}>
       <LinearGradient
         pointerEvents="none"
         colors={["#22281E", "#171B15", "#10130F"]}
@@ -33,7 +34,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#10130F",
     ...(Platform.OS === "web" ? ({ minHeight: "100dvh" } as any) : null),
   },
-  content: { flex: 1, backgroundColor: "transparent" },
+  content: { flex: 1, minHeight: 0, backgroundColor: "transparent" },
   swirlLayer: { ...StyleSheet.absoluteFillObject, overflow: "hidden" },
   swirl: {
     position: "absolute",

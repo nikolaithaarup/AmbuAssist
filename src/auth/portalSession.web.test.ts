@@ -6,6 +6,8 @@ import {
   loadAmbuAssistSession,
   logoutAmbuAssistDevice,
   rememberOfflineAccess,
+  signOutCurrentDevice,
+  preparePortalLogin,
 } from "./portalSession.web";
 
 const validResponse = {
@@ -136,6 +138,15 @@ describe("AmbuAssist Portal client", () => {
       await expect(hasOfflineAccess()).resolves.toBe(false);
       clock.mockRestore();
       await clearOfflineAccess();
+      await expect(hasOfflineAccess()).resolves.toBe(false);
+      await rememberOfflineAccess();
+      global.fetch = jest.fn().mockRejectedValue(new Error("offline"));
+      await signOutCurrentDevice();
+      await expect(hasOfflineAccess()).resolves.toBe(false);
+      await expect(loadAmbuAssistSession()).resolves.toEqual({ status: "unauthenticated" });
+      await expect(preparePortalLogin()).rejects.toThrow();
+      global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 204 });
+      await preparePortalLogin();
       await expect(hasOfflineAccess()).resolves.toBe(false);
     } finally {
       Object.defineProperty(global, "window", {

@@ -9,12 +9,28 @@ const DEFAULT_SESSION_URL =
   "https://portal.synapsestudio.dk/api/auth/product-session";
 const DEFAULT_LOGIN_URL = "https://portal.synapsestudio.dk/auth/ambuassist";
 const DEFAULT_APP_ORIGIN = "https://ambuassist.synapsestudio.dk";
+const LOCAL_SIGNOUT_KEY = "ambuassist:local-signout-v1";
+let memorySignout: "pending" | "done" | null = null;
+function localSignout(): "pending" | "done" | null {
+  try { const value = typeof window !== "undefined" ? window.localStorage.getItem(LOCAL_SIGNOUT_KEY) : null; return value === "pending" || value === "done" ? value : memorySignout; } catch { return memorySignout; }
+}
+function setLocalSignout(value: "pending" | "done" | null) {
+  if (typeof window !== "undefined") { if (value) window.localStorage.setItem(LOCAL_SIGNOUT_KEY, value); else window.localStorage.removeItem(LOCAL_SIGNOUT_KEY); }
+  memorySignout = value;
+}
 const OFFLINE_ACCESS_KEY = "ambuassist:offline-access-v1";
 export const OFFLINE_ACCESS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const RESUME_ATTEMPT_KEY = "ambuassist:portal-firstparty-resume-v1";
 const RESUME_COOLDOWN_MS = 15 * 60 * 1000;
 
 export async function loadAmbuAssistSession(): Promise<SessionLookupResult> {
+  const signedOut = localSignout();
+  if (signedOut) {
+    if (signedOut === "pending" && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+      try { await finishLocalSignout(); } catch { /* Remain locally signed out until Portal confirms. */ }
+    }
+    return { status: "unauthenticated" };
+  }
   try {
     const response = await fetch(
       process.env.EXPO_PUBLIC_PORTAL_SESSION_URL ?? DEFAULT_SESSION_URL,
@@ -63,7 +79,7 @@ export async function loadAmbuAssistSession(): Promise<SessionLookupResult> {
  * Never store credentials in localStorage; only a cooldown timestamp.
  */
 export function tryResumeRememberedDevice(): boolean {
-  if (typeof window === "undefined" || !window.location) return false;
+  if (localSignout() || typeof window === "undefined" || !window.location) return false;
   try {
     const storage = window.localStorage;
     if (!storage || typeof window.location.assign !== "function") return false;
@@ -87,6 +103,7 @@ export function clearResumeAttempt(): void {
 }
 
 export async function rememberOfflineAccess(): Promise<void> {
+  if (localSignout()) return;
   try {
     window.localStorage.setItem(OFFLINE_ACCESS_KEY, String(Date.now()));
   } catch {
@@ -95,6 +112,7 @@ export async function rememberOfflineAccess(): Promise<void> {
 }
 
 export async function hasOfflineAccess(): Promise<boolean> {
+  if (localSignout()) return false;
   try {
     const raw = window.localStorage.getItem(OFFLINE_ACCESS_KEY);
     if (!raw) return false;
@@ -134,6 +152,25 @@ export async function logoutAmbuAssistDevice(): Promise<void> {
     headers: { Accept: "application/json" },
   });
   if (!response.ok) throw new Error("LOGOUT_FAILED");
+}
+
+let pendingLogout: Promise<void> | null = null;
+async function finishLocalSignout(): Promise<void> {
+  if (localSignout() !== "pending") return;
+  if (!pendingLogout) pendingLogout = (async () => { await logoutAmbuAssistDevice(); setLocalSignout("done"); })().finally(() => { pendingLogout = null; });
+  await pendingLogout;
+}
+/** Local logout is immediate; server revocation is retried when connectivity returns. */
+export async function signOutCurrentDevice(): Promise<void> {
+  setLocalSignout("pending");
+  await clearOfflineAccess();
+  clearResumeAttempt();
+  if (typeof navigator === "undefined" || navigator.onLine !== false) void finishLocalSignout().catch(() => undefined);
+}
+/** Only an explicit sign-in may remove the local logout gate, after server revocation. */
+export async function preparePortalLogin(): Promise<void> {
+  await finishLocalSignout();
+  if (localSignout()) setLocalSignout(null);
 }
 
 export async function saveLegacyBamProfile(): Promise<never> {

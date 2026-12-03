@@ -216,6 +216,16 @@ export function getCanonicalStreetLabel(value: string) {
     .trim();
 }
 
+/**
+ * Supplemental street entries reported and confirmed by the app maintainer
+ * on 2026-12-03. Kept separate from the official PDF transcription ledger.
+ * Use the existing Valby matrix, not a hard-coded hospital destination.
+ */
+const REPORTED_BYEN_STREET_ROWS: readonly RawStreetRow[] = [
+  { street: "Vilhelm Thomsens Allé", bydel: "Valby", postalCodes: ["2500"] },
+  { street: "August Wimmers Vej", bydel: "Valby", postalCodes: ["2500"] },
+];
+
 export function getCanonicalRoutingRows(
   rows: RawStreetRow[],
   canonicalFallback: RawStreetRow[],
@@ -223,7 +233,13 @@ export function getCanonicalRoutingRows(
   const containsLegacyRangeLabels = rows.some(
     (row) => getCanonicalStreetLabel(row.street) !== row.street.trim(),
   );
-  return containsLegacyRangeLabels ? canonicalFallback : rows;
+  const base = containsLegacyRangeLabels ? canonicalFallback : rows;
+  // A published rule always wins, including explicit ranges and ambiguities.
+  const existing = new Set(base.map((row) => norm(row.street)));
+  const additions = REPORTED_BYEN_STREET_ROWS.filter(
+    (row) => !existing.has(norm(row.street)),
+  );
+  return additions.length ? [...base, ...additions] : base;
 }
 
 export function matchManualLocation(

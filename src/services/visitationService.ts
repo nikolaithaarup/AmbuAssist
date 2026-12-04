@@ -17,6 +17,7 @@ import { REGION_MIDT_MAP } from "../features/destination/data/regionMidt";
 import { REGION_NORD_MAP } from "../features/destination/data/regionNord";
 import { REGION_SYD_MAP } from "../features/destination/data/regionSyd";
 import {
+  hasVisitationCoverage,
   parseVisitationData,
   resolveVisitationUpdate,
   type BackendVisitationData,
@@ -54,7 +55,10 @@ function safeParseCached(value: string | null): BackendVisitationData | null {
   if (!value) return null;
 
   try {
-    return parseVisitationData(JSON.parse(value));
+    const parsed = parseVisitationData(JSON.parse(value));
+    return parsed && hasVisitationCoverage(parsed, LOCAL_VISITATION_DATA)
+      ? parsed
+      : null;
   } catch {
     return null;
   }
@@ -139,7 +143,7 @@ export async function loadVisitationData(): Promise<BackendVisitationData> {
       LOCAL_VISITATION_DATA,
     );
     if (!update.dataToCache) {
-      console.log("Could not use backend visitation data: validation failed");
+      console.log("Could not use backend visitation data: validation or coverage failed");
       return update.data;
     }
 

@@ -82,6 +82,37 @@ const DAR_REGION_KOMMUNER: Readonly<Record<string, Kommune>> = {
   "0250": "Frederikssund",
   "0260": "Halsnæs",
   "0270": "Gribskov",
+  "0400": "Bornholm",
+};
+
+/**
+ * Locality names used by DAR/postal towns within municipalities whose visitation
+ * matrix is still split by former municipality. Never apply these aliases
+ * without the matching official municipality code, and never resolve conflicting
+ * locality evidence by choosing the first match.
+ *
+ * Sources:
+ * https://admin.danmarksadresser.dk/adressedata/kodelister/kommunekodeliste
+ * https://rudersdal.dk/om-kommunen/fakta-og-organisering/rudersdal-kommunes-historie-raadhus-og-byvaaben
+ * https://www.egedalkommune.dk/om-kommunen/fakta/kommunearkiv
+ * https://trap.lex.dk/1970-2007_i_Egedal_Kommune
+ */
+const SPLIT_MUNICIPALITY_LOCALITIES: Readonly<Record<string, readonly {
+  kommune: Kommune;
+  names: readonly string[];
+}[]>> = {
+  "0190": [
+    { kommune: "Furesø (Farum)", names: ["Farum"] },
+    { kommune: "Furesø (Værløse)", names: ["Værløse", "Vaerloese", "Varlose"] },
+  ],
+  "0230": [
+    { kommune: "Rudersdal (Birkerød)", names: ["Birkerød", "Birkeroed", "Bistrup", "Kajerød"] },
+    { kommune: "Rudersdal (Søllerød)", names: ["Søllerød", "Soelleroed", "Sollerod", "Holte", "Gammel Holte", "Øverød", "Nærum", "Naerum", "Vedbæk", "Vedbaek", "Skodsborg", "Trørød"] },
+  ],
+  "0240": [
+    { kommune: "Egedal (Smørum)", names: ["Smørum", "Smorum", "Ledøje", "Ledøje-Smørum"] },
+    { kommune: "Egedal (Ølstykke, Stenløse)", names: ["Ølstykke", "Olstykke", "Stenløse", "Stenlose", "Veksø", "Ganløse", "Slagslunde", "Søsum"] },
+  ],
 };
 
 function matchDarRegionMunicipality(
@@ -93,16 +124,32 @@ function matchDarRegionMunicipality(
   const direct = DAR_REGION_KOMMUNER[municipalityCode];
   if (direct) return direct;
 
-  // These municipalities have different clinical matrix rows by locality.
-  // Municipality code alone must never guess which subarea applies.
-  if (!["0190", "0230", "0240"].includes(municipalityCode)) return "";
-  const local = mapRegionCityToKommune(
-    [city, district, subregion].filter(Boolean).join(" "),
+  const localityKeys = new Set([city, district, subregion].filter(Boolean).map(norm));
+  const matches = (SPLIT_MUNICIPALITY_LOCALITIES[municipalityCode] ?? []).filter(
+    ({ kommune, names }) => [kommune, ...names].some((name) => localityKeys.has(norm(name))),
   );
-  if (municipalityCode === "0190" && /^Furesø \(/u.test(local)) return local;
-  if (municipalityCode === "0230" && /^Rudersdal \(/u.test(local)) return local;
-  if (municipalityCode === "0240" && /^Egedal \(/u.test(local)) return local;
-  return "";
+  return matches.length === 1 ? matches[0].kommune : "";
+}
+
+/** Suggestions, not an automatic route: postal towns can cross boundaries. */
+export function getRegionalLocalitySuggestions(
+  input: string,
+  municipalities: readonly Kommune[],
+): Kommune[] {
+  const key = norm(input);
+  const tokens = key.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (!tokens.length) return [];
+  const matches = Object.values(SPLIT_MUNICIPALITY_LOCALITIES).flat()
+    .filter(({ names }) => names.some((name) => {
+      const nameKey = norm(name);
+      return key === nameKey || (nameKey.length >= 4 && tokens.includes(nameKey));
+    }))
+    .map(({ kommune }) => kommune);
+  // 2840 Holte includes parts of Lyngby-Taarbæk. Offer it as a choice, not
+  // a guessed route; GPS with DAR code will select the correct municipality.
+  if (tokens.includes("holte") || tokens.includes("2840")) matches.push("Lyngby-Taarbæk");
+  if (tokens.includes("holte") || tokens.includes("2840")) matches.push("Rudersdal (Søllerød)");
+  return [...new Set(matches)].filter((kommune) => municipalities.includes(kommune));
 }
 
 export type AddressRoutingEvidence = {
@@ -136,7 +183,13 @@ export function deriveAutomaticRoutingStrategy(
   streetAliases: StreetAliasMap = {},
 ): AutomaticRoutingStrategy {
   const street = String(address.street ?? "").trim();
-  const isCopenhagenAddress = hasCopenhagenEvidence(address);
+  const municipalityCode = String(address.municipalityCode ?? "").trim();
+  const isCityMunicipality = municipalityCode === "0101" || municipalityCode === "0147";
+  // Preserve the deliberately approved Byen/Amager policy for Dragør and Tårnby.
+  const isAmagerMunicipality = municipalityCode === "0155" || municipalityCode === "0185";
+  const isCopenhagenAddress = municipalityCode
+    ? isCityMunicipality || (isAmagerMunicipality && hasCopenhagenEvidence(address))
+    : hasCopenhagenEvidence(address);
 
   if (isCopenhagenAddress) {
     if (!street) return { area: "unresolved", reason: "missing_street" };
@@ -169,9 +222,9 @@ export function deriveAutomaticRoutingStrategy(
     return { area: "byen", source: "street", street, route };
   }
 
-  if (address.municipalityCode) {
+  if (municipalityCode) {
     const municipality = matchDarRegionMunicipality(
-      address.municipalityCode,
+      municipalityCode,
       address.city,
       address.district,
       address.subregion,

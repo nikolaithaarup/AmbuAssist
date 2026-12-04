@@ -673,6 +673,61 @@ describe("DestinationTool simplified entry flow", () => {
     }
   });
 
+  test("web confirms Holte as Rudersdal (Søllerød) and renders the hospital result", async () => {
+    const originalOs = Object.getOwnPropertyDescriptor(Platform, "OS");
+    Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
+    try {
+      // Synthetic address fixtures with the actual DAR locality/municipality fields.
+      mockReverseGeocode.mockResolvedValue(["1", "3", "5"].map((number, i) => ({
+        street: "Testvej", streetNumber: number, postalCode: "2840",
+        city: "Holte", municipalityCode: "0230",
+        formattedAddress: `Testvej ${number}, 2840 Holte`, distanceMeters: 5 + i,
+      })));
+      const renderer = await renderTool();
+      await pressGps(renderer.root);
+      const root = renderer.root;
+      expect(renderedText(root)).toContain("Rudersdal (Søllerød)");
+      expect(root.findAllByProps({ testID: "destination-gps-choice-municipality-1" })).toHaveLength(0);
+      expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+      await act(async () => {
+        gpsChoiceButton(root, "destination-gps-choice-municipality-0").props.onPress();
+        await Promise.resolve();
+      });
+      expect(renderedText(root)).toContain("HEH");
+      expect(root.findAllByProps({ testID: "destination-result" }).length).toBeGreaterThan(0);
+    } finally {
+      if (originalOs) Object.defineProperty(Platform, "OS", originalOs);
+    }
+  });
+
+  test.each([
+    ["Vilhelm Thomsens Allé", ["50", "52"]],
+    ["August Wimmers Vej", ["14", "16"]],
+  ])("web confirms reported Valby street %s and renders Hvidovre", async (street, numbers) => {
+    const originalOs = Object.getOwnPropertyDescriptor(Platform, "OS");
+    Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
+    try {
+      mockReverseGeocode.mockResolvedValue(numbers.map((number, i) => ({
+        street, streetNumber: number, postalCode: "2500",
+        city: "Valby", municipalityCode: "0101",
+        formattedAddress: `${street} ${number}, 2500 Valby`, distanceMeters: 5 + i,
+      })));
+      const renderer = await renderTool();
+      await pressGps(renderer.root);
+      const root = renderer.root;
+      expect(root.findAllByProps({ testID: "destination-gps-choice-street-1" })).toHaveLength(0);
+      expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+      await act(async () => {
+        gpsChoiceButton(root, "destination-gps-choice-street-0").props.onPress();
+        await Promise.resolve();
+      });
+      expect(renderedText(root)).toContain("HVH");
+      expect(root.findAllByProps({ testID: "destination-result" }).length).toBeGreaterThan(0);
+    } finally {
+      if (originalOs) Object.defineProperty(Platform, "OS", originalOs);
+    }
+  });
+
   test("web collapses nearby house numbers into one street; asks details only when needed", async () => {
     const originalOs = Object.getOwnPropertyDescriptor(Platform, "OS");
     Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });

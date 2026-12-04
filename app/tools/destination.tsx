@@ -82,6 +82,7 @@ import {
   deriveAutomaticRoutingStrategy,
   getCanonicalRoutingRows,
   getCanonicalStreetLabel,
+  getRegionalLocalitySuggestions,
   getConfidenceUx,
   matchManualLocation,
   type ManualLocationMatch,
@@ -734,7 +735,10 @@ export default function DestinationTool() {
   const kommuneOptions = useMemo(() => {
     const all = [...ALL_KOMMUNER].sort((a, b) => a.localeCompare(b, "da"));
 
-    return rankLocationSuggestions(all, streetQ);
+    return [...new Set([
+      ...getRegionalLocalitySuggestions(streetQ, all),
+      ...rankLocationSuggestions(all, streetQ),
+    ])];
   }, [ALL_KOMMUNER, streetQ]);
 
   const manualLocationSections = useMemo<

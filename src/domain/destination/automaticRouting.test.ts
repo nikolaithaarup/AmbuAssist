@@ -4,12 +4,15 @@ import {
   STREET_SAMPLE,
 } from "../../features/destination/data/byen";
 import { REGION_NORD_MAP } from "../../features/destination/data/regionNord";
+import { REGION_MIDT_MAP } from "../../features/destination/data/regionMidt";
+import { REGION_BYEN_MAP } from "../../features/destination/data/regionByen";
 import { REGION_SYD_MAP } from "../../features/destination/data/regionSyd";
 import { resolveHospitalCode } from "./resolution";
 import {
   deriveAutomaticRoutingStrategy,
   getByenCategory,
   getCanonicalRoutingRows,
+  getRegionalLocalitySuggestions,
   getConfidenceUx,
   matchManualLocation,
 } from "./automaticRouting";
@@ -106,6 +109,97 @@ describe("automatic Destination routing strategy", () => {
       area: "region", kommune: strategy.kommune,
       category: "akutmodtagelse", map: REGION_SYD_MAP,
     })).toBe("HVH");
+  });
+
+  const regionalMatrix = {
+    ...REGION_NORD_MAP, ...REGION_MIDT_MAP, ...REGION_SYD_MAP, ...REGION_BYEN_MAP,
+  };
+
+  test.each([
+    ["0151", "Ballerup"], ["0153", "Brøndby"], ["0157", "Gentofte"],
+    ["0159", "Gladsaxe"], ["0161", "Glostrup"], ["0163", "Herlev"],
+    ["0165", "Albertslund"], ["0167", "Hvidovre"], ["0169", "Høje-Taastrup"],
+    ["0173", "Lyngby-Taarbæk"], ["0175", "Rødovre"], ["0183", "Ishøj"],
+    ["0187", "Vallensbæk"], ["0201", "Allerød"], ["0210", "Fredensborg"],
+    ["0217", "Helsingør"], ["0219", "Hillerød"], ["0223", "Hørsholm"],
+    ["0250", "Frederikssund"], ["0260", "Halsnæs"], ["0270", "Gribskov"],
+    ["0400", "Bornholm"],
+  ] as const)("routes official DAR municipality %s to %s independently of the postal town", (municipalityCode, kommune) => {
+    const route = deriveAutomaticRoutingStrategy(
+      { street: "Testvej", city: "København", postcode: "2500", municipalityCode },
+      STREET_SAMPLE,
+    );
+    expect(route).toEqual({ area: "region", kommune });
+    expect(regionalMatrix[kommune]).toBeDefined();
+    expect(resolveHospitalCode({
+      area: "region", kommune, category: "akutmodtagelse", map: regionalMatrix,
+    })).not.toBe("UNKNOWN");
+  });
+
+  test.each([
+    ["0230", "Holte", "2840", "Rudersdal (Søllerød)"],
+    ["0230", "Nærum", "2850", "Rudersdal (Søllerød)"],
+    ["0230", "Skodsborg", "2942", "Rudersdal (Søllerød)"],
+    ["0230", "Vedbæk", "2950", "Rudersdal (Søllerød)"],
+    ["0230", "Birkerød", "3460", "Rudersdal (Birkerød)"],
+    ["0190", "Farum", "3520", "Furesø (Farum)"],
+    ["0190", "Værløse", "3500", "Furesø (Værløse)"],
+    ["0240", "Smørum", "2765", "Egedal (Smørum)"],
+    ["0240", "Ølstykke", "3650", "Egedal (Ølstykke, Stenløse)"],
+    ["0240", "Stenløse", "3660", "Egedal (Ølstykke, Stenløse)"],
+    ["0240", "Veksø", "3670", "Egedal (Ølstykke, Stenløse)"],
+  ] as const)("routes split municipality %s / %s (%s)", (municipalityCode, city, postcode, kommune) => {
+    expect(deriveAutomaticRoutingStrategy(
+      { street: "Testvej", city, postcode, municipalityCode }, STREET_SAMPLE,
+    )).toEqual({ area: "region", kommune });
+    expect(resolveHospitalCode({
+      area: "region", kommune, category: "akutmodtagelse", map: regionalMatrix,
+    })).toBe("HEH");
+  });
+
+  test("Holte postal town does not override its official municipality boundary", () => {
+    expect(deriveAutomaticRoutingStrategy(
+      { street: "Testvej", city: "Holte", postcode: "2840", municipalityCode: "0173" },
+      STREET_SAMPLE,
+    )).toEqual({ area: "region", kommune: "Lyngby-Taarbæk" });
+    expect(deriveAutomaticRoutingStrategy(
+      { street: "Testvej", city: "Holte", postcode: "2840" }, STREET_SAMPLE,
+    )).toEqual({ area: "unresolved", reason: "missing_area_evidence" });
+    expect(deriveAutomaticRoutingStrategy(
+      { street: "Testvej", city: "Holte", district: "Birkerød", municipalityCode: "0230" },
+      STREET_SAMPLE,
+    )).toEqual({ area: "unresolved", reason: "missing_area_evidence" });
+  });
+
+  test("manual Holte search offers explicit district choices without guessing", () => {
+    const available = Object.keys(regionalMatrix) as Kommune[];
+    expect(getRegionalLocalitySuggestions("Holte", available)).toEqual([
+      "Rudersdal (Søllerød)", "Lyngby-Taarbæk",
+    ]);
+    expect(getRegionalLocalitySuggestions("2840", available)).toEqual(
+      expect.arrayContaining(["Rudersdal (Søllerød)", "Lyngby-Taarbæk"]),
+    );
+    expect(getRegionalLocalitySuggestions("Testvej 1, 2840 Holte", available)).toEqual([
+      "Rudersdal (Søllerød)", "Lyngby-Taarbæk",
+    ]);
+    expect(getRegionalLocalitySuggestions("Holtevej", available)).toEqual([]);
+  });
+
+  test.each([
+    ["0101", "Gammel Torv", "København K", "1457", "Indre by"],
+    ["0147", "Frederiksberg Allé", "Frederiksberg", "2000", "Frederiksberg (post-nr.)"],
+  ] as const)("routes city municipality %s using the street table", (municipalityCode, street, city, postcode, officialBydel) => {
+    expect(deriveAutomaticRoutingStrategy(
+      { street, city, postcode, municipalityCode, houseNumber: 25 }, STREET_SAMPLE,
+    )).toMatchObject({ area: "byen", route: { status: "single", officialBydel } });
+  });
+
+  test.each([
+    ["0155", "Dragør", "2791"], ["0185", "Kastrup", "2770"],
+  ] as const)("preserves approved Amager policy for DAR %s", (municipalityCode, city, postcode) => {
+    expect(deriveAutomaticRoutingStrategy(
+      { street: "Ikke registreret vej", city, postcode, municipalityCode }, STREET_SAMPLE,
+    )).toMatchObject({ area: "byen", source: "postal_district_fallback", officialBydel: AMAGER_BYDEL });
   });
 
   test("does not guess municipality from 2630 Taastrup alone", () => {

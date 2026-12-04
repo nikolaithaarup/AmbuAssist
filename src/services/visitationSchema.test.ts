@@ -70,6 +70,51 @@ describe("visitation data schema", () => {
     expect(update.dataToCache).toBeNull();
   });
 
+  test("rejects incomplete but schema-valid snapshots and incomplete caches", () => {
+    const local = makeValidData("local");
+    const completeCache = makeValidData("complete-cache");
+    const incomplete = {
+      ...makeValidData("remote-incomplete"),
+      region: { ...local.region, map: {} },
+    };
+    expect(parseVisitationData(incomplete)).not.toBeNull();
+    expect(resolveVisitationUpdate(incomplete, completeCache, local)).toEqual({
+      data: completeCache, dataToCache: null,
+    });
+    expect(resolveVisitationUpdate(incomplete, incomplete, local)).toEqual({
+      data: local, dataToCache: null,
+    });
+  });
+
+  test("rejects missing category cells and an empty street table", () => {
+    const local = makeValidData("local");
+    const emptyStreetTable = {
+      ...local, byen: { ...local.byen, streetSample: [] },
+    };
+    const missingCategory = {
+      ...local, region: { ...local.region, map: { Ballerup: {} } },
+    };
+    for (const remote of [emptyStreetTable, missingCategory]) {
+      expect(resolveVisitationUpdate(remote, null, local)).toEqual({
+        data: local, dataToCache: null,
+      });
+    }
+  });
+
+  test("preserves explicit unknown and changed published destinations", () => {
+    const local = makeValidData("local");
+    const published = {
+      ...makeValidData("published"),
+      region: {
+        ...local.region,
+        map: { Ballerup: { akutmodtagelse: "UNKNOWN" } },
+      },
+    };
+    expect(resolveVisitationUpdate(published, null, local)).toEqual({
+      data: published, dataToCache: published,
+    });
+  });
+
   test("rejects an oversized remote street-rule collection", () => {
     const data = makeValidData("oversized");
     const oversized = {

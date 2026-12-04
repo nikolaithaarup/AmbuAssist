@@ -61,6 +61,36 @@ async function run() {
       await nav.getByRole("tab", { name: /Hjem|Home/ }).click();
       await assertVisibleInViewport(nav, viewport);
       if (viewport.width === 430) {
+        // Browser-level visitation regression: actual exported UI, synthetic
+        // GPS/DAR fixtures, and bundled fallback (no production account/data).
+        await context.grantPermissions(["geolocation"], { origin });
+        await context.setGeolocation({ latitude: 55.8, longitude: 12.45, accuracy: 10 });
+        let geoFixture = [];
+        await context.route(origin + "/api/destination-geocode", route =>
+          route.fulfill({ status: 200, json: { addresses: geoFixture } }),
+        );
+        for (const fixture of [
+          { street: "Testvej", numbers: ["1", "3"], city: "Holte", postcode: "2840", municipalityCode: "0230",
+            choice: "destination-gps-choice-municipality-0", hospital: "Herlev Hospital (HEH)" },
+          { street: "Vilhelm Thomsens Allé", numbers: ["50", "52"], city: "Valby", postcode: "2500", municipalityCode: "0101",
+            choice: "destination-gps-choice-street-0", hospital: "Hvidovre Hospital (HVH)" },
+          { street: "August Wimmers Vej", numbers: ["14", "16"], city: "Valby", postcode: "2500", municipalityCode: "0101",
+            choice: "destination-gps-choice-street-0", hospital: "Hvidovre Hospital (HVH)" },
+        ]) {
+          geoFixture = fixture.numbers.map((number, i) => ({
+            street: fixture.street, streetNumber: number, city: fixture.city,
+            postalCode: fixture.postcode, municipalityCode: fixture.municipalityCode,
+            formattedAddress: `${fixture.street} ${number}, ${fixture.postcode} ${fixture.city}`,
+            distanceMeters: 5 + i,
+          }));
+          await page.goto(origin + "/tools/destination");
+          const choice = page.getByTestId(fixture.choice);
+          await choice.waitFor({ state: "visible", timeout: 30000 });
+          assert.equal(await page.getByTestId("destination-result").count(), 0);
+          await choice.click();
+          const result = page.getByTestId("destination-result");
+          await result.getByText(fixture.hospital, { exact: true }).waitFor({ state: "visible", timeout: 30000 });
+        }
         // Synthetic local test only: no production account, backend or patient data.
         await page.goto(origin + "/tools/assessment-tools/cardiac-resus");
         await page.getByRole("button", { name: "Start", exact: true }).click({ timeout: 30000 });

@@ -179,6 +179,29 @@ export type VisitationUpdate = {
   dataToCache: BackendVisitationData | null;
 };
 
+/**
+ * A structurally valid but partial snapshot must not silently erase the
+ * reviewed bundled matrix. Require every baseline geography/category cell;
+ * explicit UNKNOWN remains a valid, intentional value. Do not mix individual
+ * cells from different publication versions.
+ */
+export function hasVisitationCoverage(
+  data: BackendVisitationData,
+  baseline: BackendVisitationData,
+): boolean {
+  const covers = (
+    candidate: Record<string, Partial<Record<string, HospitalCode>> | undefined>,
+    required: Record<string, Partial<Record<string, HospitalCode>> | undefined>,
+  ) => Object.entries(required).every(([geography, cells]) =>
+    Object.keys(cells ?? {}).every((category) =>
+      candidate[geography]?.[category] !== undefined,
+    ),
+  );
+  return covers(data.byen.map, baseline.byen.map) &&
+    covers(data.region.map, baseline.region.map) &&
+    (baseline.byen.streetSample.length === 0 || data.byen.streetSample.length > 0);
+}
+
 export function resolveVisitationUpdate(
   remote: unknown,
   cached: BackendVisitationData | null,
@@ -186,9 +209,12 @@ export function resolveVisitationUpdate(
 ): VisitationUpdate {
   const validatedRemote = parseVisitationData(remote);
 
-  if (validatedRemote) {
+  if (validatedRemote && hasVisitationCoverage(validatedRemote, local)) {
     return { data: validatedRemote, dataToCache: validatedRemote };
   }
 
-  return { data: cached ?? local, dataToCache: null };
+  return {
+    data: cached && hasVisitationCoverage(cached, local) ? cached : local,
+    dataToCache: null,
+  };
 }

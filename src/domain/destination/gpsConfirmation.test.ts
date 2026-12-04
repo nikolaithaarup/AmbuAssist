@@ -19,6 +19,21 @@ describe("GPS confirmation matches the clinical decision, not nearby house numbe
     }]);
   });
 
+  test("Holte candidates collapse to Rudersdal (Søllerød), with a distinct real municipal boundary", () => {
+    const holte = (number: string, municipalityCode: string) => ({
+      street: "Testvej", streetNumber: number, city: "Holte", municipalityCode,
+      formattedAddress: `Testvej ${number}, 2840 Holte`, postalCode: "2840",
+    });
+    const nearby = ["1", "3", "5"].map((n) => holte(n, "0230"));
+    expect(buildGpsConfirmationChoices(nearby, STREET_SAMPLE)).toMatchObject([
+      { kind: "municipality", kommune: "Rudersdal (Søllerød)" },
+    ]);
+    expect(buildGpsConfirmationChoices([...nearby, holte("7", "0173")], STREET_SAMPLE)).toMatchObject([
+      { kind: "municipality", kommune: "Rudersdal (Søllerød)" },
+      { kind: "municipality", kommune: "Lyngby-Taarbæk" },
+    ]);
+  });
+
   test("a real regional boundary lists each DAR-verified municipality, not streets", () => {
     const choices = buildGpsConfirmationChoices([
       at("Testvej", "1", "Taastrup", "0169"),

@@ -1,4 +1,4 @@
-import { buildGpsConfirmationChoices } from "./gpsConfirmation";
+import { buildGpsConfirmationChoices, getConfidentGpsMunicipality } from "./gpsConfirmation";
 import { STREET_SAMPLE } from "../../features/destination/data/byen";
 
 const at = (street: string, number: string, city: string, municipalityCode?: string) => ({
@@ -40,33 +40,70 @@ describe("GPS confirmation matches the clinical decision, not nearby house numbe
       at("Testvej", "2", "Taastrup", "0167"),
     ], STREET_SAMPLE);
     expect(choices.map(x => x.kind)).toEqual(["municipality", "municipality"]);
-    expect(choices.map(x => x.label)).toEqual(["Høje-Taastrup", "Hvidovre"]);
+    expect(choices.map(x => x.kind === "manual-municipality" ? undefined : x.label)).toEqual(["Høje-Taastrup", "Hvidovre"]);
   });
 
-  test("city candidates on the same street collapse to one street; no house side inferred", () => {
+  test("city candidates keep the actual house numbers and suffixes", () => {
     const choices = buildGpsConfirmationChoices([
       at("Frederiksberg Allé", "13A", "København V"),
       at("Frederiksberg Allé", "15", "København V"),
     ], STREET_SAMPLE);
-    expect(choices).toHaveLength(1);
-    expect(choices[0]).toMatchObject({ kind: "street", street: "Frederiksberg Allé" });
-    expect(choices[0]).not.toHaveProperty("houseNumber");
+    expect(choices).toMatchObject([
+      { kind: "address", label: "Frederiksberg Allé 13A, 1621 København V", candidateIndex: 0 },
+      { kind: "address", label: "Frederiksberg Allé 15, 1621 København V", candidateIndex: 1 },
+    ]);
   });
 
-  test("nearby Byen streets are offered as distinct street choices", () => {
+  test("nearby Byen streets are offered as distinct address choices", () => {
     const choices = buildGpsConfirmationChoices([
       at("Frederiksberg Allé", "13A", "København V"),
       at("Gammel Torv", "1", "København V"),
     ], STREET_SAMPLE);
     expect(choices).toHaveLength(2);
-    expect(choices.map(x => x.kind)).toEqual(["street", "street"]);
-    expect(choices.map(x => x.label)).toEqual([
-      "Frederiksberg Allé · 1621", "Gammel Torv · 1621",
+    expect(choices.map(x => x.kind)).toEqual(["address", "address"]);
+    expect(choices.map(x => x.kind === "manual-municipality" ? undefined : x.label)).toEqual([
+      "Frederiksberg Allé 13A, 1621 København V", "Gammel Torv 1, 1621 København V",
     ]);
   });
 
-  test("unknown municipality is left as an address, never guessed from 2630", () => {
+  test("an unknown municipality prompts for municipality instead of house number", () => {
     const choices = buildGpsConfirmationChoices([at("Øtoftegårdsvej", "4", "Taastrup")], STREET_SAMPLE);
-    expect(choices).toMatchObject([{ kind: "address", candidateIndex: 0 }]);
+    expect(choices).toMatchObject([{ kind: "manual-municipality" }]);
+  });
+});
+
+describe("automatic regional GPS confirmation", () => {
+  const close = [
+    { ...at("Øtoftegårdsvej", "4", "Taastrup", "0169"), distanceMeters: 8 },
+    { ...at("Øtoftegårdsvej", "6", "Taastrup", "0169"), distanceMeters: 12 },
+  ];
+  const context = { accuracy: 18, locationSource: "fresh" } as const;
+
+  test("fresh, close, distinct addresses in one DAR municipality do not ask for a house number", () => {
+    expect(getConfidentGpsMunicipality(close, STREET_SAMPLE, {}, context)).toBe("Høje-Taastrup");
+  });
+
+  test("never auto-selects at a municipal boundary or when city evidence is mixed in", () => {
+    expect(getConfidentGpsMunicipality(
+      [...close, { ...close[0], municipalityCode: "0167" }], STREET_SAMPLE, {}, context,
+    )).toBeNull();
+    expect(getConfidentGpsMunicipality(
+      [...close, { ...at("Gammel Torv", "1", "København K", "0101"), distanceMeters: 10 }], STREET_SAMPLE, {}, context,
+    )).toBeNull();
+  });
+
+  test("cached, imprecise, incomplete, duplicate, distant or unsupported results require confirmation", () => {
+    for (const candidates of [
+      close.slice(0, 1),
+      [close[0], close[0]],
+      close.map(candidate => ({ ...candidate, distanceMeters: 60 })),
+      close.map(candidate => ({ ...candidate, distanceMeters: undefined })),
+      close.map(candidate => ({ ...candidate, municipalityCode: undefined })),
+      [...close, { ...close[0], municipalityCode: "0240" }],
+    ]) {
+      expect(getConfidentGpsMunicipality(candidates, STREET_SAMPLE, {}, context)).toBeNull();
+    }
+    expect(getConfidentGpsMunicipality(close, STREET_SAMPLE, {}, { ...context, accuracy: 49 })).toBeNull();
+    expect(getConfidentGpsMunicipality(close, STREET_SAMPLE, {}, { ...context, locationSource: "cached" })).toBeNull();
   });
 });

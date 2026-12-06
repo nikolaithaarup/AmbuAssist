@@ -378,6 +378,7 @@ describe("automatic Destination routing strategy", () => {
       ...STREET_SAMPLE,
       { street: "Vilhelm Thomsens Allé", bydel: "Valby", postalCodes: ["2500"] },
       { street: "August Wimmers Vej", bydel: "Valby", postalCodes: ["2500"] },
+      { street: "Valbyholm", bydel: "Valby", postalCodes: ["2500"] },
     ]);
   });
 
@@ -386,6 +387,8 @@ describe("automatic Destination routing strategy", () => {
     ["Vilhelm Thomsens Allé", 52],
     ["August Wimmers Vej", 14],
     ["August Wimmers Vej", 16],
+    ["Valbyholm", 9],
+    ["Valbyholm", 17],
   ] as const)("routes reported Valby address %s %i to Hvidovre", (street, houseNumber) => {
     // Exercise both the bundled table and a downloaded table missing these streets.
     for (const source of [STREET_SAMPLE, [{ street: "Testvej", bydel: "Vanløse" }]]) {
@@ -428,6 +431,9 @@ describe("automatic Destination routing strategy", () => {
     )).toEqual({ area: "unresolved", reason: "unknown_city_street" });
     expect(deriveAutomaticRoutingStrategy(
       { street: "Ukendtvej", postcode: "2500", city: "Valby" }, rows,
+    )).toEqual({ area: "unresolved", reason: "unknown_city_street" });
+    expect(deriveAutomaticRoutingStrategy(
+      { street: "Valbyholm", postcode: "2720", city: "Vanløse" }, rows,
     )).toEqual({ area: "unresolved", reason: "unknown_city_street" });
     expect(getCanonicalRoutingRows(rows, STREET_SAMPLE)).toBe(rows);
   });

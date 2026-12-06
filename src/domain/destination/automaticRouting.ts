@@ -270,13 +270,16 @@ export function getCanonicalStreetLabel(value: string) {
 }
 
 /**
- * Supplemental street entries reported and confirmed by the app maintainer
- * on 2026-12-03. Kept separate from the official PDF transcription ledger.
+ * Supplemental street entries reported by the app maintainer. Kept separate
+ * from the official PDF transcription ledger.
  * Use the existing Valby matrix, not a hard-coded hospital destination.
  */
 const REPORTED_BYEN_STREET_ROWS: readonly RawStreetRow[] = [
   { street: "Vilhelm Thomsens Allé", bydel: "Valby", postalCodes: ["2500"] },
   { street: "August Wimmers Vej", bydel: "Valby", postalCodes: ["2500"] },
+  // Geography checked with Københavns Kommune; use the existing Valby matrix.
+  // https://handicap.kk.dk/tilbud-paa-handicapomraadet/unge-og-voksne/botilbud-til-unge-og-voksne/team-valby
+  { street: "Valbyholm", bydel: "Valby", postalCodes: ["2500"] },
 ];
 
 export function getCanonicalRoutingRows(

@@ -39,7 +39,7 @@ import {
   reverseGeocodeDestination,
   type DestinationGeocodedAddress,
 } from "../../src/services/destinationGeocoder";
-import { buildGpsConfirmationChoices, type GpsConfirmationChoice } from "../../src/domain/destination/gpsConfirmation";
+import { buildGpsConfirmationChoices, getConfidentGpsMunicipality, type GpsConfirmationChoice } from "../../src/domain/destination/gpsConfirmation";
 import { useSettings } from "../../src/state/settings";
 import { Background } from "../../src/ui/Background";
 import { ClinicalDisclosure } from "../../src/ui/ClinicalDisclosure";
@@ -505,9 +505,6 @@ export default function DestinationTool() {
     [pendingAddressCandidates, STREET_SAMPLE, STREET_ALIASES],
   );
 
-  const [selectedAddressCandidate, setSelectedAddressCandidate] = useState<
-    number | null
-  >(null);
   const pendingGeocodeContextRef = useRef<GeocodeResolutionContext | null>(null);
 
   const [bydel, setBydel] = useState<Bydel | "">("");
@@ -1132,7 +1129,6 @@ export default function DestinationTool() {
   const handleStreetChange = (text: string) => {
     setGpsStreetNeedsDetails(false);
     setPendingAddressCandidates([]);
-    setSelectedAddressCandidate(null);
     pendingGeocodeContextRef.current = null;
     setRequiresAddressConfirmation(false);
     setStreetQ(text);
@@ -1219,13 +1215,32 @@ export default function DestinationTool() {
         district,
         subregion,
         region,
-      municipalityCode: first.municipalityCode,
+        municipalityCode: first.municipalityCode,
       },
       STREET_SAMPLE,
       STREET_ALIASES,
     );
 
     if (strategy.area === "byen") {
+      if (!parsedNumber.number) {
+        setArea("byen");
+        setBydel("");
+        setKommune("");
+        setDetectedArea(null);
+        setSelectedStreet(street);
+        setStreetQ(street);
+        setHouseNumberQ("");
+        setPostalCodeQ(postcode);
+        resetStreetRouteState();
+        setStreetRouteNeedsHouseNumber(true);
+        setGpsStreetNeedsDetails(true);
+        setSearchVisible(false);
+        setRequiresAddressConfirmation(false);
+        setLocationStatus("not_found");
+        setLocationMessage("");
+        closeAllDropdowns();
+        return;
+      }
       if (strategy.source === "postal_district_fallback") {
         const confidence = classifyLocationConfidence({
           accuracy: confidenceAccuracy,
@@ -1411,7 +1426,6 @@ export default function DestinationTool() {
       setRequiresAddressConfirmation(false);
       setGpsStreetNeedsDetails(false);
       setPendingAddressCandidates([]);
-      setSelectedAddressCandidate(null);
       pendingGeocodeContextRef.current = null;
       setLocationMessage("");
       setLocationStatus("permission");
@@ -1547,26 +1561,24 @@ export default function DestinationTool() {
       }
 
       if (Platform.OS === "web") {
-        const candidates = geocoded.slice(0, 5);
-        setPendingAddressCandidates(candidates);
-        setSelectedAddressCandidate(candidates.length === 1 ? 0 : null);
-        pendingGeocodeContextRef.current = {
+        const context: GeocodeResolutionContext = {
           accuracy,
           cachedAgeMs,
           locationSource,
           reverseGeocodeDurationMs: Date.now() - reverseGeocodeStartedAt,
         };
+        const municipality = getConfidentGpsMunicipality(geocoded, STREET_SAMPLE, STREET_ALIASES, context);
+        if (municipality) {
+          applyManualLocationMatch({ area: "region", kommune: municipality }, municipality);
+          setSearchVisible(false);
+          return;
+        }
+
+        setPendingAddressCandidates(geocoded);
+        pendingGeocodeContextRef.current = context;
         setRequiresAddressConfirmation(true);
         setLocationStatus("matched");
-        setLocationMessage(
-          candidates.length > 1
-            ? lang === "da"
-              ? "Vælg den korrekte adresse og bekræft den, før destinationen beregnes."
-              : "Choose and confirm the correct address before the destination is calculated."
-            : lang === "da"
-              ? "Bekræft den fundne adresse, før destinationen beregnes."
-              : "Confirm the detected address before the destination is calculated.",
-        );
+        setLocationMessage("");
         return;
       }
 
@@ -1859,13 +1871,8 @@ export default function DestinationTool() {
 
   const confirmGpsChoice = (choice: GpsConfirmationChoice) => {
     const context = pendingGeocodeContextRef.current;
-    const candidate = choice.kind === "address"
-      ? pendingAddressCandidates[choice.candidateIndex]
-      : choice.kind === "street" && choice.postalFallbackCandidate !== undefined
-        ? pendingAddressCandidates[choice.postalFallbackCandidate]
-        : null;
+    const candidate = choice.kind === "address" ? pendingAddressCandidates[choice.candidateIndex] : null;
     setPendingAddressCandidates([]);
-    setSelectedAddressCandidate(null);
     pendingGeocodeContextRef.current = null;
     setRequiresAddressConfirmation(false);
     setGpsStreetNeedsDetails(false);
@@ -1875,23 +1882,15 @@ export default function DestinationTool() {
       applyManualLocationMatch({ area: "region", kommune: choice.kommune }, choice.label);
       return;
     }
-    if (choice.kind === "street") {
-      if (candidate && context) {
-        // Preserve the existing reviewed Amager postal-district fallback.
-        applyGeocodedAddress(candidate, context, true);
-        return;
-      }
-      setHouseNumberQ("");
-      setPostalCodeQ(choice.postcode ?? "");
-      const resolved = applyStreetRoute(choice.street, "", undefined, choice.postcode);
-      if (!resolved) {
-        const rule = resolveStreetRoute(
-          STREET_SAMPLE, choice.street, "", undefined, choice.postcode, STREET_ALIASES,
-        );
-        const needsDetail = ["needs_side", "needs_house_number", "needs_postal_code"].includes(rule.status);
-        setGpsStreetNeedsDetails(needsDetail);
-        setSearchVisible(!needsDetail);
-      }
+    if (choice.kind === "manual-municipality") {
+      setStreetQ("");
+      setSearchVisible(true);
+      setStreetOpen(true);
+      setLocationStatus("not_found");
+      setLocationMessage(
+        lang === "da" ? "GPS kunne ikke fastslå kommunen. Vælg den manuelt."
+          : "GPS could not determine the municipality. Select it manually.",
+      );
       return;
     }
     if (candidate && context) {
@@ -2254,10 +2253,10 @@ export default function DestinationTool() {
                   }}
                 >
                   <Text style={{ color: theme.colors.text, fontWeight: "900", fontSize: 17 }}>
-                    {gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind === "municipality")
+                    {gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind !== "address")
                       ? lang === "da" ? "Vælg kommune" : "Choose municipality"
-                      : gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind === "street")
-                        ? lang === "da" ? "Vælg gade" : "Choose street"
+                      : gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind === "address")
+                        ? lang === "da" ? "Bekræft adresse og husnummer" : "Confirm address and house number"
                         : lang === "da" ? "Bekræft placering" : "Confirm location"}
                   </Text>
                   {gpsConfirmationChoices.length === 0 && !!locationMessage ? (
@@ -2272,7 +2271,9 @@ export default function DestinationTool() {
                           key={choice.key}
                           testID={`destination-gps-choice-${choice.kind}-${index}`}
                           accessibilityRole="button"
-                          accessibilityLabel={choice.label}
+                          accessibilityLabel={choice.kind === "manual-municipality"
+                            ? lang === "da" ? "Vælg kommune manuelt" : "Choose municipality manually"
+                            : choice.label}
                           onPress={() => confirmGpsChoice(choice)}
                           style={({ pressed }) => ({
                             minHeight: 52,
@@ -2287,7 +2288,9 @@ export default function DestinationTool() {
                           })}
                         >
                           <Text style={{ color: theme.colors.text, fontWeight: "800", fontSize: 16 }}>
-                            {choice.label}
+                            {choice.kind === "manual-municipality"
+                              ? lang === "da" ? "Vælg kommune manuelt" : "Choose municipality manually"
+                              : choice.label}
                           </Text>
                         </Pressable>
                       ))}
@@ -2311,7 +2314,6 @@ export default function DestinationTool() {
                       accessibilityRole="button"
                       onPress={() => {
                         setPendingAddressCandidates([]);
-                        setSelectedAddressCandidate(null);
                         pendingGeocodeContextRef.current = null;
                         setRequiresAddressConfirmation(false);
                         setGpsStreetNeedsDetails(false);
@@ -2375,13 +2377,25 @@ export default function DestinationTool() {
                     <Label>{lang === "da" ? "Husnummer" : "House number"}</Label>
                     <Input
                       value={houseNumberQ}
-                      onChangeText={value => {
-                        const cleaned = value.replace(/[^0-9a-zæøå]/giu, "").slice(0, 6);
-                        setHouseNumberQ(cleaned);
-                        if (applyStreetRoute(selectedStreet, "", parseHouseNumber(cleaned).number, postalCodeQ || undefined))
-                          setGpsStreetNeedsDetails(false);
-                      }}
+                      onChangeText={value => setHouseNumberQ(value.replace(/[^0-9a-zæøå]/giu, "").slice(0, 5))}
                       placeholder="Fx 13A"
+                    />
+                    <DestinationPrimaryButton
+                      label={lang === "da" ? "Bekræft husnummer" : "Confirm house number"}
+                      disabled={!/^[1-9]\d{0,3}[a-zæøå]?$/iu.test(houseNumberQ)}
+                      onPress={() => {
+                        if (!/^[1-9]\d{0,3}[a-zæøå]?$/iu.test(houseNumberQ)) return;
+                        const house = parseHouseNumber(houseNumberQ);
+                        if (applyStreetRoute(selectedStreet, "", house.number, postalCodeQ || undefined)) {
+                          setGpsStreetNeedsDetails(false);
+                        } else {
+                          setGpsStreetNeedsDetails(false);
+                          setSearchVisible(true);
+                          setLocationMessage(lang === "da"
+                            ? "Adressen kunne ikke afgøres sikkert. Kontrollér oplysningerne."
+                            : "The address could not be resolved safely. Check the details.");
+                        }
+                      }}
                     />
                   </View>
                 )}

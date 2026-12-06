@@ -95,6 +95,7 @@ export default function CfsContent({ lang, reference }: Props) {
                 accessibilityRole="radio"
                 accessibilityLabel={`CFS ${level.score}: ${title}. ${description}`}
                 accessibilityState={{ checked: active }}
+                aria-checked={active}
                 onPress={() => setSelected(level.score)}
                 style={({ pressed }) => ({
                   flexDirection: "row",

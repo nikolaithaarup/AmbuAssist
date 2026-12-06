@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useT } from "../../i18n/useT";
 import type { Key } from "../../i18n/strings";
 import type { ReferenceDoc } from "../../services/referenceService";
 import { ClinicalDisclosure } from "../../ui/ClinicalDisclosure";
-import { Subtle, Title } from "../../ui/Ui";
-import { AssessmentCard as Card } from "../../ui/AssessmentCompact";
+import { Subtle } from "../../ui/Ui";
+import { ToolActionButton, ToolPageHeader, ToolSectionLabel, ToolSurface } from "../../ui/ToolSurface";
 import { theme } from "../../ui/theme";
 import { hapticReset } from "../../ui/haptics";
 
@@ -32,24 +32,31 @@ const levels: Level[] = [
   { score: 9, titleKey: "cfs_9_title", descKey: "cfs_9_desc" },
 ];
 
-function clampScore(v: number | null): number | null {
-  if (v == null) return null;
-  if (!Number.isFinite(v)) return null;
-  return Math.max(1, Math.min(9, Math.round(v)));
-}
-
 export default function CfsContent({ lang, reference }: Props) {
   const { t } = useT();
   const [selected, setSelected] = useState<number | null>(null);
 
-  const picked = useMemo(() => {
-    const s = clampScore(selected);
-    if (!s) return null;
-    return levels.find((x) => x.score === s) ?? null;
-  }, [selected]);
-
-  const disclaimerText = reference?.disclaimer?.[lang] ?? "";
-  const sourcesSubText = reference?.sourcesSub?.[lang] ?? "";
+  const picked = levels.find((level) => level.score === selected);
+  const directSources = [
+    {
+      id: "cfs-official",
+      title: t("cfs_source_1_title"),
+      subtitle: t("cfs_source_1_sub"),
+      url: "https://www.dal.ca/sites/gmr/our-tools/clinical-frailty-scale.html",
+    },
+    {
+      id: "cfs-danish",
+      title: t("cfs_source_2_title"),
+      subtitle: t("cfs_source_2_sub"),
+      url: "https://doi.org/10.1186/s12877-021-02222-w",
+    },
+  ];
+  const regionalSources = (reference?.sources ?? []).flatMap((source) => {
+    const title = source.title?.[lang] || source.title?.en || "";
+    const url = source.url?.[lang] || source.url?.en;
+    if (!title || directSources.some((known) => known.title === title || known.url === url)) return [];
+    return [{ id: source.id, title, subtitle: source.subtitle?.[lang] || source.subtitle?.en, url }];
+  });
 
   function reset() {
     hapticReset();
@@ -58,156 +65,71 @@ export default function CfsContent({ lang, reference }: Props) {
 
   return (
     <>
-      <Card>
-        <Title>{t("cfs_title")}</Title>
-        <Subtle>{t("cfs_sub")}</Subtle>
-      </Card>
+      <ToolSurface>
+        <ToolPageHeader title={t("cfs_title")} subtitle={t("cfs_sub")} />
+        <Subtle>{t("cfs_note")}</Subtle>
+      </ToolSurface>
 
-      <Card>
-        <Title>{t("cfs_pickTitle")}</Title>
+      <ToolSurface>
+        <ToolSectionLabel>{t("cfs_pickTitle")}</ToolSectionLabel>
         <Subtle>{t("cfs_pickSub")}</Subtle>
+        {picked ? (
+          <View accessibilityLiveRegion="polite" testID="cfs-selection">
+            <Text style={{ color: theme.colors.headingAccent, fontWeight: "900", fontSize: 16 }}>
+              {`${t("cfs_scoreLabel")} ${picked.score} · ${t(picked.titleKey)}`}
+            </Text>
+            <ToolActionButton label={t("reset")} onPress={reset} tone="secondary" compact />
+          </View>
+        ) : null}
+        <View accessibilityRole="radiogroup" accessibilityLabel={t("cfs_title")} style={{ gap: 7 }}>
+          {levels.map((level) => {
+            const active = selected === level.score;
+            const title = t(level.titleKey);
+            const description = t(level.descKey);
 
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            gap: 7,
-            marginTop: 6,
-          }}
-        >
-          {levels.map((lvl) => {
-            const active = selected === lvl.score;
             return (
               <Pressable
-                key={lvl.score}
-                onPress={() => setSelected(lvl.score)}
+                key={level.score}
+                testID={`cfs-level-${level.score}`}
+                accessibilityRole="radio"
+                accessibilityLabel={`CFS ${level.score}: ${title}. ${description}`}
+                accessibilityState={{ checked: active }}
+                onPress={() => setSelected(level.score)}
                 style={({ pressed }) => ({
-                  opacity: pressed ? 0.75 : 1,
-                  minHeight: 44,
-                  paddingVertical: 8,
-                  paddingHorizontal: 12,
-                  borderRadius: 14,
+                  flexDirection: "row",
+                  alignItems: "flex-start",
+                  minHeight: 48,
+                  gap: 10,
+                  paddingVertical: 9,
+                  paddingHorizontal: 10,
+                  borderRadius: theme.radii.control,
                   borderWidth: 1,
-                  borderColor: theme.colors.cardBorder,
-                  backgroundColor: active
-                    ? "rgba(220,220,220,0.18)"
-                    : "rgba(0,0,0,0.10)",
+                  borderColor: active ? theme.colors.accentMuted : theme.colors.cardBorder,
+                  backgroundColor: pressed ? theme.colors.pressed : active ? theme.colors.accentSurface : theme.colors.card,
                 })}
-                accessibilityRole="button"
-                accessibilityLabel={`CFS ${lvl.score}`}
               >
-                <Text
-                  style={{
-                    color: theme.colors.text,
-                    fontWeight: "900",
-                    fontSize: 16,
-                  }}
-                >
-                  {lvl.score}
+                <Text style={{ minWidth: 24, color: theme.colors.headingAccent, fontSize: 18, fontWeight: "900" }}>
+                  {level.score}
                 </Text>
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                  <Text style={{ color: theme.colors.text, fontSize: 16, fontWeight: "900" }}>
+                    {title}{active ? " ✓" : ""}
+                  </Text>
+                  <Text style={{ color: theme.colors.mutedText, fontSize: 14, lineHeight: 20 }}>
+                    {description}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
         </View>
-
-        <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
-          <Pressable
-            onPress={reset}
-            style={({ pressed }) => ({
-              opacity: pressed ? 0.75 : 1,
-              flex: 1,
-              paddingVertical: 10,
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: theme.colors.cardBorder,
-              backgroundColor: "rgba(0,0,0,0.10)",
-              alignItems: "center",
-            })}
-          >
-            <Text style={{ color: theme.colors.text, fontWeight: "900" }}>
-              {t("reset")}
-            </Text>
-          </Pressable>
-        </View>
-      </Card>
-
-      {picked ? (
-        <Card>
-          <Title>{t("result")}</Title>
-
-          <Text
-            style={{
-              color: theme.colors.text,
-              fontSize: 22,
-              fontWeight: "900",
-            }}
-          >
-            {t("cfs_scoreLabel")} {picked.score}
-          </Text>
-
-          <View
-            style={{
-              marginTop: 6,
-              borderRadius: 10,
-              borderWidth: 0,
-              borderColor: theme.colors.cardBorder,
-              padding: 12,
-              backgroundColor: "rgba(0,0,0,0.14)",
-              gap: 8,
-            }}
-          >
-            <Text
-              style={{
-                color: theme.colors.text,
-                fontWeight: "900",
-                fontSize: 16,
-              }}
-            >
-              {t(picked.titleKey)}
-            </Text>
-            <Text
-              style={{
-                color: theme.colors.text,
-                fontSize: 14,
-                lineHeight: 18,
-              }}
-            >
-              {t(picked.descKey)}
-            </Text>
-          </View>
-
-          <View
-            style={{
-              marginTop: 6,
-              borderRadius: 10,
-              borderWidth: 0,
-              borderColor: theme.colors.cardBorder,
-              padding: 12,
-              backgroundColor: "rgba(0,0,0,0.10)",
-            }}
-          >
-            <Text
-              style={{
-                color: theme.colors.mutedText,
-                fontSize: 13,
-                lineHeight: 18,
-              }}
-            >
-              {t("cfs_result_disclaimer")}
-            </Text>
-          </View>
-        </Card>
-      ) : null}
+        <Subtle>{t("cfs_result_disclaimer")}</Subtle>
+      </ToolSurface>
 
       <ClinicalDisclosure
-        disclaimer={disclaimerText}
-        sourcesIntro={sourcesSubText}
-        sources={(reference?.sources ?? []).map((source) => ({
-          id: source.id,
-          title: source.title?.[lang] ?? source.title?.en ?? "",
-          subtitle: source.subtitle?.[lang] ?? source.subtitle?.en ?? "",
-          url: source.url?.[lang] ?? source.url?.en,
-        }))}
+        disclaimer={reference?.disclaimer?.[lang] || t("cfs_page_disclaimer")}
+        sourcesIntro={reference?.sourcesSub?.[lang] || t("cfs_sources_sub")}
+        sources={[...directSources, ...regionalSources]}
       />
     </>
   );

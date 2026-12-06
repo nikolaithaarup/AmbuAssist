@@ -1133,11 +1133,11 @@ export const en = {
   cfs_sub:
     "Choose the level that best matches the patient’s baseline function (not just today’s illness).",
   cfs_pickTitle: "Choose level",
-  cfs_pickSub: "Choose 1–9. Tap a number to see the definition.",
+  cfs_pickSub: "Read the descriptions, then select the best match.",
   cfs_scoreLabel: "CFS:",
   cfs_noSelection: "No score selected yet.",
   cfs_note:
-    "Tip: Score the patient’s usual function over the last weeks to months. Acute illness can worsen function temporarily, but CFS reflects the underlying reserve.",
+    "For an acutely ill patient, assess how they normally functioned about two weeks before the assessment.",
 
   cfs_1_title: "Very fit",
   cfs_1_desc:
@@ -2686,11 +2686,11 @@ export const da: typeof en = {
   cfs_sub:
     "Vælg det niveau der passer bedst ud fra patientens baseline (ikke kun dagens sygdom).",
   cfs_pickTitle: "Vælg niveau",
-  cfs_pickSub: "Vælg 1–9. Tryk på et tal for at se definitionen.",
+  cfs_pickSub: "Læs beskrivelserne, og vælg det niveau, der passer bedst.",
   cfs_scoreLabel: "CFS:",
   cfs_noSelection: "Ingen score valgt endnu.",
   cfs_note:
-    "Tip: Scor ud fra patientens sædvanlige funktion de sidste uger–måneder. Akut sygdom kan forværre midlertidigt, men CFS handler om den underliggende reserve.",
+    "Ved akut sygdom: Vurdér patientens sædvanlige funktion for cirka to uger siden.",
 
   cfs_1_title: "Meget fit",
   cfs_1_desc:

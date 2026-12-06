@@ -12,6 +12,7 @@ type ToolLink = {
   titleKey: any;
   descKey: any;
   path: Extract<Href, string>;
+  nativeOnly?: boolean;
 };
 
 export default function AssessmentToolsPage() {
@@ -44,6 +45,7 @@ export default function AssessmentToolsPage() {
       titleKey: "tool_bloodgas_title",
       descKey: "tool_bloodgas_desc",
       path: "/tools/assessment-tools/bloodgas",
+      nativeOnly: true,
     },
     {
       titleKey: "tool_wells_title",
@@ -93,7 +95,7 @@ export default function AssessmentToolsPage() {
                 gap: 7,
               }}
             >
-              {tools.map((tool) => (
+              {tools.filter((tool) => !tool.nativeOnly || Platform.OS !== "web").map((tool) => (
                 <View
                   key={tool.path}
                   style={{

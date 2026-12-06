@@ -73,6 +73,7 @@ jest.mock("../../ui/NavigationCard", () => {
 });
 
 const Home = require("../../../app/home").default;
+const AssessmentTools = require("../../../app/tools/assessment-tools").default;
 
 describe("Home responsive mobile layout", () => {
   let renderer;
@@ -128,6 +129,29 @@ describe("Home responsive mobile layout", () => {
     expect(danish).toBeDefined();
     act(() => danish?.props.onPress());
     expect(mockSetLanguage).toHaveBeenCalledWith("da");
+  });
+
+  test("keeps one VGAS entry on PWA Home and none under Assessment Tools", () => {
+    ReactNative.Platform.OS = "web";
+    const root = renderHome();
+    const card = (view, title) => view.findAllByProps({ testID: "navigation-card" })
+      .filter(node => node.type === View && node.props.title === title && typeof node.props.onPress === "function");
+    const vgas = card(root, "tool_bloodgas_title");
+    expect(vgas).toHaveLength(1);
+    act(() => vgas[0].props.onPress());
+    expect(mockPush).toHaveBeenLastCalledWith("/tools/assessment-tools/bloodgas");
+    act(() => card(root, "tool_assessment_title")[0].props.onPress());
+    expect(mockPush).toHaveBeenLastCalledWith("/tools/assessment-tools");
+    act(() => renderer.update(<AssessmentTools />));
+    expect(card(renderer.root, "tool_bloodgas_title")).toHaveLength(0);
+    expect(card(renderer.root, "tool_news2_title")).toHaveLength(1);
+  });
+
+  test("leaves the native Assessment Tools shortcut unchanged", () => {
+    ReactNative.Platform.OS = "ios";
+    act(() => { renderer = TestRenderer.create(<AssessmentTools />); });
+    expect(renderer.root.findAllByProps({ testID: "navigation-card" })
+      .filter(node => node.type === View && node.props.title === "tool_bloodgas_title")).toHaveLength(1);
   });
 
   test("matches FlashMedic: small accent section labels and compact header controls", () => {

@@ -1,74 +1,70 @@
-import type { Key } from "../../i18n/strings";
-import { useT } from "../../i18n/useT";
+import { Text, View } from "react-native";
 import type { ReferenceDoc } from "../../services/referenceService";
-import {
-  FixedChoiceAssessment,
-  type FixedChoiceItem,
-} from "../assessment-flow/FixedChoiceAssessment";
+import { ToolSurface } from "../../ui/ToolSurface";
+import { theme } from "../../ui/theme";
+import { Subtle, Title } from "../../ui/Ui";
+import { AssessmentReferenceCards } from "../assessment-flow/AssessmentReferenceCards";
 
-const sections: readonly {
-  id: string;
-  titleKey: Key;
-  subtitleKey: Key;
-  options: readonly { value: string; labelKey: Key }[];
-}[] = [
-  { id: "a", titleKey: "abcstamp_a_title", subtitleKey: "abcstamp_a_sub", options: [
-    { value: "appearance_calm", labelKey: "abcstamp_a_opt_appearance_calm" },
-    { value: "appearance_agitated", labelKey: "abcstamp_a_opt_appearance_agitated" },
-    { value: "appearance_dishevelled", labelKey: "abcstamp_a_opt_appearance_dishevelled" },
-  ] },
-  { id: "b", titleKey: "abcstamp_b_title", subtitleKey: "abcstamp_b_sub", options: [
-    { value: "behaviour_cooperative", labelKey: "abcstamp_b_opt_behaviour_cooperative" },
-    { value: "behaviour_restless", labelKey: "abcstamp_b_opt_behaviour_restless" },
-    { value: "behaviour_aggressive", labelKey: "abcstamp_b_opt_behaviour_aggressive" },
-  ] },
-  { id: "c", titleKey: "abcstamp_c_title", subtitleKey: "abcstamp_c_sub", options: [
-    { value: "communication_clear", labelKey: "abcstamp_c_opt_communication_clear" },
-    { value: "communication_disorganised", labelKey: "abcstamp_c_opt_communication_disorganised" },
-    { value: "communication_minimal", labelKey: "abcstamp_c_opt_communication_minimal" },
-  ] },
-  { id: "s", titleKey: "abcstamp_s_title", subtitleKey: "abcstamp_s_sub", options: [
-    { value: "speech_normal", labelKey: "abcstamp_s_opt_speech_normal" },
-    { value: "speech_pressured", labelKey: "abcstamp_s_opt_speech_pressured" },
-    { value: "speech_slow", labelKey: "abcstamp_s_opt_speech_slow" },
-  ] },
-  { id: "t", titleKey: "abcstamp_t_title", subtitleKey: "abcstamp_t_sub", options: [
-    { value: "thought_linear", labelKey: "abcstamp_t_opt_thought_linear" },
-    { value: "thought_racing", labelKey: "abcstamp_t_opt_thought_racing" },
-    { value: "thought_disorganised", labelKey: "abcstamp_t_opt_thought_disorganised" },
-  ] },
-  { id: "m", titleKey: "abcstamp_m_title", subtitleKey: "abcstamp_m_sub", options: [
-    { value: "mood_euthymic", labelKey: "abcstamp_m_opt_mood_euthymic" },
-    { value: "mood_low", labelKey: "abcstamp_m_opt_mood_low" },
-    { value: "mood_elevated", labelKey: "abcstamp_m_opt_mood_elevated" },
-  ] },
-  { id: "p", titleKey: "abcstamp_p_title", subtitleKey: "abcstamp_p_sub", options: [
-    { value: "perception_none", labelKey: "abcstamp_p_opt_perception_none" },
-    { value: "perception_voices", labelKey: "abcstamp_p_opt_perception_voices" },
-    { value: "perception_other", labelKey: "abcstamp_p_opt_perception_other" },
-  ] },
-];
+const sourceUrl = "https://www.mvhospital.dk/job-og-uddannelse/alt-om-praktik/praktik-i-psykiatri/laeringsredskaber-til-elever-og-studerende-i-psykiatrisk-speciale/abc-stamp-recovery-og-chime-samt-isbar";
+const helpSheetUrl = "https://app-rsjdxp-cms-prod-001.azurewebsites.net/media/wqfhuodp/hjaelpeark-abc-stamp.docx";
+
+const observations = [
+  { id: "appearance", letter: "A", da: ["Fremtoning", "Hvordan fremtræder personen? Se fx på påklædning, soignering og tegn på påvirkning."], en: ["Appearance", "How does the person present? Notice their dress, grooming and any signs of intoxication."] },
+  { id: "behaviour", letter: "B", da: ["Adfærd", "Hvordan opfører personen sig? Se fx efter uro, frygt eller samarbejde."], en: ["Behaviour", "How does the person behave? Notice agitation, fear or cooperation."] },
+  { id: "cognition", letter: "C", da: ["Kognition", "Er personen orienteret, og hvordan forstår vedkommende situationen?"], en: ["Cognition", "Is the person oriented, and how do they understand the situation?"] },
+  { id: "speech", letter: "S", da: ["Tale", "Lyt til tempo, lydstyrke og tydelighed."], en: ["Speech", "Listen to speed, volume and clarity."] },
+  { id: "thought", letter: "T", da: ["Tanker", "Hvordan hænger tankerne sammen, og hvad giver personen udtryk for?"], en: ["Thought", "How are thoughts organised, and what does the person express?"] },
+  { id: "affect", letter: "A", da: ["Affekt", "Hvilke følelser kommer til udtryk, og hvordan ændrer de sig med samtalen?"], en: ["Affect", "What emotions are observable, and how do they change during the conversation?"] },
+  { id: "mood", letter: "M", da: ["Stemningsleje", "Hvordan beskriver personen selv sit humør og sine følelser?"], en: ["Mood", "How does the person describe their own mood and feelings?"] },
+  { id: "perception", letter: "P", da: ["Perception", "Beskriver personen fx at høre eller se noget, som andre ikke oplever?"], en: ["Perception", "Does the person report hearing or seeing things others do not experience?"] },
+] as const;
+
+const disclaimer = {
+  da: "Observationsstøtte, ikke en score. Følg jeres lokale præhospitale vejledning.",
+  en: "Observation aid, not a score. Follow your local prehospital guidance.",
+};
+const sources = [
+  {
+    id: "abcstamp-region-sjaelland",
+    title: { da: "Region Sjælland: ABC-STAMP", en: "Region Zealand: ABC-STAMP" },
+    subtitle: { da: "Psykiatrisk undervisningsmateriale, ikke en lokal ambulanceinstruks.", en: "Psychiatric education material, not a local ambulance protocol." },
+    url: { da: sourceUrl, en: sourceUrl },
+  },
+  {
+    id: "abcstamp-region-sjaelland-worksheet",
+    title: { da: "ABC-STAMP: Region Sjællands hjælpeark", en: "ABC-STAMP: Region Zealand worksheet" },
+    subtitle: { da: "Uddybende beskrivelse af de otte observationsområder.", en: "A more detailed description of the eight observation areas." },
+    url: { da: helpSheetUrl, en: helpSheetUrl },
+  },
+] satisfies ReferenceDoc["sources"];
 
 export default function AbcStampContent({ lang, reference }: { lang: "en" | "da"; reference: ReferenceDoc | null }) {
-  const { t } = useT();
-  const items: FixedChoiceItem<string>[] = sections.map((section) => ({
-    id: section.id,
-    title: t(section.titleKey),
-    subtitle: t(section.subtitleKey),
-    choices: section.options.map((option) => ({ value: option.value, label: t(option.labelKey) })),
-  }));
+  const localReference: ReferenceDoc = {
+    key: "abcstamp",
+    version: 1,
+    updatedAt: "",
+    ...reference,
+    disclaimer,
+    sourcesSub: {
+      da: "De otte observationsområder er baseret på Region Sjællands undervisningsmateriale.",
+      en: "The eight observation areas follow Region Zealand’s educational material.",
+    },
+    sources: [...sources, ...(reference?.sources ?? []).filter((entry) => !!(entry.url?.[lang] || entry.url?.en))],
+  };
+
   return (
-    <FixedChoiceAssessment
-      title={t("abcstamp_title")}
-      intro={t("abcstamp_sub")}
-      items={items}
-      evaluate={() => ({
-        score: `${t("abcstamp_completedLabel")} 7/7`,
-        interpretation: t("abcstamp_result_text"),
-        supportingText: t("abcstamp_result_disclaimer"),
-      })}
-      reference={reference}
-      lang={lang}
-    />
+    <View testID="abcstamp-observation-guide" style={{ width: "100%", maxWidth: 780, alignSelf: "center", gap: 9 }}>
+      <View style={{ gap: 2, paddingHorizontal: 2 }}>
+        <Title style={{ fontSize: 17, lineHeight: 22 }}>ABC-STAMP</Title>
+        <Subtle style={{ fontSize: 13, lineHeight: 18 }}>{disclaimer[lang]}</Subtle>
+      </View>
+      {observations.map(({ id, letter, ...labels }) => (
+        <ToolSurface key={id} testID={`abcstamp-${id}`} tone="accent" style={{ gap: 2, paddingVertical: 5 }}>
+          <Text accessibilityRole="header" style={{ color: theme.colors.text, fontSize: 16, lineHeight: 21, fontWeight: "900" }}>{`${letter} · ${labels[lang][0]}`}</Text>
+          <Subtle style={{ fontSize: 14, lineHeight: 20 }}>{labels[lang][1]}</Subtle>
+        </ToolSurface>
+      ))}
+      <AssessmentReferenceCards reference={localReference} lang={lang} />
+    </View>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { theme } from "../../ui/theme";
 import type { VgasScannerProps } from "./VgasScanner";
 import type { BloodGasFieldKey, BloodGasFormValues } from "./types";
+import { SCAN_TIMEOUT_MS, scanStep, scanWithWorker } from "./scanLifecycle";
 import { extractTileCandidates, isReviewableScan, mergeScan, type OcrWord, type ScanReview } from "./scanCandidates";
 
 type Line = { words: OcrWord[] };
@@ -12,13 +13,26 @@ let loading: Promise<Engine> | undefined;
 function loadEngine() {
   const host = window as Window & { Tesseract?: Engine };
   if (host.Tesseract) return Promise.resolve(host.Tesseract);
-  if (!loading) loading = new Promise<Engine>((resolve,reject)=>{
-    const script=document.createElement("script");
-    script.src="/vgas-ocr/tesseract.min.js";
-    script.onload=()=>host.Tesseract?resolve(host.Tesseract):reject(new Error("OCR unavailable"));
-    script.onerror=()=>{script.remove();reject(new Error("OCR unavailable"));};
-    document.head.appendChild(script);
-  }).catch(error=>{loading=undefined;throw error;});
+  if (!loading) loading = new Promise<Engine>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "/vgas-ocr/tesseract.min.js";
+    const finish = (engine?: Engine) => {
+      clearTimeout(timer);
+      script.onload = null;
+      script.onerror = null;
+      script.remove();
+      if (engine) resolve(engine);
+      else reject(new Error("OCR unavailable"));
+    };
+    const timer = setTimeout(finish, 8_000);
+    script.onload = () => finish(host.Tesseract);
+    script.onerror = () => finish();
+    try { document.head.appendChild(script); }
+    catch { finish(); }
+  }).catch(error => {
+    loading = undefined;
+    throw error;
+  });
   return loading;
 }
 const labels: Record<BloodGasFieldKey,string> = {ph:"pH",pco2:"pCO₂",po2:"pO₂",hco3:"HCO₃⁻",be:"BE",so2:"sO₂",na:"Na⁺",k:"K⁺",ca:"Ca²⁺",cl:"Cl⁻",glucose:"Glukose / Glucose",lactate:"Laktat / Lactate",urea:"Urea",creatinine:"Kreatinin / Creatinine",hct:"Hct",hgb:"Hgb",crp:"CRP"};
@@ -33,48 +47,110 @@ export function VgasScanner({isDa,onConfirm,onReviewState}:VgasScannerProps) {
   const [showPhotos,setShowPhotos]=useState(false);
   const urls=useRef<string[]>([]);
   const mounted=useRef(true);
-  const running=useRef(false);
+  const activeScan = useRef<AbortController | null>(null);
   const fileRef=useRef<HTMLInputElement>(null);
   const cameraRef=useRef<HTMLInputElement>(null);
-  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;urls.current.forEach(URL.revokeObjectURL);};},[]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      activeScan.current?.abort();
+      activeScan.current = null;
+      urls.current.forEach(url => URL.revokeObjectURL(url));
+      urls.current = [];
+    };
+  }, []);
   const tr=(da:string,en:string)=>isDa?da:en;
-  const reset=()=>{urls.current.forEach(URL.revokeObjectURL);urls.current=[];setPhotos([]);setReview({});setEdits({});setMessage("");setShowPhotos(false);onReviewState(false);};
-  const scan=async(file?:File)=>{
-    if(!file||running.current)return;
-    if((file.type&&!file.type.startsWith("image/"))||file.size>25*1024*1024){setMessage(tr("Vælg et billede på maks. 25 MB.","Choose an image up to 25 MB."));return;}
-    running.current=true;setBusy(true);setMessage("");onReviewState(true);
-    let worker:Worker|undefined;
-    const url=URL.createObjectURL(file);
+  const reset=()=>{urls.current.forEach(url => URL.revokeObjectURL(url));urls.current=[];setPhotos([]);setReview({});setEdits({});setMessage("");setShowPhotos(false);onReviewState(false);};
+
+  const scan = async (file?: File) => {
+    if (!file || activeScan.current) return;
+    if ((file.type && !file.type.startsWith("image/")) || !file.size || file.size > 25 * 1024 * 1024) {
+      setMessage(tr("Vælg et billede på maks. 25 MB.", "Choose an image up to 25 MB."));
+      return;
+    }
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    activeScan.current = controller;
+    setBusy(true);
+    setMessage("");
+    onReviewState(true);
+
+    let url: string | undefined;
+    let timedOut = false;
+    let workerFailed = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, SCAN_TIMEOUT_MS);
     try {
-      const image=new Image();image.src=url;await image.decode();
-      const canvas=document.createElement("canvas");
-      const scale=Math.min(1,2400/Math.max(image.naturalWidth,image.naturalHeight));
-      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-      const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Canvas unavailable");
-      ctx.drawImage(image,0,0,canvas.width,canvas.height);
-      if(!mounted.current)return;
-      const engine=await loadEngine();
-      worker=await engine.createWorker("eng",1,{workerPath:"/vgas-ocr/worker.min.js",corePath:"/vgas-ocr/core",langPath:"/vgas-ocr/lang",workerBlobURL:false,cacheMethod:"none"});
-      await worker.setParameters({tessedit_pageseg_mode:"11"});
-      const result=await worker.recognize(canvas,{}, {blocks:true,text:false});
-      const words=(result.data.blocks??[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines.flatMap(l=>l.words)));
-      const found=extractTileCandidates(words);
-      if(!mounted.current)return;
-      if(found.length){
-        urls.current.push(url);setPhotos([...urls.current]);
-        setReview(old=>mergeScan(old,found));
-        setEdits(old=>{const next={...old};for(const c of found){if(next[c.field]!==undefined&&next[c.field]!==c.raw)delete next[c.field];}return next;});
+      url = URL.createObjectURL(file);
+      const image = new Image();
+      image.src = url;
+      await scanStep(image.decode(), signal);
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 2400 / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unavailable");
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const engine = await scanStep(loadEngine(), signal);
+      const result = await scanWithWorker(
+        () => engine.createWorker("eng", 1, {
+          workerPath: "/vgas-ocr/worker.min.js",
+          corePath: "/vgas-ocr/core",
+          langPath: "/vgas-ocr/lang",
+          workerBlobURL: false,
+          cacheMethod: "none",
+          errorHandler: () => {
+            workerFailed = true;
+            controller.abort();
+          },
+        }),
+        async worker => {
+          await scanStep(worker.setParameters({ tessedit_pageseg_mode: "11" }), signal);
+          return worker.recognize(canvas, {}, { blocks: true, text: false });
+        },
+        signal,
+      );
+      if (!mounted.current || activeScan.current !== controller || signal.aborted) return;
+      const words = (result.data.blocks ?? []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words)));
+      const found = extractTileCandidates(words);
+      if (found.length) {
+        urls.current.push(url);
+        setPhotos([...urls.current]);
+        setReview(old => mergeScan(old, found));
+        setEdits(old => {
+          const next = { ...old };
+          for (const candidate of found) {
+            if (next[candidate.field] !== undefined && next[candidate.field] !== candidate.raw) delete next[candidate.field];
+          }
+          return next;
+        });
         setShowPhotos(true);
-      }else{
-        setMessage(tr("Ingen værdier fundet. Prøv igen tættere på skærmen.","No values found. Try a closer photo."));
-        if(!urls.current.length)onReviewState(false);
+      } else {
+        setMessage(tr("Ingen værdier fundet. Prøv et tættere foto, eller indtast manuelt.", "No values found. Try a closer photo or enter them manually."));
       }
-    }catch{
-      if(mounted.current){setMessage(tr("Kunne ikke aflæse billedet. Prøv igen.","Could not read the photo. Try again."));if(!urls.current.length)onReviewState(false);}
-    }finally{
-      if(!urls.current.includes(url))URL.revokeObjectURL(url);
-      try{await worker?.terminate();}catch{/* no patient data logging */}
-      running.current=false;if(mounted.current)setBusy(false);
+    } catch {
+      if (mounted.current && activeScan.current === controller) {
+        setMessage(timedOut
+          ? tr("Aflæsningen tog for lang tid. Prøv igen, eller indtast manuelt.", "The scan timed out. Try again or enter values manually.")
+          : signal.aborted && !workerFailed
+            ? tr("Aflæsningen blev stoppet.", "Scan stopped.")
+            : tr("Kunne ikke aflæse billedet. Prøv et andet foto, eller indtast manuelt.", "Could not read the image. Try another photo or enter values manually."));
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (url && !urls.current.includes(url)) URL.revokeObjectURL(url);
+      if (activeScan.current === controller) {
+        activeScan.current = null;
+        if (mounted.current) {
+          setBusy(false);
+          if (!urls.current.length) onReviewState(false);
+        }
+      }
     }
   };
   const keys=(Object.keys(labels) as BloodGasFieldKey[]).filter(key=>review[key]);
@@ -91,6 +167,7 @@ export function VgasScanner({isDa,onConfirm,onReviewState}:VgasScannerProps) {
       <button style={btn} disabled={busy} onClick={()=>fileRef.current?.click()}>{tr("Vælg foto","Choose photo")}</button>
     </div>
     {!keys.length&&!busy&&<small style={{color:theme.colors.mutedText}}>{tr("Test · anonymiserede billeder","Test · de-identified photos")}</small>}
+    {busy && <button style={btn} onClick={() => activeScan.current?.abort()}>{tr("Stop aflæsning", "Stop scan")}</button>}
     {!!message&&<small role="status" style={{color:theme.colors.warn}}>{message}</small>}
     {!!keys.length&&<>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
@@ -110,7 +187,7 @@ export function VgasScanner({isDa,onConfirm,onReviewState}:VgasScannerProps) {
         })}
       </div>
       <button style={{...btn,background:theme.colors.headingAccent,color:theme.colors.onAccent}} disabled={busy||!accepted.length||unresolved} onClick={()=>{const values:Partial<BloodGasFormValues>={};accepted.forEach(k=>{values[k]=chosen(k);});onConfirm(values);reset();}}>{tr("Bekræft værdier","Confirm readings")} ({accepted.length})</button>
-      <button style={btn} disabled={busy} onClick={reset}>{tr("Annullér","Cancel")}</button>
+      <button style={btn} disabled={busy} onClick={reset}>{tr("Kassér testaflæsning", "Discard test scan")}</button>
     </>}
   </section>;
 }

@@ -7,6 +7,11 @@ import {
   type FixedChoiceItem,
 } from "../assessment-flow/FixedChoiceAssessment";
 
+const baseline = {
+  da: "Ved kendt vanlig adfærd: Giv kun 1, hvis adfærden er tydeligt forstærket. Hvis personens normale adfærd ikke er kendt, vurder det, du observerer nu.",
+  en: "When usual behaviour is known, score 1 only if it has clearly increased. If the person's baseline is unknown, rate what you observe now.",
+};
+const sourceUrl = "https://www.risk-assessment.no/files/bvc-versions/BVC%20Danish.pdf";
 const definitions: readonly { id: string; labelKey: Key }[] = [
   { id: "confused", labelKey: "bvc_item_confused" },
   { id: "irritable", labelKey: "bvc_item_irritable" },
@@ -26,10 +31,30 @@ export default function BvcContent({ lang, reference }: { lang: "en" | "da"; ref
       { value: 1, label: t("yes"), badge: "1" },
     ],
   }));
+  const sourceReference: ReferenceDoc = {
+    key: "bvc",
+    version: 1,
+    updatedAt: "",
+    ...reference,
+    disclaimer: {
+      da: "Brug BVC som vurderingsstøtte, ikke som garanti for sikkerhed. Følg lokale procedurer.",
+      en: "Use BVC as an assessment aid, not a guarantee of safety. Follow local procedures.",
+    },
+    sourcesSub: {
+      da: "Originalt skema for korttidsvurdering af voldsrisiko i psykiatrien.",
+      en: "Original checklist for short-term violence-risk assessment in psychiatry.",
+    },
+    sources: [{
+      id: "bvc-author-approved-danish-checklist",
+      title: { da: "BVC: Forfattergodkendt dansk skema", en: "BVC: Author-approved Danish checklist" },
+      subtitle: { da: "Seks observationer og risikointervaller fra det originale skema.", en: "Six observations and risk bands from the published checklist." },
+      url: { da: sourceUrl, en: sourceUrl },
+    }, ...(reference?.sources ?? []).filter((entry) => !!(entry.url?.[lang] || entry.url?.en))],
+  };
   return (
     <FixedChoiceAssessment
       title={t("bvc_title")}
-      intro={t("bvc_sub")}
+      intro={lang === "da" ? `Brøset Violence Checklist: Korttidsvurdering (næste døgn). ${baseline.da}` : `Brøset Violence Checklist: Short-term assessment (next 24 hours). ${baseline.en}`}
       items={items}
       evaluate={(answers) => {
         const total = sumAssessmentAnswers(definitions.map((item) => item.id), answers);
@@ -40,7 +65,7 @@ export default function BvcContent({ lang, reference }: { lang: "en" | "da"; ref
           supportingText: t("bvc_result_disclaimer"),
         };
       }}
-      reference={reference}
+      reference={sourceReference}
       lang={lang}
     />
   );

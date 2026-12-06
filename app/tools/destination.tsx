@@ -39,7 +39,7 @@ import {
   reverseGeocodeDestination,
   type DestinationGeocodedAddress,
 } from "../../src/services/destinationGeocoder";
-import { buildGpsConfirmationChoices, getConfidentGpsMunicipality, type GpsConfirmationChoice } from "../../src/domain/destination/gpsConfirmation";
+import { buildGpsConfirmationChoices, type GpsConfirmationChoice } from "../../src/domain/destination/gpsConfirmation";
 import { useSettings } from "../../src/state/settings";
 import { Background } from "../../src/ui/Background";
 import { ClinicalDisclosure } from "../../src/ui/ClinicalDisclosure";
@@ -1567,13 +1567,10 @@ export default function DestinationTool() {
           locationSource,
           reverseGeocodeDurationMs: Date.now() - reverseGeocodeStartedAt,
         };
-        const municipality = getConfidentGpsMunicipality(geocoded, STREET_SAMPLE, STREET_ALIASES, context);
-        if (municipality) {
-          applyManualLocationMatch({ area: "region", kommune: municipality }, municipality);
-          setSearchVisible(false);
-          return;
-        }
-
+        // A capped set of nearby entrances cannot prove that the GPS fix
+        // and its uncertainty footprint are inside the same municipality.
+        // Confirm geography (not individual entrances) until an independent
+        // boundary check can establish that without guessing.
         setPendingAddressCandidates(geocoded);
         pendingGeocodeContextRef.current = context;
         setRequiresAddressConfirmation(true);
@@ -2325,7 +2322,9 @@ export default function DestinationTool() {
                       style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 8 }}
                     >
                       <Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>
-                        {lang === "da" ? "Ret adresse" : "Correct address"}
+                        {gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind !== "address")
+                          ? lang === "da" ? "Skift kommune" : "Change municipality"
+                          : lang === "da" ? "Ret adresse" : "Correct address"}
                       </Text>
                     </Pressable>
                     <Pressable

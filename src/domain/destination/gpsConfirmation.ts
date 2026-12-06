@@ -1,6 +1,5 @@
 import { parseReverseGeocodedHouseNumber, parseStreetName } from "./address";
 import { deriveAutomaticRoutingStrategy } from "./automaticRouting";
-import { LOCATION_POLICY } from "./locationPolicy";
 import { norm, type StreetAliasMap } from "./routing";
 import type { Kommune, RawStreetRow } from "./types";
 import type { DestinationGeocodedAddress } from "../../services/destinationGeocoder.types";
@@ -66,33 +65,3 @@ export function buildGpsConfirmationChoices(
   return [...unique.values()];
 }
 
-/** Only skip confirmation when fresh, precise GPS and independent nearby DAR
- * addresses agree on the same supported municipality/locality. One address,
- * place-name-only matches, and mixed city/municipality results still need input. */
-export function getConfidentGpsMunicipality(
-  candidates: readonly DestinationGeocodedAddress[],
-  streetRows: RawStreetRow[],
-  aliases: StreetAliasMap,
-  context: { accuracy: number | null; locationSource: "fresh" | "cached" },
-): Kommune | null {
-  const limit = LOCATION_POLICY.highConfidenceAccuracyMeters;
-  if (context.locationSource !== "fresh" || context.accuracy == null ||
-    !Number.isFinite(context.accuracy) || context.accuracy < 0 ||
-    context.accuracy > limit || candidates.length < 2) return null;
-
-  const distinctAddresses = new Set<string>();
-  let kommune: Kommune | undefined;
-  let nearest = Infinity;
-  for (const candidate of candidates) {
-    if (!/^\d{4}$/.test(candidate.municipalityCode ?? "")) return null;
-    const { strategy, street, house, postcode } = classifyCandidate(candidate, streetRows, aliases);
-    if (strategy.area !== "region" || (kommune && strategy.kommune !== kommune)) return null;
-    if (!street || house.number === undefined) return null;
-    distinctAddresses.add([norm(street), house.number, house.suffix ?? "", postcode].join(":"));
-    kommune = strategy.kommune;
-    const distance = candidate.distanceMeters;
-    if (distance == null || !Number.isFinite(distance) || distance < 0) return null;
-    nearest = Math.min(nearest, distance);
-  }
-  return nearest <= limit && distinctAddresses.size >= 2 ? kommune ?? null : null;
-}

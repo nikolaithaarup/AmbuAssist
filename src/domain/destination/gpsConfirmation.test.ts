@@ -1,4 +1,4 @@
-import { buildGpsConfirmationChoices, getConfidentGpsMunicipality } from "./gpsConfirmation";
+import { buildGpsConfirmationChoices } from "./gpsConfirmation";
 import { STREET_SAMPLE } from "../../features/destination/data/byen";
 
 const at = (street: string, number: string, city: string, municipalityCode?: string) => ({
@@ -72,38 +72,3 @@ describe("GPS confirmation matches the clinical decision, not nearby house numbe
   });
 });
 
-describe("automatic regional GPS confirmation", () => {
-  const close = [
-    { ...at("Øtoftegårdsvej", "4", "Taastrup", "0169"), distanceMeters: 8 },
-    { ...at("Øtoftegårdsvej", "6", "Taastrup", "0169"), distanceMeters: 12 },
-  ];
-  const context = { accuracy: 18, locationSource: "fresh" } as const;
-
-  test("fresh, close, distinct addresses in one DAR municipality do not ask for a house number", () => {
-    expect(getConfidentGpsMunicipality(close, STREET_SAMPLE, {}, context)).toBe("Høje-Taastrup");
-  });
-
-  test("never auto-selects at a municipal boundary or when city evidence is mixed in", () => {
-    expect(getConfidentGpsMunicipality(
-      [...close, { ...close[0], municipalityCode: "0167" }], STREET_SAMPLE, {}, context,
-    )).toBeNull();
-    expect(getConfidentGpsMunicipality(
-      [...close, { ...at("Gammel Torv", "1", "København K", "0101"), distanceMeters: 10 }], STREET_SAMPLE, {}, context,
-    )).toBeNull();
-  });
-
-  test("cached, imprecise, incomplete, duplicate, distant or unsupported results require confirmation", () => {
-    for (const candidates of [
-      close.slice(0, 1),
-      [close[0], close[0]],
-      close.map(candidate => ({ ...candidate, distanceMeters: 60 })),
-      close.map(candidate => ({ ...candidate, distanceMeters: undefined })),
-      close.map(candidate => ({ ...candidate, municipalityCode: undefined })),
-      [...close, { ...close[0], municipalityCode: "0240" }],
-    ]) {
-      expect(getConfidentGpsMunicipality(candidates, STREET_SAMPLE, {}, context)).toBeNull();
-    }
-    expect(getConfidentGpsMunicipality(close, STREET_SAMPLE, {}, { ...context, accuracy: 49 })).toBeNull();
-    expect(getConfidentGpsMunicipality(close, STREET_SAMPLE, {}, { ...context, locationSource: "cached" })).toBeNull();
-  });
-});

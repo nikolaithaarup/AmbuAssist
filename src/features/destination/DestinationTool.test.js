@@ -644,7 +644,7 @@ describe("DestinationTool simplified entry flow", () => {
     }
   });
 
-  test("web routes agreeing Taastrup DAR addresses without a confirmation step", async () => {
+  test("web confirms one municipality without listing Taastrup house numbers", async () => {
     const originalOs = Object.getOwnPropertyDescriptor(Platform, "OS");
     Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
     try {
@@ -656,11 +656,39 @@ describe("DestinationTool simplified entry flow", () => {
       const renderer = await renderTool();
       await pressGps(renderer.root);
       const root = renderer.root;
-      expect(root.findAllByProps({ testID: "destination-gps-confirmation" })).toHaveLength(0);
+      expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+      expect(root.findAllByProps({ testID: "destination-gps-choice-municipality-1" })).toHaveLength(0);
       expect(renderedText(root)).not.toContain("4T");
+      await act(async () => {
+        gpsChoiceButton(root, "destination-gps-choice-municipality-0").props.onPress();
+        await Promise.resolve();
+      });
       expect(renderedText(root)).toContain("Høje-Taastrup");
       expect(renderedText(root)).toContain("HVH");
       expect(root.findAllByProps({ testID: "destination-result" }).length).toBeGreaterThan(0);
+    } finally {
+      if (originalOs) Object.defineProperty(Platform, "OS", originalOs);
+    }
+  });
+
+  test("web does not auto-route when the first five addresses hide a municipal boundary", async () => {
+    const originalOs = Object.getOwnPropertyDescriptor(Platform, "OS");
+    Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
+    try {
+      // Model the capped provider response near the real Holte jurisdiction
+      // split with synthetic entrances. No inference from these house numbers.
+      const addresses = ["1", "3", "5", "7", "9", "2"].map((number, i) => ({
+        street: "Testvej", streetNumber: number, postalCode: "2840",
+        city: "Holte", municipalityCode: i === 5 ? "0173" : "0230",
+        formattedAddress: `Testvej ${number}, 2840 Holte`, distanceMeters: 5 + i,
+      }));
+      mockReverseGeocode.mockResolvedValue(addresses.slice(0, 5));
+      const renderer = await renderTool();
+      await pressGps(renderer.root);
+      expect(renderedText(renderer.root)).toContain("Vælg kommune");
+      expect(renderedText(renderer.root)).toContain("Skift kommune");
+      expect(renderedText(renderer.root)).not.toContain("Testvej");
+      expect(renderer.root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
     } finally {
       if (originalOs) Object.defineProperty(Platform, "OS", originalOs);
     }

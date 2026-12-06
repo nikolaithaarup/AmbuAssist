@@ -61,6 +61,25 @@ async function run() {
       await nav.getByRole("tab", { name: /Hjem|Home/ }).click();
       await assertVisibleInViewport(nav, viewport);
       if (viewport.width === 430) {
+        await page.goto(origin + "/tools/assessment-tools/behavioural-geriatric");
+        const cfsTab = page.getByRole("tab", { name: "CFS", exact: true });
+        await cfsTab.click({ timeout: 30000 });
+        assert.equal(await page.getByTestId("cfs-selection").count(), 0);
+        const firstFrailtyLevel = page.getByTestId("cfs-level-1");
+        const ninthFrailtyLevel = page.getByTestId("cfs-level-9");
+        await firstFrailtyLevel.waitFor({ state: "visible" });
+        await ninthFrailtyLevel.waitFor({ state: "visible" });
+        const fifthFrailtyLevel = page.getByTestId("cfs-level-5");
+        await fifthFrailtyLevel.click();
+        await page.getByTestId("cfs-selection").waitFor({ state: "visible" });
+        assert.equal(await fifthFrailtyLevel.getAttribute("aria-checked"), "true");
+        await ninthFrailtyLevel.waitFor({ state: "visible" });
+        await page.getByRole("tab", { name: "ABC-STAMP", exact: true }).click();
+        const observationGuide = page.getByTestId("abcstamp-observation-guide");
+        await observationGuide.getByTestId("abcstamp-cognition").waitFor({ state: "visible" });
+        await observationGuide.getByTestId("abcstamp-affect").waitFor({ state: "visible" });
+        assert.equal(await observationGuide.getByText(/\d\s*\/\s*[78]/).count(), 0);
+
         // Synthetic local test only: no production account, backend or patient data.
         await page.goto(origin + "/tools/assessment-tools/cardiac-resus");
         await page.getByRole("button", { name: "Start", exact: true }).click({ timeout: 30000 });

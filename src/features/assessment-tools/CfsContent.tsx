@@ -4,8 +4,8 @@ import { useT } from "../../i18n/useT";
 import type { Key } from "../../i18n/strings";
 import type { ReferenceDoc } from "../../services/referenceService";
 import { ClinicalDisclosure } from "../../ui/ClinicalDisclosure";
-import { Subtle } from "../../ui/Ui";
-import { ToolActionButton, ToolPageHeader, ToolSectionLabel, ToolSurface } from "../../ui/ToolSurface";
+import { Subtle, Title } from "../../ui/Ui";
+import { ToolActionButton, ToolSectionLabel, ToolSurface } from "../../ui/ToolSurface";
 import { theme } from "../../ui/theme";
 import { hapticReset } from "../../ui/haptics";
 
@@ -64,11 +64,12 @@ export default function CfsContent({ lang, reference }: Props) {
   }
 
   return (
-    <>
-      <ToolSurface>
-        <ToolPageHeader title={t("cfs_title")} subtitle={t("cfs_sub")} />
-        <Subtle>{t("cfs_note")}</Subtle>
-      </ToolSurface>
+    <View style={{ width: "100%", maxWidth: 780, alignSelf: "center", gap: 9 }}>
+      <View style={{ gap: 3, paddingHorizontal: 2 }}>
+        <Title style={{ fontSize: 17, lineHeight: 22 }}>{t("cfs_title")}</Title>
+        <Subtle style={{ fontSize: 13, lineHeight: 18 }}>{t("cfs_sub")}</Subtle>
+        <Subtle style={{ fontSize: 13, lineHeight: 18 }}>{t("cfs_note")}</Subtle>
+      </View>
 
       <ToolSurface>
         <ToolSectionLabel>{t("cfs_pickTitle")}</ToolSectionLabel>
@@ -131,6 +132,6 @@ export default function CfsContent({ lang, reference }: Props) {
         sourcesIntro={reference?.sourcesSub?.[lang] || t("cfs_sources_sub")}
         sources={[...directSources, ...regionalSources]}
       />
-    </>
+    </View>
   );
 }

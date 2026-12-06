@@ -727,7 +727,7 @@ describe("DestinationTool simplified entry flow", () => {
     ["Vilhelm Thomsens Allé", ["50", "52"]],
     ["August Wimmers Vej", ["14", "16"]],
     ["Valbyholm", ["13", "15", "11", "9", "17"]],
-  ])("web confirms reported Valby street %s and renders Hvidovre", async (street, numbers) => {
+  ])("web shows one Valby municipality choice even without a city street row (%s)", async (street, numbers) => {
     const originalOs = Object.getOwnPropertyDescriptor(Platform, "OS");
     Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
     try {
@@ -739,12 +739,15 @@ describe("DestinationTool simplified entry flow", () => {
       const renderer = await renderTool();
       await pressGps(renderer.root);
       const root = renderer.root;
-      expect(root.findAllByProps({ testID: "destination-gps-choice-address-1" }).length).toBeGreaterThan(0);
+      expect(root.findAllByProps({ testID: "destination-gps-choice-address-0" })).toHaveLength(0);
+      expect(root.findAllByProps({ testID: "destination-gps-choice-municipality-1" })).toHaveLength(0);
       expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
       await act(async () => {
-        gpsChoiceButton(root, "destination-gps-choice-address-0").props.onPress();
+        gpsChoiceButton(root, "destination-gps-choice-municipality-0").props.onPress();
         await Promise.resolve();
       });
+      expect(renderedText(root)).toContain("Valby");
+      expect(renderedText(root)).not.toContain(street);
       expect(renderedText(root)).toContain("HVH");
       expect(root.findAllByProps({ testID: "destination-result" }).length).toBeGreaterThan(0);
     } finally {
@@ -969,9 +972,29 @@ describe("DestinationTool simplified entry flow", () => {
     expect(renderedText(renderer.root)).toContain("Vælg hospital manuelt");
   });
 
+  test("keeps the typed street, house number and postcode while resolving a city address", async () => {
+    const renderer = await renderTool();
+    const root = renderer.root;
+    act(() => root.findAllByProps({ testID: "destination-manual-address-toggle" })
+      .find(node => typeof node.props.onPress === "function").props.onPress());
+    const addressField = () => root.findAllByType(TextInput)
+      .find(node => node.props.accessibilityLabel === "Adresse eller kommune");
+    for (const part of ["Valby Langgade", " 13", " 1799", " København V"]) {
+      await act(async () => {
+        const input = addressField();
+        input.props.onChangeText(input.props.value + part);
+      });
+    }
+    expect(addressField().props.value).toBe("Valby Langgade 13 1799 København V");
+    expect(renderedText(root)).toContain("Vesterbro");
+  });
+
   test.each([
     ["Frederiksberg Allé 13A, 1621 København V", "HVH"],
     ["Slotsgade 10, Hillerød", "NOH"],
+    ["Valbyholm 13, 2500 Valby", "HVH"],
+    ["Valbyholm 13 2500 Valby", "HVH"],
+    ["Valby Langgade 13 1799 København V", "HVH"],
   ])("manual location %s routes automatically", async (input, hospital) => {
     const renderer = await renderTool();
     const root = renderer.root;

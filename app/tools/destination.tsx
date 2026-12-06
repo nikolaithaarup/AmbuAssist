@@ -1096,6 +1096,14 @@ export default function DestinationTool() {
         parseHouseNumber(match.displayedHouseNumber).number,
         match.postcode,
       );
+      // Preserve the typed address: replacing it with the street alone
+      // loses the postcode/locality while someone is still typing.
+      setStreetQ(rawInput);
+      if (match.route.status === "not_found") {
+        setLocationMessage(lang === "da"
+          ? "Gaden blev ikke fundet i visitationslisten for Byen. Kontrollér adressen."
+          : "The street was not found in the Byen visitation table. Check the address.");
+      }
       return;
     }
 

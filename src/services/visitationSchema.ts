@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mapStreetBydelToOfficialBydel, norm } from "../domain/destination/routing";
 
 import type {
   Bydel,
@@ -197,7 +198,28 @@ export function hasVisitationCoverage(
       candidate[geography]?.[category] !== undefined,
     ),
   );
-  return covers(data.byen.map, baseline.byen.map) &&
+  // Older published/cache snapshots stored Jagtvej's odd row under a
+  // separate display label. Do not select one of those snapshots over the
+  // corrected bundled table. Check the reviewed canonical rule set as a unit.
+  const key = "jagtvej";
+  const signatures = (rows: StreetSampleRow[]) => new Set(
+    rows.filter((row) => norm(row.street) === key).map((row) =>
+      JSON.stringify([
+        mapStreetBydelToOfficialBydel(row.bydel),
+        row.from ?? null, row.to ?? null, row.side ?? null,
+        [...new Set(row.postalCodes ?? [])].sort(), row.unresolvedReason ?? "",
+      ]),
+    ),
+  );
+  const baselineJagtvej = signatures(baseline.byen.streetSample);
+  const candidateJagtvej = signatures(data.byen.streetSample);
+  const alias = data.byen.aliases?.[key];
+  const coversReviewedJagtvej = baselineJagtvej.size === 0 || (
+    (!alias || alias === key) && candidateJagtvej.size === baselineJagtvej.size &&
+    [...baselineJagtvej].every((signature) => candidateJagtvej.has(signature))
+  );
+  return coversReviewedJagtvej &&
+    covers(data.byen.map, baseline.byen.map) &&
     covers(data.region.map, baseline.region.map) &&
     (baseline.byen.streetSample.length === 0 || data.byen.streetSample.length > 0);
 }

@@ -9082,14 +9082,16 @@
   {
     "sourceFile": "docs/visitation-source/VisitationByen.pdf",
     "sourcePage": 25,
-    "sourceText": "Jagtvej (ulige) | Ydre Nørrebro",
-    "canonicalStreetKey": "jagtvej (ulige)",
-    "displayStreetName": "Jagtvej (ulige)",
+    "sourceText": "Jagtvej | Ulige nr. | Ydre Nørrebro",
+    "canonicalStreetKey": "jagtvej",
+    "displayStreetName": "Jagtvej",
     "district": "Ydre Nørrebro",
+    "parity": "odd",
+    "duplicatePolicy": "structured",
     "reviewStatus": "approved",
-    "reviewNotes": "Previously reviewed structured rule retained by the completed 2026-08-31 PDF reconciliation.",
+    "reviewNotes": "Visually verified on Byen page 25. Odd numbers are a rule on the canonical road name, not a separate street.",
     "sourceConfidence": "reviewed",
-    "provenance": "official-pdf-reviewed-transcription"
+    "provenance": "official-pdf-visual-review"
   },
   {
     "sourceFile": "docs/visitation-source/VisitationByen.pdf",

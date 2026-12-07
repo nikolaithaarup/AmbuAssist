@@ -131,3 +131,31 @@ describe("visitation data schema", () => {
     expect(parseVisitationData(oversized)).toBeNull();
   });
 });
+
+test("older or conflicting Jagtvej snapshots cannot replace the reviewed routing", () => {
+  const local = makeValidData("bundled-with-reviewed-jagtvej");
+  local.byen.streetSample = [
+    { street: "Jagtvej", bydel: "Nørrebro - indre", from: 2, to: 118, side: "even" },
+    { street: "Jagtvej", bydel: "Østerbro - indre", from: 120, side: "even" },
+    { street: "Jagtvej", bydel: "Ydre Nørrebro", side: "odd" },
+  ];
+  const publish = (streetSample: BackendVisitationData["byen"]["streetSample"]) => ({
+    ...local, version: "published", byen: { ...local.byen, streetSample },
+  });
+  const old = publish([
+    ...local.byen.streetSample.slice(0, 2),
+    { street: "Jagtvej (ulige)", bydel: "Ydre Nørrebro" },
+  ]);
+  const conflict = publish([
+    ...local.byen.streetSample,
+    { street: "Jagtvej", bydel: "Indre Østerbro", from: 121, side: "odd" },
+  ]);
+  for (const data of [old, conflict]) {
+    expect(parseVisitationData(data)).not.toBeNull();
+    expect(resolveVisitationUpdate(data, old, local)).toEqual({ data: local, dataToCache: null });
+  }
+  const corrected = publish(local.byen.streetSample);
+  expect(resolveVisitationUpdate(corrected, old, local)).toEqual({
+    data: corrected, dataToCache: corrected,
+  });
+});

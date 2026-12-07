@@ -3174,8 +3174,9 @@ export const GENERATED_BYEN_STREET_ROWS: readonly RawStreetRow[] = [
     bydel: "Indre Nørrebro"
   },
   {
-    street: "Jagtvej (ulige)",
-    bydel: "Ydre Nørrebro"
+    street: "Jagtvej",
+    bydel: "Ydre Nørrebro",
+    side: "odd"
   },
   {
     street: "Jarmers Plads",

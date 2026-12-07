@@ -22,20 +22,27 @@ const childConsent = "https://stps.dk/sundhedsfaglig/ansvar-og-retningslinjer/pa
 const reportingGuidance = "https://www.ast.dk/er-du-bekymret-for-et-barn-eller-en-ung";
 const municipality = "https://www.borger.dk/familie-og-boern/udsatte-boern-og-unge/boern-i-mistrivsel";
 
+const sepura = { label: "Sepura SC21 · Talkgroup selection / Quick Groups", url: "https://fccid.io/XX6SC2124W/User-Manual/MOD-17-2158-User-Guide-SC21-Series-v7-0-5322595" };
+const firstAmbulance = { label: "SINE-håndbogen · Første ambulance, s. 45–46", url: "https://sikkerhedsnet.dk/media/j42neboc/hndbog-i-sine-20-web.pdf#page=45" };
+const escort = { label: "SINE-netskitse · Ambulance med politieskorte", url: "https://sikkerhedsnet.dk/media/owwlqeqh/netskitse-sund-ambulance-med-politieskorte.pdf" };
+
 const radioDa: FieldReference = {
   id: "radio",
   title: "Radiobrug",
-  note: "Følg den aktuelle sambandsplan og AMK’s anvisning. Lokale talegruppenavne er ikke angivet her.",
+  note: "Følg AMK’s anvisning og den meldte sambandsplan. Sepura-genveje og gruppeindeks afhænger af radioens opsætning.",
   sections: [
     { id: "amk", title: "Daglig drift / AMK", paragraphs: [
-      "Brug den AMK-talegruppe, du er anvist. Få den bekræftet hos AMK, hvis du er i tvivl.",
-    ], links: [refas] },
+      "Sepura (SC21): Groups → tast det oplyste gruppeindeks → Select / Vælg. Tjek gruppenavnet på skærmen. Kan den ikke findes i mappen, så se i All / Alle, hvis mappen findes.",
+      "Hurtigvalg: Brug den programmerede Quick Group-tast, hvis den findes, og tjek gruppenavnet. Kender du ikke indekset eller genvejen, så få det bekræftet hos AMK.",
+    ], links: [sepura, refas] },
     { id: "incident", title: "Større hændelse / SKS", paragraphs: [
-      "Følg den meldte sambandsplan. Ambulancer bruger SUND på det tildelte skadestedssæt (SKS); ISL er til indsatsledelsen. Følg en evt. særskilt melding om KST eller opmarch.",
-    ], links: [refas, refil] },
+      "Første ambulance, fremkørsel: Netskitsen skelner mellem egen AMK-gruppe, Default SKS eller tildelt SKS ISL, og tildelt SKS SUND. Følg sambandsplanen for, hvad du skal lytte på eller kalde på.",
+      "På stedet: Ambulancer bruger SUND på det tildelte SKS. Skift på Sepura via Groups → anvist gruppeindeks → Select / Vælg, og tjek at displayet viser det tildelte SKS og den rigtige talegruppe. Følg særskilt besked om ISL, KST eller opmarch.",
+    ], links: [firstAmbulance, refas, refil] },
     { id: "assistance", title: "Eskorte / assistance", paragraphs: [
-      "Brug den assistance-talegruppe, der er meldt til opgaven. Bekræft den med de andre enheder før start; spørg AMK, hvis ingen er meldt.",
-    ], links: [refas] },
+      "Ved politieskorte: Ét tildelt ASS SKS 3XX pr. eskorte. 3XX er en pladsholder, ikke et fast nummer.",
+      "Groups → anvist gruppeindeks → Select / Vælg. Bekræft gruppen med politiet før start. Spørg AMK, hvis den ikke er meldt.",
+    ], links: [escort, refas] },
   ],
 };
 
@@ -66,21 +73,33 @@ const lawDa: FieldReference = {
       "Gule: Uden indlæggelse forringes udsigten til helbredelse eller til en betydelig og afgørende bedring væsentligt. Røde: Nærliggende og væsentlig fare for patienten selv eller andre.",
       "Lægen undersøger og udfærdiger erklæringen. Politiet iværksætter og bistår. Modtagende overlæge afgør, om betingelserne er opfyldt. Det er ikke ambulancens afgørelse. Se særreglerne for børn under 15 i § 1.",
     ], links: [{ label: "Psykiatriloven · § 1 og §§ 4–9", url: psychiatry }] },
-    { id: "necessity", title: "Nødret og nødværge · §§ 13–14", paragraphs: [
-      "Nødret: Nødvendig afværgelse af truende skade på person eller gods, hvor lovovertrædelsen er af forholdsvis underordnet betydning.",
-      "Nødværge: Nødvendig afværgelse af et påbegyndt eller overhængende uretmæssigt angreb, uden at gå åbenbart ud over det forsvarlige. Ingen af delene giver i sig selv en generel ret til tvang, behandling eller transport.",
-    ], links: [{ label: "Straffeloven · §§ 13–14", url: criminal }] },
+    { id: "necessity", title: "Nødret · § 14", paragraphs: [
+      "Handler om at afværge truende skade på en person eller på ting, ikke om at standse et angreb.",
+      "Eksempel: At bryde en låst dør op kan efter omstændighederne være nødret, hvis det er nødvendigt for at redde en person i akut fare, og skaden på døren er mindre væsentlig i forhold til den fare, du afværger. Det er ikke en generel adgangsbeføjelse.",
+    ], links: [{ label: "Straffeloven · § 14", url: criminal }] },
+    { id: "self-defence", title: "Nødværge · § 13", paragraphs: [
+      "Handler om at standse et påbegyndt eller overhængende uretmæssigt angreb, også mod en anden. Det, du gør, skal være nødvendigt og må ikke gå åbenbart ud over det forsvarlige. Ikke en generel hjemmel til tvangsbehandling eller transport.",
+    ], links: [{ label: "Straffeloven · § 13", url: criminal }] },
   ],
 };
 
 const radioEn: FieldReference = {
   id: "radio",
   title: "Radio use",
-  note: "Follow the current communications plan and AMK directions. Local talkgroup names are not listed here.",
+  note: "Follow AMK directions and the assigned communications plan. Sepura shortcuts and group indexes depend on the radio configuration.",
   sections: [
-    { id: "amk", title: "Routine use / AMK", paragraphs: ["Use the AMK talkgroup assigned to you. Ask AMK to confirm if unsure."], links: [refas] },
-    { id: "incident", title: "Major incident / SKS", paragraphs: ["Follow the assigned communications plan. Ambulances use SUND on the assigned incident set (SKS); ISL is for incident command. Follow any separate message about command post or staging."], links: [refas, refil] },
-    { id: "assistance", title: "Escort / assistance", paragraphs: ["Use the assistance talkgroup assigned to the task. Confirm it with the other units before starting; ask AMK if no group has been assigned."], links: [refas] },
+    { id: "amk", title: "Routine use / AMK", paragraphs: [
+      "Sepura (SC21): Groups → enter the assigned group index → Select. Check the group name on the display. If the group is not in the current folder, try All if available.",
+      "Use the programmed Quick Group key if available and check the displayed group. Ask AMK if you do not know the index or shortcut.",
+    ], links: [sepura, refas] },
+    { id: "incident", title: "Major incident / SKS", paragraphs: [
+      "First ambulance, en route: the diagram distinguishes the unit’s own AMK group, default SKS or assigned ISL, and assigned SUND. Follow the plan for which groups to monitor or call.",
+      "On scene: ambulances use SUND on the assigned SKS. On Sepura, use Groups → assigned group index → Select. Verify the SKS and talkgroup shown on the display. Follow separate instructions for ISL, the command post or staging.",
+    ], links: [firstAmbulance, refas, refil] },
+    { id: "assistance", title: "Escort / assistance", paragraphs: [
+      "For police escort, use one assigned ASS SKS 3XX per escort. 3XX is a placeholder, not a fixed number.",
+      "Groups → assigned group index → Select. Confirm the group with police before departure. Ask AMK if it has not been communicated.",
+    ], links: [escort, refas] },
   ],
 };
 
@@ -105,10 +124,13 @@ const lawEn: FieldReference = {
       "Yellow: without admission, the outlook for recovery or substantial and decisive improvement would significantly worsen. Red: imminent and substantial danger to the patient or others.",
       "A physician examines the patient and completes the certificate. Police initiate and assist. The receiving senior physician decides whether the criteria are met; the ambulance crew does not. See § 1 for the special rules for children under 15.",
     ], links: lawDa.sections[5].links },
-    { id: "necessity", title: "Necessity and self-defence · §§ 13–14", paragraphs: [
-      "Necessity: a necessary act to avert threatened harm to people or property, where the offence is relatively minor in comparison.",
-      "Self-defence: necessary action against an ongoing or imminent unlawful attack, without clearly exceeding what is defensible. Neither is a general power to compel, treat or transport.",
+    { id: "necessity", title: "Necessity · § 14", paragraphs: [
+      "This is about preventing threatened harm to people or property, not stopping an attack.",
+      "For example, forcing a locked door may be justified if necessary to save someone in immediate danger and the damage is relatively minor compared with the harm averted. It is not a general power of entry.",
     ], links: lawDa.sections[6].links },
+    { id: "self-defence", title: "Defence against attack · § 13", paragraphs: [
+      "This is about stopping an ongoing or imminent unlawful attack, including against another person. The response must be necessary and must not clearly exceed what is defensible. It is not a general power to compel treatment or transport.",
+    ], links: lawDa.sections[7].links },
   ],
 };
 

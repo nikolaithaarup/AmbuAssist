@@ -10,7 +10,6 @@ import { useResponsiveLayout } from "../../../src/ui/responsive";
 
 type ToolLink = {
   titleKey: any;
-  descKey: any;
   path: Extract<Href, string>;
   nativeOnly?: boolean;
 };
@@ -23,44 +22,44 @@ export default function AssessmentToolsPage() {
   const tools: ToolLink[] = [
     {
       titleKey: "tool_burns_title",
-      descKey: "tool_burns_desc",
       path: "/tools/brandsaar",
     },
     {
       titleKey: "tool_behaviouralGeriatric_title",
-      descKey: "tool_behaviouralGeriatric_desc",
       path: "/tools/assessment-tools/behavioural-geriatric",
     },
     {
       titleKey: "tool_neuro_title",
-      descKey: "tool_neuro_desc",
       path: "/tools/assessment-tools/neurological",
     },
     {
       titleKey: "tool_paediatric_title",
-      descKey: "tool_paediatric_desc",
       path: "/tools/assessment-tools/paediatric",
     },
     {
       titleKey: "tool_bloodgas_title",
-      descKey: "tool_bloodgas_desc",
       path: "/tools/assessment-tools/bloodgas",
       nativeOnly: true,
     },
     {
       titleKey: "tool_wells_title",
-      descKey: "tool_wells_desc",
       path: "/tools/assessment-tools/wells-dvt",
     },
     {
       titleKey: "tool_spine_title",
-      descKey: "tool_spine_desc",
       path: "/tools/assessment-tools/spinal-trauma",
     },
     {
       titleKey: "tool_news2_title",
-      descKey: "tool_news2_desc",
       path: "/tools/assessment-tools/news2",
+    },
+    {
+      titleKey: "tool_radio_reference_title",
+      path: "/tools/assessment-tools/radio",
+    },
+    {
+      titleKey: "tool_legal_reference_title",
+      path: "/tools/assessment-tools/lovgivning",
     },
   ];
 

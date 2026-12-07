@@ -69,6 +69,43 @@ async function run() {
       await page.getByTestId("about-navigation-footer").waitFor({ state: "hidden" });
       await nav.getByRole("tab", { name: /Hjem|Home/ }).click();
       await assertVisibleInViewport(nav, viewport);
+      if (viewport.width === 320) {
+        await page.goto(origin + "/tools/assessment-tools");
+        await page.getByText("Radiobrug", { exact: true }).click({ timeout: 30000 });
+        await page.waitForURL(/assessment-tools\/radio$/);
+        const incidentToggle = page.getByRole("button", { name: "Større hændelse / SKS", exact: true });
+        const incidentPanel = page.getByTestId("field-reference-panel-incident");
+        await assertVisibleInViewport(incidentToggle, viewport);
+        assert.equal(await incidentToggle.getAttribute("aria-expanded"), "false");
+        await incidentToggle.click();
+        await incidentPanel.getByText(/Ambulancer bruger SUND/).waitFor({ state: "visible" });
+        await incidentPanel.getByRole("link", { name: /REFAS/ }).waitFor({ state: "visible" });
+        assert.equal(await incidentToggle.getAttribute("aria-expanded"), "true");
+        await page.getByRole("button", { name: "Eskorte / assistance", exact: true }).click();
+        assert.equal(await incidentPanel.count(), 0);
+
+        await page.goto(origin + "/tools/assessment-tools");
+        await page.getByText("Lovgivning", { exact: true }).click({ timeout: 30000 });
+        await page.waitForURL(/assessment-tools\/lovgivning$/);
+        const emergency = page.getByTestId("field-reference-toggle-emergency");
+        await assertVisibleInViewport(emergency, viewport);
+        await emergency.focus();
+        await page.keyboard.press("Enter");
+        const emergencyPanel = page.getByTestId("field-reference-panel-emergency");
+        await emergencyPanel.getByText(/ikke hjemmel til at tilsidesætte/).waitFor({ state: "visible" });
+        const reporting = page.getByTestId("field-reference-toggle-reporting");
+        await reporting.click();
+        assert.equal(await emergencyPanel.count(), 0);
+        const reportingPanel = page.getByTestId("field-reference-panel-reporting");
+        await reportingPanel.getByText(/GPS er ikke nok/).waitFor({ state: "visible" });
+        await reportingPanel.getByRole("link", { name: /Vælg kommune/ }).waitFor({ state: "visible" });
+        await reporting.click();
+        assert.equal(await reportingPanel.count(), 0);
+
+        // The account checks below start from Home as before.
+        await page.goto(origin + "/home");
+        await assertVisibleInViewport(nav, viewport);
+      }
       if (viewport.width === 430) {
         await page.goto(origin + "/tools/assessment-tools/behavioural-geriatric");
         const cfsTab = page.getByRole("tab", { name: "CFS", exact: true });

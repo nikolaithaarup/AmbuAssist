@@ -9,13 +9,27 @@ import type {
   RawStreetRow,
   StreetSide,
 } from "./types";
-import { normalizeStreetName } from "./address";
+import { haveforeningStreetKey, normalizeStreetName } from "./address";
 
 export function norm(s?: string | null) {
   return normalizeStreetName(s);
 }
 
 export type StreetAliasMap = Readonly<Record<string, string>>;
+
+/** Preserve exact keys and configured aliases; only expand known Hf. names. */
+export function getStreetLookupKey(
+  rows: RawStreetRow[],
+  street: string,
+  aliases: StreetAliasMap = {},
+): string {
+  const requestedKey = norm(street);
+  if (Object.prototype.hasOwnProperty.call(aliases, requestedKey)) return aliases[requestedKey];
+  const gardenKey = haveforeningStreetKey(street);
+  if (!gardenKey || gardenKey === requestedKey) return requestedKey;
+  if (rows.some((row) => norm(row.street) === requestedKey)) return requestedKey;
+  return rows.some((row) => norm(row.street) === gardenKey) ? gardenKey : requestedKey;
+}
 
 export type StreetRouteResult =
   | {
@@ -35,8 +49,7 @@ export function resolveStreetRoute(
   postalCode?: string,
   aliases: StreetAliasMap = {},
 ): StreetRouteResult {
-  const requestedKey = norm(street);
-  const canonicalKey = aliases[requestedKey] ?? requestedKey;
+  const canonicalKey = getStreetLookupKey(rows, street, aliases);
   const matches = rows.filter((row) => norm(row.street) === canonicalKey);
   if (matches.length === 0) {
     return { status: "not_found", message: "Street was not found in the routing table." };

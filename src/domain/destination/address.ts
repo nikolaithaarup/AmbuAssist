@@ -27,6 +27,16 @@ export function normalizeStreetName(value?: string | null): string {
     .toLocaleLowerCase("da-DK");
 }
 
+const HAVEFORENING_PREFIX = /^(?:hf\.?|haveforening(?:en)?)\s+(?=\S)/iu;
+
+/** A candidate for an explicitly named garden, never for a bare place name. */
+export function haveforeningStreetKey(value?: string | null): string | undefined {
+  const key = normalizeStreetName(value);
+  return HAVEFORENING_PREFIX.test(key)
+    ? key.replace(HAVEFORENING_PREFIX, "hf. ")
+    : undefined;
+}
+
 export function parseHouseNumber(
   ...values: Array<string | null | undefined>
 ): { number?: number; suffix?: string } {
@@ -69,7 +79,10 @@ export function parseReverseGeocodedHouseNumber({
   const dedicatedStreet = String(street ?? "").trim();
   if (
     !parsedStreet ||
-    (dedicatedStreet && normalizeStreetName(parsedStreet) !== normalizeStreetName(dedicatedStreet))
+    (dedicatedStreet &&
+      normalizeStreetName(parsedStreet) !== normalizeStreetName(dedicatedStreet) &&
+      !(haveforeningStreetKey(parsedStreet) &&
+        haveforeningStreetKey(parsedStreet) === haveforeningStreetKey(dedicatedStreet)))
   ) {
     return {};
   }
@@ -87,8 +100,11 @@ export function parseStreetName(
 
   const firstPart = String(formattedAddress ?? "").split(",")[0]?.trim();
   if (!firstPart) return undefined;
-  const withoutNumber = firstPart
-    .replace(/\s+\d{1,4}\s*[a-zæøå]?(?:\s|$).*$/iu, "")
+  // Garden names can contain numbers (e.g. Hf. 1907 Kongelundsvej).
+  // Only strip a final house/plot number on explicitly prefixed names.
+  const withoutNumber = (haveforeningStreetKey(firstPart)
+    ? firstPart.replace(/\s+\d{1,4}\s*[a-zæøå]?$/iu, "")
+    : firstPart.replace(/\s+\d{1,4}\s*[a-zæøå]?(?:\s|$).*$/iu, ""))
     .trim();
   return withoutNumber || undefined;
 }

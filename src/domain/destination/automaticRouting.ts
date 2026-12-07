@@ -1,5 +1,6 @@
-import { parseHouseNumber, parseStreetName } from "./address";
+import { haveforeningStreetKey, parseHouseNumber, parseStreetName } from "./address";
 import {
+  getStreetLookupKey,
   mapByenGeocodeToOfficialBydel,
   mapRegionCityToKommune,
   norm,
@@ -302,7 +303,10 @@ export function matchManualLocation(
   streetAliases: StreetAliasMap = {},
 ): ManualLocationMatch {
   const parsedStreet = parseStreetName(undefined, input) ?? input;
-  const postcode = input.match(/\b\d{4}\b/)?.[0];
+  const postcodeInput = haveforeningStreetKey(parsedStreet)
+    ? input.split(",").slice(1).join(",")
+    : input;
+  const postcode = postcodeInput.match(/\b\d{4}\b/)?.[0];
   const normalizedInput = norm(input);
   const kommune = municipalities.find(
     (candidate) =>
@@ -317,11 +321,11 @@ export function matchManualLocation(
     return { area: "region", kommune };
   }
 
-  const parsedStreetKey = norm(parsedStreet);
   const canonicalStreetKey =
-    streetAliases[normalizedInput] ??
-    streetAliases[parsedStreetKey] ??
-    parsedStreetKey;
+    (Object.prototype.hasOwnProperty.call(streetAliases, normalizedInput)
+      ? streetAliases[normalizedInput]
+      : undefined) ??
+    getStreetLookupKey(streetRows, parsedStreet, streetAliases);
   const streetRow = streetRows.find(
     (row) => norm(row.street) === canonicalStreetKey,
   );

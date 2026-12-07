@@ -9,13 +9,38 @@ import type {
   RawStreetRow,
   StreetSide,
 } from "./types";
-import { normalizeStreetName } from "./address";
+import { haveforeningStreetKey, normalizeStreetName } from "./address";
 
 export function norm(s?: string | null) {
   return normalizeStreetName(s);
 }
 
 export type StreetAliasMap = Readonly<Record<string, string>>;
+
+/** Preserve exact keys and configured aliases; only expand known Hf. names. */
+export function getStreetLookupKey(
+  rows: RawStreetRow[],
+  street: string,
+  aliases: StreetAliasMap = {},
+): string {
+  const requestedKey = norm(street);
+  if (Object.prototype.hasOwnProperty.call(aliases, requestedKey)) return aliases[requestedKey];
+  const gardenKey = haveforeningStreetKey(street);
+  if (!gardenKey || rows.some((row) => norm(row.street) === requestedKey)) return requestedKey;
+  if (Object.prototype.hasOwnProperty.call(aliases, gardenKey)) return aliases[gardenKey];
+  if (rows.some((row) => norm(row.street) === gardenKey)) return gardenKey;
+
+  // Byen pp. 22–23 were visually checked. Allow these two printed names
+  // to reference their existing historical spellings until the ledger is
+  // reconciled. This does not add a rule if the target is missing.
+  const reviewedSpelling =
+    gardenKey === "hf. elmely" ? "hf. elmelv" :
+    gardenKey === "hf. mellemvejs" ? "hf. mellemvej" :
+    undefined;
+  return reviewedSpelling && rows.some((row) => norm(row.street) === reviewedSpelling)
+    ? reviewedSpelling
+    : requestedKey;
+}
 
 export type StreetRouteResult =
   | {
@@ -35,8 +60,7 @@ export function resolveStreetRoute(
   postalCode?: string,
   aliases: StreetAliasMap = {},
 ): StreetRouteResult {
-  const requestedKey = norm(street);
-  const canonicalKey = aliases[requestedKey] ?? requestedKey;
+  const canonicalKey = getStreetLookupKey(rows, street, aliases);
   const matches = rows.filter((row) => norm(row.street) === canonicalKey);
   if (matches.length === 0) {
     return { status: "not_found", message: "Street was not found in the routing table." };

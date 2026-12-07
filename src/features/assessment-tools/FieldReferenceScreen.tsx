@@ -40,6 +40,7 @@ export default function FieldReferenceScreen({ kind }: { kind: FieldReference["i
                   accessibilityRole="button"
                   accessibilityLabel={section.title}
                   accessibilityState={{ expanded: open }}
+                  aria-expanded={open}
                   onPress={() => setExpanded(open ? null : section.id)}
                   style={({ pressed }) => ({
                     minHeight: 48, paddingVertical: 9, paddingHorizontal: 12, gap: 10,

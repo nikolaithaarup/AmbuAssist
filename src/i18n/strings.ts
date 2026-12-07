@@ -59,6 +59,8 @@ export const en = {
   tool_exams_desc: "Examinations and clinical signs by topic",
 
   tool_assessment_title: "Assessment tools",
+  tool_radio_reference_title: "Radio use",
+  tool_legal_reference_title: "Legislation",
   tool_assessment_desc: "Clinical scores, scales, and structured assessments",
 
   tool_meddisc_title: "Medical disclaimer",
@@ -1610,6 +1612,8 @@ export const da: typeof en = {
   tool_exams_desc: "Kliniske undersøgelser og tegn opdelt efter emne",
 
   tool_assessment_title: "Vurderingsværktøjer",
+  tool_radio_reference_title: "Radiobrug",
+  tool_legal_reference_title: "Lovgivning",
   tool_assessment_desc: "Kliniske scores, skalaer og strukturerede vurderinger",
 
   tool_meddisc_title: "Medicinsk disclaimer",

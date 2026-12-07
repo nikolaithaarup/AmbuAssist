@@ -9082,14 +9082,16 @@
   {
     "sourceFile": "docs/visitation-source/VisitationByen.pdf",
     "sourcePage": 25,
-    "sourceText": "Jagtvej (ulige) | Ydre Nørrebro",
-    "canonicalStreetKey": "jagtvej (ulige)",
-    "displayStreetName": "Jagtvej (ulige)",
+    "sourceText": "Jagtvej | Ulige nr. | Ydre Nørrebro",
+    "canonicalStreetKey": "jagtvej",
+    "displayStreetName": "Jagtvej",
     "district": "Ydre Nørrebro",
+    "parity": "odd",
+    "duplicatePolicy": "structured",
     "reviewStatus": "approved",
-    "reviewNotes": "Previously reviewed structured rule retained by the completed 2026-08-31 PDF reconciliation.",
+    "reviewNotes": "Visually verified on Byen page 25. Odd numbers are a rule on the canonical road name, not a separate street.",
     "sourceConfidence": "reviewed",
-    "provenance": "official-pdf-reviewed-transcription"
+    "provenance": "official-pdf-visual-review"
   },
   {
     "sourceFile": "docs/visitation-source/VisitationByen.pdf",
@@ -9190,14 +9192,32 @@
   {
     "sourceFile": "docs/visitation-source/VisitationByen.pdf",
     "sourcePage": 25,
-    "sourceText": "Jernbane Allé | Vanløse",
+    "sourceText": "Jernbane Allé | Ulige nr. 3– | Vanløse",
     "canonicalStreetKey": "jernbane allé",
     "displayStreetName": "Jernbane Allé",
     "district": "Vanløse",
     "reviewStatus": "approved",
-    "reviewNotes": "Previously reviewed structured rule retained by the completed 2026-08-31 PDF reconciliation.",
+    "reviewNotes": "Verified against the Byen guide. Out-of-band numbers must not inherit the district.",
     "sourceConfidence": "reviewed",
-    "provenance": "official-pdf-reviewed-transcription"
+    "provenance": "official-pdf-visual-review",
+    "numberFrom": 3,
+    "parity": "odd",
+    "duplicatePolicy": "structured"
+  },
+  {
+    "sourceFile": "docs/visitation-source/VisitationByen.pdf",
+    "sourcePage": 25,
+    "sourceText": "Jernbane Allé | Lige nr. 4– | Vanløse",
+    "canonicalStreetKey": "jernbane allé",
+    "displayStreetName": "Jernbane Allé",
+    "district": "Vanløse",
+    "reviewStatus": "approved",
+    "reviewNotes": "Verified against the Byen guide. Out-of-band numbers must not inherit the district.",
+    "sourceConfidence": "reviewed",
+    "provenance": "official-pdf-visual-review",
+    "numberFrom": 4,
+    "parity": "even",
+    "duplicatePolicy": "structured"
   },
   {
     "sourceFile": "docs/visitation-source/VisitationByen.pdf",
@@ -15428,14 +15448,16 @@
   {
     "sourceFile": "docs/visitation-source/VisitationByen.pdf",
     "sourcePage": 43,
-    "sourceText": "Rødkilde Plads | Vanløse",
+    "sourceText": "Rødkilde Plads | Nr. 1–1Z | Vanløse",
     "canonicalStreetKey": "rødkilde plads",
     "displayStreetName": "Rødkilde Plads",
     "district": "Vanløse",
     "reviewStatus": "approved",
-    "reviewNotes": "Previously reviewed structured rule retained by the completed 2026-08-31 PDF reconciliation.",
+    "reviewNotes": "Verified against the Byen guide. Out-of-band numbers must not inherit the district.",
     "sourceConfidence": "reviewed",
-    "provenance": "official-pdf-reviewed-transcription"
+    "provenance": "official-pdf-visual-review",
+    "numberFrom": 1,
+    "numberTo": 1
   },
   {
     "sourceFile": "docs/visitation-source/VisitationByen.pdf",
@@ -16160,14 +16182,15 @@
   {
     "sourceFile": "docs/visitation-source/VisitationByen.pdf",
     "sourcePage": 45,
-    "sourceText": "Skellet | Frederiksberg",
+    "sourceText": "Skellet | Ulige nr. Frederiksberg; lige nr. Valby | Frederiksberg",
     "canonicalStreetKey": "skellet",
     "displayStreetName": "Skellet",
     "district": "Frederiksberg",
     "reviewStatus": "approved",
-    "reviewNotes": "Previously reviewed structured rule retained by the completed 2026-08-31 PDF reconciliation.",
+    "reviewNotes": "Verified against the Byen guide. Out-of-band numbers must not inherit the district.",
     "sourceConfidence": "reviewed",
-    "provenance": "official-pdf-reviewed-transcription"
+    "provenance": "official-pdf-visual-review",
+    "parity": "odd"
   },
   {
     "sourceFile": "docs/visitation-source/VisitationByen.pdf",

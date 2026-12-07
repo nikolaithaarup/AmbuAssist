@@ -371,7 +371,7 @@ describe("automatic Destination routing strategy", () => {
       area: "byen",
       street: "Frederiksberg Allé",
       displayedHouseNumber: "",
-      route: { status: "single" },
+      route: { status: "needs_house_number" },
     });
 
     expect(getCanonicalRoutingRows(rows, STREET_SAMPLE)).toEqual([

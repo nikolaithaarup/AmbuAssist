@@ -1,3 +1,4 @@
+import { deriveAutomaticRoutingStrategy, matchManualLocation } from "../../../domain/destination/automaticRouting";
 import { HOSPITAL_PHONE_FALLBACK } from "../../../data/hospitalNumbersFallback";
 import {
   mapStreetBydelToOfficialBydel,
@@ -128,5 +129,63 @@ describe("Visitation Byen PDF dataset integrity", () => {
         if (code !== "UNKNOWN") expect(bundledCodes.has(code)).toBe(true);
       }
     }
+  });
+});
+
+// Byen p. 25: the explicit odd-number row is distinct from the two even bands.
+describe("reviewed Jagtvej boundaries", () => {
+  test.each([
+    [1, "Nørrebro - ydre"],
+    [2, "Nørrebro - indre"],
+    [118, "Nørrebro - indre"],
+    [119, "Nørrebro - ydre"],
+    [120, "Østerbro - indre"],
+    [121, "Nørrebro - ydre"],
+    [122, "Østerbro - indre"],
+  ])("canonical Jagtvej %i resolves to %s", (number, officialBydel) => {
+    expect(resolveStreetRoute(STREET_SAMPLE, "Jagtvej", "", number)).toMatchObject({
+      status: "single", officialBydel,
+    });
+  });
+  test("manual-address and confirmed GPS inputs reach the same reviewed district", () => {
+    const expected = { area: "byen", route: { status: "single", officialBydel: "Nørrebro - ydre" } };
+    expect(matchManualLocation("Jagtvej 119, 2200 København N", STREET_SAMPLE, [])).toMatchObject(expected);
+    expect(deriveAutomaticRoutingStrategy({
+      street: "Jagtvej", houseNumber: 119, postcode: "2200",
+      city: "København N", municipalityCode: "0101",
+    }, STREET_SAMPLE)).toMatchObject(expected);
+  });
+  test("a street name alone does not choose a district", () => {
+    expect(resolveStreetRoute(STREET_SAMPLE, "Jagtvej").status).toBe("needs_house_number");
+  });
+});
+
+describe("visually checked Byen address exceptions", () => {
+  test.each([
+    ["Jernbane Allé", 2, "not_found", undefined],
+    ["Jernbane Allé", 3, "single", "Vanløse"],
+    ["Jernbane Allé", 4, "single", "Vanløse"],
+    ["Rødkilde Plads", 1, "single", "Vanløse"],
+    ["Rødkilde Plads", 2, "not_found", undefined],
+    ["Skellet", 1, "single", "Frederiksberg (post-nr.)"],
+    ["Skellet", 2, "not_found", undefined],
+  ])("%s %i honours the printed number rule", (street, number, status, officialBydel) => {
+    const result = resolveStreetRoute(STREET_SAMPLE, street, "", number);
+    expect(result.status).toBe(status);
+    if (officialBydel) expect(result).toMatchObject({ officialBydel });
+  });
+
+  test("a single possible district does not make missing number evidence sufficient", () => {
+    for (const street of ["Jernbane Allé", "Rødkilde Plads"]) {
+      expect(resolveStreetRoute(STREET_SAMPLE, street).status).toBe("needs_house_number");
+    }
+    expect(resolveStreetRoute(STREET_SAMPLE, "Skellet").status).toBe("needs_side");
+  });
+
+  test("preserves the house suffix for Rødkilde Plads 1Z", () => {
+    expect(matchManualLocation("Rødkilde Plads 1Z, 2720 Vanløse", STREET_SAMPLE, [])).toMatchObject({
+      displayedHouseNumber: "1Z",
+      route: { status: "single", officialBydel: "Vanløse" },
+    });
   });
 });

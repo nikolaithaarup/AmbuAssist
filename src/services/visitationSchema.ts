@@ -251,12 +251,10 @@ export function applyReviewedStreetCorrections(
     const legacyKeys = new Set([...legacy, ...duplicates].map((row) => norm(row.street)));
     const affected = streetSample.filter((row) => legacyKeys.has(norm(row.street)));
     const alias = aliases && Object.prototype.hasOwnProperty.call(aliases, key) ? aliases[key] : undefined;
-    if ((!alias || alias === key) && sameStreetRules(affected, reviewed)) continue;
-    const allowed = (!alias || alias === key || legacyKeys.has(alias)) && (
-      sameStreetRules(affected, legacy) || (duplicates.length > 0 &&
-        sameStreetRules(affected.filter((row) => !duplicates.some((known) =>
-          streetRuleSignature(known) === streetRuleSignature(row))), legacy))
-    );
+    const knownDuplicateSignatures = new Set(duplicates.map(streetRuleSignature));
+    const distinctRules = affected.filter((row) => !knownDuplicateSignatures.has(streetRuleSignature(row)));
+    if ((!alias || alias === key) && sameStreetRules(distinctRules, reviewed)) continue;
+    const allowed = (!alias || alias === key || legacyKeys.has(alias)) && sameStreetRules(distinctRules, legacy);
     streetSample = streetSample.filter((row) => !legacyKeys.has(norm(row.street))).concat(
       allowed ? reviewed : [{
         street: reviewed[0].street,

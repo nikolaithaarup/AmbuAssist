@@ -3212,7 +3212,15 @@ export const GENERATED_BYEN_STREET_ROWS: readonly RawStreetRow[] = [
   },
   {
     street: "Jernbane Allé",
-    bydel: "Vanløse"
+    bydel: "Vanløse",
+    from: 3,
+    side: "odd"
+  },
+  {
+    street: "Jernbane Allé",
+    bydel: "Vanløse",
+    from: 4,
+    side: "even"
   },
   {
     street: "Jernbanegade",
@@ -5388,7 +5396,9 @@ export const GENERATED_BYEN_STREET_ROWS: readonly RawStreetRow[] = [
   },
   {
     street: "Rødkilde Plads",
-    bydel: "Vanløse"
+    bydel: "Vanløse",
+    from: 1,
+    to: 1
   },
   {
     street: "Rødkildevej",
@@ -5632,7 +5642,8 @@ export const GENERATED_BYEN_STREET_ROWS: readonly RawStreetRow[] = [
   },
   {
     street: "Skellet",
-    bydel: "Frederiksberg"
+    bydel: "Frederiksberg",
+    side: "odd"
   },
   {
     street: "Skensvedvej",

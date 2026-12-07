@@ -58,6 +58,7 @@ type ReconciliationManifest = {
   preAliasCleanupRecords: number;
   removedHistoricalDuplicateRules: number;
   currentPhysicalRecords: number;
+  postReconciliationNetRules?: number;
   officialCanonicalRules: number;
   compatibilityAliases: number;
   ledgerSha256: string;
@@ -213,7 +214,8 @@ describe("canonical visitation ledger integrity", () => {
     );
     expect(
       reconciliation.preAliasCleanupRecords -
-        reconciliation.removedHistoricalDuplicateRules,
+        reconciliation.removedHistoricalDuplicateRules +
+        (reconciliation.postReconciliationNetRules ?? 0),
     ).toBe(reconciliation.currentPhysicalRecords);
     expect(reconciliation.officialCanonicalRules).toBe(
       reconciliation.currentPhysicalRecords,
@@ -340,9 +342,9 @@ describe("canonical visitation ledger integrity", () => {
   });
 
   test("all reviewed aliases resolve to their canonical official rule", () => {
-    expect(byenLedger).toHaveLength(1_793);
+    expect(byenLedger).toHaveLength(reconciliation.currentPhysicalRecords);
     expect(byenAliases).toHaveLength(19);
-    expect(STREET_SAMPLE_RAW).toHaveLength(1_793);
+    expect(STREET_SAMPLE_RAW).toHaveLength(reconciliation.currentPhysicalRecords);
 
     for (const alias of byenAliases) {
       const targetRows = byenLedger.filter(

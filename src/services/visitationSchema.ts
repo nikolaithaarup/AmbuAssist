@@ -198,27 +198,33 @@ export function hasVisitationCoverage(
       candidate[geography]?.[category] !== undefined,
     ),
   );
-  // Older published/cache snapshots stored Jagtvej's odd row under a
-  // separate display label. Do not select one of those snapshots over the
-  // corrected bundled table. Check the reviewed canonical rule set as a unit.
-  const key = "jagtvej";
-  const signatures = (rows: StreetSampleRow[]) => new Set(
-    rows.filter((row) => norm(row.street) === key).map((row) =>
-      JSON.stringify([
+  // Do not let an older snapshot erase a visually verified street correction.
+  // Validate these canonical rule sets as a unit rather than mixing versions.
+  const protectedKeys = new Set(["jagtvej", "jernbane allé", "rødkilde plads", "skellet"]);
+  const signatures = (rows: StreetSampleRow[]) => {
+    const byStreet = new Map<string, Set<string>>();
+    for (const row of rows) {
+      const key = norm(row.street);
+      if (!protectedKeys.has(key)) continue;
+      const street = byStreet.get(key) ?? new Set<string>();
+      street.add(JSON.stringify([
         mapStreetBydelToOfficialBydel(row.bydel),
         row.from ?? null, row.to ?? null, row.side ?? null,
         [...new Set(row.postalCodes ?? [])].sort(), row.unresolvedReason ?? "",
-      ]),
-    ),
-  );
-  const baselineJagtvej = signatures(baseline.byen.streetSample);
-  const candidateJagtvej = signatures(data.byen.streetSample);
-  const alias = data.byen.aliases?.[key];
-  const coversReviewedJagtvej = baselineJagtvej.size === 0 || (
-    (!alias || alias === key) && candidateJagtvej.size === baselineJagtvej.size &&
-    [...baselineJagtvej].every((signature) => candidateJagtvej.has(signature))
-  );
-  return coversReviewedJagtvej &&
+      ]));
+      byStreet.set(key, street);
+    }
+    return byStreet;
+  };
+  const reviewedRules = signatures(baseline.byen.streetSample);
+  const publishedRules = signatures(data.byen.streetSample);
+  const coversReviewedRules = [...reviewedRules].every(([key, required]) => {
+    const candidate = publishedRules.get(key);
+    const alias = data.byen.aliases?.[key];
+    return (!alias || alias === key) && candidate?.size === required.size &&
+      [...required].every((signature) => candidate.has(signature));
+  });
+  return coversReviewedRules &&
     covers(data.byen.map, baseline.byen.map) &&
     covers(data.region.map, baseline.region.map) &&
     (baseline.byen.streetSample.length === 0 || data.byen.streetSample.length > 0);

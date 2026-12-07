@@ -79,6 +79,18 @@ export function resolveStreetRoute(
   ) as Bydel[];
 
   if (officialBydeler.length === 1) {
+    // One possible district is not proof that the supplied address is covered.
+    // A single conditional district still needs the applicable address evidence.
+    if (!postalCode && postalMatches.every((row) => row.postalCodes?.length)) {
+      return { status: "needs_postal_code", message: "Enter or confirm the postal code." };
+    }
+    if (houseNumber === undefined &&
+        sideMatches.every((row) => row.from !== undefined || row.to !== undefined)) {
+      return { status: "needs_house_number", message: "Enter or confirm the house number." };
+    }
+    if (!inferredSide && postalMatches.every((row) => row.side)) {
+      return { status: "needs_side", message: "Select odd or even house number." };
+    }
     return {
       status: "single",
       officialBydel: officialBydeler[0],

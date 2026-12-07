@@ -159,3 +159,33 @@ describe("reviewed Jagtvej boundaries", () => {
     expect(resolveStreetRoute(STREET_SAMPLE, "Jagtvej").status).toBe("needs_house_number");
   });
 });
+
+describe("visually checked Byen address exceptions", () => {
+  test.each([
+    ["Jernbane Allé", 2, "not_found", undefined],
+    ["Jernbane Allé", 3, "single", "Vanløse"],
+    ["Jernbane Allé", 4, "single", "Vanløse"],
+    ["Rødkilde Plads", 1, "single", "Vanløse"],
+    ["Rødkilde Plads", 2, "not_found", undefined],
+    ["Skellet", 1, "single", "Frederiksberg (post-nr.)"],
+    ["Skellet", 2, "not_found", undefined],
+  ])("%s %i honours the printed number rule", (street, number, status, officialBydel) => {
+    const result = resolveStreetRoute(STREET_SAMPLE, street, "", number);
+    expect(result.status).toBe(status);
+    if (officialBydel) expect(result).toMatchObject({ officialBydel });
+  });
+
+  test("a single possible district does not make missing number evidence sufficient", () => {
+    for (const street of ["Jernbane Allé", "Rødkilde Plads"]) {
+      expect(resolveStreetRoute(STREET_SAMPLE, street).status).toBe("needs_house_number");
+    }
+    expect(resolveStreetRoute(STREET_SAMPLE, "Skellet").status).toBe("needs_side");
+  });
+
+  test("preserves the house suffix for Rødkilde Plads 1Z", () => {
+    expect(matchManualLocation("Rødkilde Plads 1Z, 2720 Vanløse", STREET_SAMPLE, [])).toMatchObject({
+      displayedHouseNumber: "1Z",
+      route: { status: "single", officialBydel: "Vanløse" },
+    });
+  });
+});

@@ -159,3 +159,11 @@ test("older or conflicting Jagtvej snapshots cannot replace the reviewed routing
     data: corrected, dataToCache: corrected,
   });
 });
+
+test("a stale unbounded row cannot replace a reviewed street rule", () => {
+  const local = makeValidData("bundled");
+  local.byen.streetSample = [{ street: "Jernbane Allé", bydel: "Vanløse", from: 3, side: "odd" }];
+  const remote = makeValidData("older");
+  remote.byen.streetSample = [{ street: "Jernbane Allé", bydel: "Vanløse" }];
+  expect(resolveVisitationUpdate(remote, remote, local)).toEqual({ data: local, dataToCache: null });
+});

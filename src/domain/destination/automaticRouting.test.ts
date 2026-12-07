@@ -371,65 +371,78 @@ describe("automatic Destination routing strategy", () => {
       area: "byen",
       street: "Frederiksberg Allé",
       displayedHouseNumber: "",
-      route: { status: "single" },
+      route: { status: "needs_house_number" },
     });
 
-    expect(getCanonicalRoutingRows(rows, STREET_SAMPLE)).toEqual([
-      ...STREET_SAMPLE,
-      { street: "Vilhelm Thomsens Allé", bydel: "Valby", postalCodes: ["2500"] },
-      { street: "August Wimmers Vej", bydel: "Valby", postalCodes: ["2500"] },
-    ]);
+    expect(getCanonicalRoutingRows(rows, STREET_SAMPLE)).toBe(STREET_SAMPLE);
   });
 
   test.each([
     ["Vilhelm Thomsens Allé", 50],
-    ["Vilhelm Thomsens Allé", 52],
     ["August Wimmers Vej", 14],
-    ["August Wimmers Vej", 16],
-  ] as const)("routes reported Valby address %s %i to Hvidovre", (street, houseNumber) => {
-    // Exercise both the bundled table and a downloaded table missing these streets.
-    for (const source of [STREET_SAMPLE, [{ street: "Testvej", bydel: "Vanløse" }]]) {
-      const rows = getCanonicalRoutingRows(source, STREET_SAMPLE);
-      const automatic = deriveAutomaticRoutingStrategy(
-        { street, houseNumber, postcode: "2500", city: "Valby", municipalityCode: "0101" },
-        rows,
-      );
-      const manual = matchManualLocation(
-        `${street} ${houseNumber}, 2500 Valby`,
-        rows,
-        municipalities,
-      );
-      for (const match of [automatic, manual]) {
-        expect(match).toMatchObject({
-          area: "byen",
-          route: { status: "single", officialBydel: "Valby (2500)" },
-        });
-        expect(resolveHospitalCode({
-          area: "byen",
-          bydel: "Valby (2500)",
-          category: getByenCategory("skadestue")!,
-          map: BYEN_MAP,
-        })).toBe("HVH");
-      }
+    ["Valbyholm", 9],
+    ["Valbyholm", 17],
+    ["Valby Langgade", 100],
+  ] as const)("uses the Regionen matrix for %s %i, 2500 Valby", (street, houseNumber) => {
+    const expected = { area: "region", kommune: "Valby" };
+    expect(deriveAutomaticRoutingStrategy(
+      { street, houseNumber, postcode: "2500", city: "Valby", municipalityCode: "0101" },
+      STREET_SAMPLE,
+    )).toEqual(expected);
+    for (const address of [`${street} ${houseNumber}, 2500 Valby`, `${street} ${houseNumber} 2500 Valby`, "2500 Valby", "Valby"]) {
+      expect(matchManualLocation(address, STREET_SAMPLE, ["Valby"])).toEqual(expected);
     }
+    expect(resolveHospitalCode({
+      area: "region", kommune: "Valby", category: "akutmodtagelse", map: REGION_SYD_MAP,
+    })).toBe("HVH");
+    expect(resolveHospitalCode({
+      area: "region", kommune: "Valby", category: "traumecenter", map: REGION_SYD_MAP,
+    })).toBe("RH");
   });
 
-  test("reported entries do not override existing street rules or route unknown Valby streets", () => {
-    const published = [
-      { street: "Vilhelm Thomsens Allé", bydel: "Valby", unresolvedReason: "Requires review" },
-    ];
-    const rows = getCanonicalRoutingRows(published, STREET_SAMPLE);
-    expect(rows.filter((row) => row.street === "Vilhelm Thomsens Allé")).toEqual(published);
+  test("neither a street name nor a conflicting municipality is treated as Valby", () => {
     expect(deriveAutomaticRoutingStrategy(
-      { street: "Vilhelm Thomsens Allé", postcode: "2500", city: "Valby" }, rows,
-    )).toMatchObject({ area: "byen", route: { status: "still_ambiguous" } });
+      { street: "Valbyholm", postcode: "2500", city: "Valby", municipalityCode: "0167" }, STREET_SAMPLE,
+    )).toEqual({ area: "region", kommune: "Hvidovre" });
     expect(deriveAutomaticRoutingStrategy(
-      { street: "August Wimmers Vej", postcode: "2720", city: "Vanløse" }, rows,
+      { street: "Valbyholm", postcode: "2720", city: "Vanløse" }, STREET_SAMPLE,
     )).toEqual({ area: "unresolved", reason: "unknown_city_street" });
+    expect(matchManualLocation("Valbyholm 13", STREET_SAMPLE, ["Valby"])).toEqual({ area: "unresolved" });
+  });
+
+  test.each([
+    ["2200", "København N"], ["1621", "København V"], ["2100", "København Ø"],
+    ["2450", "København SV"], ["2000", "Frederiksberg"], ["2400", "Bispebjerg"],
+    ["2300", "Amager"],
+  ])("recognises %s %s as Byen without overwriting house-range rules", (postcode, city) => {
+    const street = [{ street: "Prøvevej", bydel: "Vesterbro", from: 1, to: 11 },
+      { street: "Prøvevej", bydel: "Bispebjerg", from: 12, to: 30 }];
+    expect(deriveAutomaticRoutingStrategy({ street: "Prøvevej", houseNumber: 13, postcode, city }, street))
+      .toMatchObject({ area: "byen", route: { status: "single", officialBydel: "Bispebjerg" } });
+    expect(matchManualLocation(`Prøvevej 13A ${postcode} ${city}`, street, ["Valby"]))
+      .toMatchObject({ area: "byen", displayedHouseNumber: "13A", postcode, route: { status: "single", officialBydel: "Bispebjerg" } });
+    expect(matchManualLocation(`Prøvevej, ${postcode} ${city}`, street, ["Valby"]))
+      .toMatchObject({ area: "byen", displayedHouseNumber: "", route: { status: "needs_house_number" } });
+  });
+
+  test("an explicit Byen locality does not invent a hospital for an unknown street", () => {
+    expect(matchManualLocation("Ukendtvej 12, 2450 København SV", STREET_SAMPLE, ["Valby"]))
+      .toMatchObject({ area: "byen", postcode: "2450", route: { status: "not_found" } });
+    expect(matchManualLocation("Valbyholm 13, 2720 Valby", STREET_SAMPLE, ["Valby"]))
+      .toEqual({ area: "unresolved" });
     expect(deriveAutomaticRoutingStrategy(
-      { street: "Ukendtvej", postcode: "2500", city: "Valby" }, rows,
-    )).toEqual({ area: "unresolved", reason: "unknown_city_street" });
-    expect(getCanonicalRoutingRows(rows, STREET_SAMPLE)).toBe(rows);
+      { street: "Valbyholm", postcode: "2720", city: "Valby", municipalityCode: "0101" },
+      STREET_SAMPLE,
+    )).toEqual({ area: "unresolved", reason: "missing_area_evidence" });
+  });
+
+  test("Valby Langgade in 1799 København V remains a Byen street", () => {
+    expect(deriveAutomaticRoutingStrategy(
+      { street: "Valby Langgade", houseNumber: 13, postcode: "1799", city: "København V", municipalityCode: "0101" },
+      STREET_SAMPLE,
+    )).toMatchObject({ area: "byen", route: { status: "single", officialBydel: "Vesterbro" } });
+    expect(matchManualLocation("Valby Langgade 13 1799 København V", STREET_SAMPLE, ["Valby"]))
+      .toMatchObject({ area: "byen", postcode: "1799", route: { status: "single", officialBydel: "Vesterbro" } });
   });
 
   test("manual input selects municipality routing outside Copenhagen", () => {

@@ -131,3 +131,49 @@ describe("visitation data schema", () => {
     expect(parseVisitationData(oversized)).toBeNull();
   });
 });
+
+test("repairs known old Jagtvej rows without losing published changes elsewhere", () => {
+  const local = makeValidData("bundled-with-reviewed-jagtvej");
+  local.byen.streetSample = [
+    { street: "Jagtvej", bydel: "Nørrebro - indre", from: 2, to: 118, side: "even" },
+    { street: "Jagtvej", bydel: "Østerbro - indre", from: 120, side: "even" },
+    { street: "Jagtvej", bydel: "Nørrebro - ydre", side: "odd" },
+  ];
+  const canonicalEven = local.byen.streetSample.slice(0, 2);
+  const oldOdd = { street: "Jagtvej (ulige)", bydel: "Nørrebro - ydre" };
+  const duplicateRows = [
+    { street: "Jagtvej (120-)", bydel: "Østerbro - indre" },
+    { street: "Jagtvej (2-118)", bydel: "Nørrebro - indre" },
+  ];
+  const unrelated = { street: "Testvej", bydel: "Bispebjerg" };
+  for (const duplicates of [[], duplicateRows]) {
+    const published = makeValidData("published");
+    published.byen.aliases = { testvej: "testvej" };
+    published.byen.streetSample = [...canonicalEven, oldOdd, ...duplicates, unrelated];
+    published.region.map.Ballerup!.akutmodtagelse = "UNKNOWN";
+    const update = resolveVisitationUpdate(published, null, local);
+    expect(update.dataToCache).toEqual(published);
+    expect(update.data.region).toEqual(published.region);
+    expect(update.data.byen.map).toEqual(published.byen.map);
+    expect(update.data.byen.aliases).toEqual(published.byen.aliases);
+    expect(update.data.byen.streetSample).toEqual([unrelated, ...local.byen.streetSample]);
+    expect(resolveVisitationUpdate(null, published, local)).toEqual({ data: update.data, dataToCache: null });
+    const corrected = { ...published, byen: { ...published.byen, streetSample: update.data.byen.streetSample } };
+    expect(resolveVisitationUpdate(corrected, null, local)).toEqual({ data: corrected, dataToCache: corrected });
+  }
+});
+
+test("unknown changed rules block only the affected street", () => {
+  const local = makeValidData("bundled");
+  local.byen.streetSample = [{ street: "Skellet", bydel: "Frederiksberg (post-nr.)", side: "odd" }];
+  const published = makeValidData("published");
+  published.byen.streetSample.push({ street: "Skellet", bydel: "Frederiksberg (post-nr.)", side: "even" });
+  published.byen.aliases = { skellet: "testvej" };
+  const update = resolveVisitationUpdate(published, null, local);
+  expect(update.dataToCache).toEqual(published);
+  expect(update.data.byen.aliases).toEqual({});
+  expect(update.data.byen.streetSample).toEqual([
+    published.byen.streetSample[0],
+    expect.objectContaining({ street: "Skellet", unresolvedReason: expect.stringContaining("officielle visitationsvejledning") }),
+  ]);
+});

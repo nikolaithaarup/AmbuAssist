@@ -32,8 +32,17 @@ async function run() {
       const context = await browser.newContext({ viewport, serviceWorkers: "block" });
       let portalDown = false;
       let logoutRequests = 0;
+      // Synthetic GPS/address candidates only; never use a patient address.
+      let destinationAddresses = [];
+      const makeAddress = (street, streetNumber, postalCode, city, distanceMeters = 5) => ({
+        street, streetNumber, postalCode, city, municipalityCode: "0101",
+        formattedAddress: `${street} ${streetNumber}, ${postalCode} ${city}`, distanceMeters,
+      });
       await context.route("**/*", async (route) => {
         const url = new URL(route.request().url());
+        if (url.origin === origin && url.pathname === "/api/destination-geocode") {
+          return route.fulfill({ json: { addresses: destinationAddresses } });
+        }
         if (url.origin === origin) return route.continue();
         if (url.pathname === "/api/auth/ambuassist/device/logout") {
           const headers = { "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "access-control-allow-headers": "accept,content-type", "access-control-allow-methods": "POST,OPTIONS" };
@@ -79,6 +88,44 @@ async function run() {
         await observationGuide.getByTestId("abcstamp-cognition").waitFor({ state: "visible" });
         await observationGuide.getByTestId("abcstamp-affect").waitFor({ state: "visible" });
         assert.equal(await observationGuide.getByText(/\d\s*\/\s*[78]/).count(), 0);
+        await context.grantPermissions(["geolocation"], { origin });
+        await context.setGeolocation({ latitude: 55.67, longitude: 12.52, accuracy: 10 });
+        destinationAddresses = ["13", "15", "11", "9", "17"].map((n, i) => makeAddress("Valbyholm", n, "2500", "Valby", 5+i));
+        await page.goto(origin + "/tools/destination");
+        const gpsChoices = page.getByTestId("destination-gps-confirmation");
+        const destination = page.getByTestId("destination-result");
+        await gpsChoices.getByRole("button", { name: "Valby", exact: true })
+          .waitFor({ state: "visible", timeout: 30000 });
+        assert.equal(await gpsChoices.getByRole("button", { name: /Valbyholm/ }).count(), 0);
+        assert.equal(await destination.isVisible(), false);
+        await gpsChoices.getByRole("button", { name: "Valby", exact: true }).click();
+        await destination.getByText(/Hvidovre/).first().waitFor({ state: "visible" });
+
+        destinationAddresses = [makeAddress("Valby Langgade", "13", "1799", "København V")];
+        await page.reload();
+        const cityChoice = gpsChoices.getByRole("button", { name: "Valby Langgade 13, 1799 København V", exact: true });
+        await cityChoice.waitFor({ state: "visible", timeout: 30000 });
+        assert.equal(await destination.isVisible(), false);
+        await cityChoice.click();
+        await destination.waitFor({ state: "visible" });
+        await page.getByText("Valby Langgade 13 · Vesterbro", { exact: true }).waitFor({ state: "visible" });
+
+        destinationAddresses = [makeAddress("Jagtvej", "119", "2200", "København N")];
+        await page.reload();
+        const splitStreet = gpsChoices.getByRole("button", { name: "Jagtvej 119, 2200 København N", exact: true });
+        await splitStreet.waitFor({ state: "visible", timeout: 30000 });
+        assert.equal(await destination.isVisible(), false);
+        await splitStreet.click();
+        await destination.waitFor({ state: "visible" });
+        await page.getByText("Jagtvej 119 · Nørrebro - ydre", { exact: true }).waitFor({ state: "visible" });
+
+        destinationAddresses = [makeAddress("Haveforeningen 1907 Kongelundsvej", "12A", "2300", "København S")];
+        await page.reload();
+        const knownGarden = gpsChoices.getByRole("button", { name: /1907 Kongelundsvej 12A/ });
+        await knownGarden.waitFor({ state: "visible", timeout: 30000 });
+        assert.equal(await destination.isVisible(), false);
+        await knownGarden.click();
+        await destination.waitFor({ state: "visible" });
 
         // Synthetic local test only: no production account, backend or patient data.
         await page.goto(origin + "/tools/assessment-tools/cardiac-resus");

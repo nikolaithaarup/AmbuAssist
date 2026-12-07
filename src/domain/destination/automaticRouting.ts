@@ -1,5 +1,6 @@
-import { parseHouseNumber, parseStreetName } from "./address";
+import { haveforeningStreetKey, parseHouseNumber, parseStreetName } from "./address";
 import {
+  getStreetLookupKey,
   mapByenGeocodeToOfficialBydel,
   mapRegionCityToKommune,
   norm,
@@ -163,18 +164,40 @@ export type AddressRoutingEvidence = {
   houseNumber?: number;
 };
 
+const BYEN_LOCALITIES = new Set([
+  "bispebjerg", "nørrebro", "indre nørrebro", "ydre nørrebro", "østerbro",
+  "indre østerbro", "ydre østerbro", "vesterbro", "indre by", "vanløse",
+  "brønshøj", "husum", "brønshøj husum", "christianshavn", "frederiksberg c",
+]);
+
+function isByenLocality(value?: string) {
+  const locality = norm(value).replace(/[.]+$/u, "");
+  return BYEN_LOCALITIES.has(locality) ||
+    /^(?:københavn|kobenhavn|koebenhavn)(?: (?:k|n|nv|ø|o|oe|v|s|sv))?$/u.test(locality) ||
+    /^frederiksberg(?: c)?$/u.test(locality);
+}
+
 function hasCopenhagenEvidence(address: AddressRoutingEvidence) {
   if (mapByenGeocodeToOfficialBydel(address)) return true;
-  const locality = norm(
-    [address.city, address.district, address.subregion, address.region]
-      .filter(Boolean)
-      .join(" "),
-  );
-  return (
-    locality.includes("københavn") ||
-    locality.includes("kobenhavn") ||
-    locality.includes("frederiksberg")
-  );
+  return [address.city, address.district, address.subregion].some(isByenLocality);
+}
+
+/** Operational visitation areas are not identical to the legal municipalities.
+ * An explicit Valby locality uses the Regionen row, while an authoritative
+ * DAR code for a different municipality still takes priority over post-town text. */
+function hasConflictingValbyPostcode(address: AddressRoutingEvidence) {
+  const postcode = String(address.postcode ?? "").trim();
+  return norm(address.city) === "valby" && !!postcode && postcode !== "2500";
+}
+
+function isRegionalValby(address: AddressRoutingEvidence, municipalityCode: string) {
+  if (municipalityCode && municipalityCode !== "0101") return false;
+  const postcode = String(address.postcode ?? "").trim();
+  if (postcode && postcode !== "2500") return false;
+  const city = norm(address.city);
+  const district = norm(address.district);
+  return city === "valby" || (postcode === "2500" && district === "valby") ||
+    (postcode === "2500" && !city && !district);
 }
 
 export function deriveAutomaticRoutingStrategy(
@@ -184,6 +207,10 @@ export function deriveAutomaticRoutingStrategy(
 ): AutomaticRoutingStrategy {
   const street = String(address.street ?? "").trim();
   const municipalityCode = String(address.municipalityCode ?? "").trim();
+  if ((!municipalityCode || municipalityCode === "0101") && hasConflictingValbyPostcode(address)) {
+    return { area: "unresolved", reason: "missing_area_evidence" };
+  }
+  if (isRegionalValby(address, municipalityCode)) return { area: "region", kommune: "Valby" };
   const isCityMunicipality = municipalityCode === "0101" || municipalityCode === "0147";
   // Preserve the deliberately approved Byen/Amager policy for Dragør and Tårnby.
   const isAmagerMunicipality = municipalityCode === "0155" || municipalityCode === "0185";
@@ -202,7 +229,8 @@ export function deriveAutomaticRoutingStrategy(
       streetAliases,
     );
     if (route.status === "not_found") {
-      if (isAmagerFallbackPostcode(address.postcode)) {
+      // An explicitly named garden must match a reviewed row, not just Amager.
+      if (!haveforeningStreetKey(street) && isAmagerFallbackPostcode(address.postcode)) {
         const postcode = String(
           address.postcode,
         ).trim() as AmagerFallbackPostcode;
@@ -269,30 +297,12 @@ export function getCanonicalStreetLabel(value: string) {
     .trim();
 }
 
-/**
- * Supplemental street entries reported and confirmed by the app maintainer
- * on 2026-12-03. Kept separate from the official PDF transcription ledger.
- * Use the existing Valby matrix, not a hard-coded hospital destination.
- */
-const REPORTED_BYEN_STREET_ROWS: readonly RawStreetRow[] = [
-  { street: "Vilhelm Thomsens Allé", bydel: "Valby", postalCodes: ["2500"] },
-  { street: "August Wimmers Vej", bydel: "Valby", postalCodes: ["2500"] },
-];
-
 export function getCanonicalRoutingRows(
   rows: RawStreetRow[],
   canonicalFallback: RawStreetRow[],
 ) {
-  const containsLegacyRangeLabels = rows.some(
-    (row) => getCanonicalStreetLabel(row.street) !== row.street.trim(),
-  );
-  const base = containsLegacyRangeLabels ? canonicalFallback : rows;
-  // A published rule always wins, including explicit ranges and ambiguities.
-  const existing = new Set(base.map((row) => norm(row.street)));
-  const additions = REPORTED_BYEN_STREET_ROWS.filter(
-    (row) => !existing.has(norm(row.street)),
-  );
-  return additions.length ? [...base, ...additions] : base;
+  return rows.some((row) => getCanonicalStreetLabel(row.street) !== row.street.trim())
+    ? canonicalFallback : rows;
 }
 
 export function matchManualLocation(
@@ -301,27 +311,39 @@ export function matchManualLocation(
   municipalities: readonly Kommune[],
   streetAliases: StreetAliasMap = {},
 ): ManualLocationMatch {
-  const parsedStreet = parseStreetName(undefined, input) ?? input;
-  const postcode = input.match(/\b\d{4}\b/)?.[0];
-  const normalizedInput = norm(input);
-  const kommune = municipalities.find(
-    (candidate) =>
-      normalizedInput === norm(candidate) ||
-      normalizedInput.includes(norm(candidate)),
-  );
-  const hasExplicitCopenhagenEvidence = hasCopenhagenEvidence({
-    postcode,
-    city: input,
-  });
-  if (kommune && !hasExplicitCopenhagenEvidence) {
-    return { area: "region", kommune };
-  }
+  const query = input.trim();
+  const normalizedInput = norm(query);
+  const selectedMunicipality = municipalities.find((candidate) => normalizedInput === norm(candidate));
+  if (selectedMunicipality) return { area: "region", kommune: selectedMunicipality };
 
-  const parsedStreetKey = norm(parsedStreet);
+  // Read only a trailing postal code/locality as location evidence; a house
+  // number, a street named after a municipality, or a mid-string code is not it.
+  const exactGarden = haveforeningStreetKey(query) && streetRows.some(
+    (row) => norm(row.street) === getStreetLookupKey(streetRows, query, streetAliases),
+  );
+  const postalSuffix = exactGarden ? null : /(?:^|[\s,])(\d{4})\s+([\p{L}][\p{L} .’'-]*)$/u.exec(query);
+  const postcode = postalSuffix?.[1];
+  const locality = postalSuffix?.[2] ?? (query.includes(",") ? query.slice(query.lastIndexOf(",") + 1).trim() : "");
+  const addressPart = postalSuffix
+    ? query.slice(0, postalSuffix.index).replace(/[\s,]+$/u, "")
+    : query.split(",")[0].trim();
+  const parsedStreet = parseStreetName(undefined, addressPart) ?? addressPart;
+  const exactMunicipality = municipalities.find((candidate) => norm(locality) === norm(candidate));
+  const evidence = { city: locality, postcode };
+  if (hasConflictingValbyPostcode(evidence)) return { area: "unresolved" };
+  const inByen = hasCopenhagenEvidence(evidence);
+
+  if (isRegionalValby(evidence, "") && municipalities.includes("Valby")) {
+    return { area: "region", kommune: "Valby" };
+  }
+  if (exactMunicipality && !inByen) {
+    return { area: "region", kommune: exactMunicipality };
+  }
   const canonicalStreetKey =
-    streetAliases[normalizedInput] ??
-    streetAliases[parsedStreetKey] ??
-    parsedStreetKey;
+    (Object.prototype.hasOwnProperty.call(streetAliases, normalizedInput)
+      ? streetAliases[normalizedInput]
+      : undefined) ??
+    getStreetLookupKey(streetRows, parsedStreet, streetAliases);
   const streetRow = streetRows.find(
     (row) => norm(row.street) === canonicalStreetKey,
   );
@@ -329,7 +351,7 @@ export function matchManualLocation(
     const street = getCanonicalStreetLabel(streetRow.street);
     // Street labels may contain routing ranges such as "(Nr. 1–13B)".
     // Those numbers describe the rule, not the patient's house number.
-    const parsedHouse = parseHouseNumber(input.replace(/\([^)]*\)/g, ""));
+    const parsedHouse = parseHouseNumber(addressPart.replace(/\([^)]*\)/g, ""));
     const displayedHouseNumber = parsedHouse.number
       ? String(parsedHouse.number) + (parsedHouse.suffix ?? "")
       : "";
@@ -349,7 +371,19 @@ export function matchManualLocation(
     };
   }
 
-  return kommune ? { area: "region", kommune } : { area: "unresolved" };
+  if (inByen && parsedStreet) {
+    // Byen can be known even when its authoritative street table has no match.
+    // Keep the address editable rather than substituting a broad district route.
+    const parsedHouse = parseHouseNumber(addressPart.replace(/\([^)]*\)/g, ""));
+    return {
+      area: "byen",
+      street: parsedStreet,
+      displayedHouseNumber: parsedHouse.number ? `${parsedHouse.number}${parsedHouse.suffix ?? ""}` : "",
+      postcode,
+      route: { status: "not_found", message: "Street was not found in the routing table." },
+    };
+  }
+  return { area: "unresolved" };
 }
 
 export function getByenCategory(category: DestinationCategoryIntent) {

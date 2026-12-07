@@ -17,6 +17,7 @@ import { REGION_MIDT_MAP } from "../features/destination/data/regionMidt";
 import { REGION_NORD_MAP } from "../features/destination/data/regionNord";
 import { REGION_SYD_MAP } from "../features/destination/data/regionSyd";
 import {
+  applyReviewedStreetCorrections,
   hasVisitationCoverage,
   parseVisitationData,
   resolveVisitationUpdate,
@@ -66,6 +67,7 @@ function safeParseCached(value: string | null): BackendVisitationData | null {
 
 export async function loadVisitationData(): Promise<BackendVisitationData> {
   const cached = safeParseCached(await AsyncStorage.getItem(CACHE_KEY));
+  const fallback = () => cached ? applyReviewedStreetCorrections(cached, LOCAL_VISITATION_DATA) : LOCAL_VISITATION_DATA;
 
   try {
     const published = await fetchPublishedVisitation();
@@ -85,7 +87,7 @@ export async function loadVisitationData(): Promise<BackendVisitationData> {
     const regionSnap = await getDoc(regionRef);
 
     if (!regionSnap.exists()) {
-      return cached ?? LOCAL_VISITATION_DATA;
+      return fallback();
     }
 
     const activeVersion = String(regionSnap.data()?.activeVersion || "v1");
@@ -113,7 +115,7 @@ export async function loadVisitationData(): Promise<BackendVisitationData> {
     const regionSydArea = areas.regionSyd;
 
     if (!byenArea || !regionMidtArea) {
-      return cached ?? LOCAL_VISITATION_DATA;
+      return fallback();
     }
 
     const backendData: BackendVisitationData = {
@@ -152,6 +154,6 @@ export async function loadVisitationData(): Promise<BackendVisitationData> {
     return update.data;
   } catch (error) {
     console.log("Could not load backend visitation data:", error);
-    return cached ?? LOCAL_VISITATION_DATA;
+    return fallback();
   }
 }

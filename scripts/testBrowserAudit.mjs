@@ -88,6 +88,8 @@ async function run() {
         assert.equal(await incidentPanel.count(), 0);
         const escortPanel = page.getByTestId("field-reference-panel-assistance");
         await escortPanel.getByText(/ASS SKS 3XX/).waitFor({ state: "visible" });
+        await escortPanel.getByText(/hospital og afdeling/).waitFor({ state: "visible" });
+        await escortPanel.getByText(/mobilnr\. eller radioens ISSI/).waitFor({ state: "visible" });
 
         await page.goto(origin + "/tools/assessment-tools");
         await page.getByText("Lovgivning", { exact: true }).click({ timeout: 30000 });

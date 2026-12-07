@@ -40,8 +40,9 @@ const radioDa: FieldReference = {
       "På stedet: Ambulancer bruger SUND på det tildelte SKS. Skift på Sepura via Groups → anvist gruppeindeks → Select / Vælg, og tjek at displayet viser det tildelte SKS og den rigtige talegruppe. Følg særskilt besked om ISL, KST eller opmarch.",
     ], links: [firstAmbulance, refas, refil] },
     { id: "assistance", title: "Eskorte / assistance", paragraphs: [
-      "Ved politieskorte: Ét tildelt ASS SKS 3XX pr. eskorte. 3XX er en pladsholder, ikke et fast nummer.",
-      "Groups → anvist gruppeindeks → Select / Vælg. Bekræft gruppen med politiet før start. Spørg AMK, hvis den ikke er meldt.",
+      "Bed om politieskorte via Regionens Vagtcentral (AMK). Politiet beslutter, om der gives eskorte, og anviser mødested og rute.",
+      "Hav klar: køretøjstype og funktion · hospital og afdeling · ønsket kontaktpunkt og forventet ankomst som klokkeslæt · ambulancens mobilnr. eller radioens ISSI.",
+      "Brug den talegruppe, der meldes til netop din eskorte. Den nationale netskitse viser ét tildelt ASS SKS 3XX. Groups → anvist gruppeindeks → Select / Vælg → tjek gruppenavnet. Ingen fast kanal.",
     ], links: [escort, refas] },
   ],
 };
@@ -97,8 +98,9 @@ const radioEn: FieldReference = {
       "On scene: ambulances use SUND on the assigned SKS. On Sepura, use Groups → assigned group index → Select. Verify the SKS and talkgroup shown on the display. Follow separate instructions for ISL, the command post or staging.",
     ], links: [firstAmbulance, refas, refil] },
     { id: "assistance", title: "Escort / assistance", paragraphs: [
-      "For police escort, use one assigned ASS SKS 3XX per escort. 3XX is a placeholder, not a fixed number.",
-      "Groups → assigned group index → Select. Confirm the group with police before departure. Ask AMK if it has not been communicated.",
+      "Request a police escort through regional dispatch (AMK). Police decide whether to provide it and assign the meeting point and route.",
+      "Have ready: vehicle type and role · destination hospital and department · requested meeting point and expected clock time · ambulance mobile number or radio ISSI.",
+      "Use the group assigned to this escort. The national diagram shows one assigned ASS SKS 3XX. Groups → assigned group index → Select → check the displayed group. There is no standing channel.",
     ], links: [escort, refas] },
   ],
 };

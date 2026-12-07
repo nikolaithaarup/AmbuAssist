@@ -203,7 +203,8 @@ export function deriveAutomaticRoutingStrategy(
       streetAliases,
     );
     if (route.status === "not_found") {
-      if (isAmagerFallbackPostcode(address.postcode)) {
+      // An explicitly named garden must match a reviewed row, not just Amager.
+      if (!haveforeningStreetKey(street) && isAmagerFallbackPostcode(address.postcode)) {
         const postcode = String(
           address.postcode,
         ).trim() as AmagerFallbackPostcode;

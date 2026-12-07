@@ -40,6 +40,15 @@ describe("reviewed Haveforening aliases", () => {
     }
   });
 
+  test("unknown named gardens do not inherit broad Amager routing", () => {
+    expect(deriveAutomaticRoutingStrategy({
+      street: "Haveforeningen Ukendt Have", postcode: "2300", municipalityCode: "0101",
+    }, STREET_SAMPLE)).toMatchObject({ area: "unresolved", reason: "unknown_city_street" });
+    expect(deriveAutomaticRoutingStrategy({
+      street: "Ukendt Vej", postcode: "2300", municipalityCode: "0101",
+    }, STREET_SAMPLE)).toMatchObject({ area: "byen", source: "postal_district_fallback" });
+  });
+
   test("a prefix alias does not guess an answer for an unresolved garden", () => {
     expect(matchManualLocation("Haveforeningen Aldersro 12, 2100 København Ø", STREET_SAMPLE, []))
       .toMatchObject({ area: "byen", route: { status: "still_ambiguous" } });

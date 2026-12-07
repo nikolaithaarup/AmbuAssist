@@ -17,6 +17,19 @@ describe("reviewed Haveforening aliases", () => {
     },
   );
 
+  test.each([
+    ["Hf. Elmely", "2300", "Amager (2300, 2770 og 2791)"],
+    ["Haveforeningen Mellemvejs", "2450", "Kgs. Enghave (2450)"],
+  ])("%s uses its reviewed spelling match, not a postal fallback", (street, postcode, officialBydel) => {
+    const expected = { status: "single", officialBydel };
+    expect(matchManualLocation(`${street} 12, ${postcode} København S`, STREET_SAMPLE, []))
+      .toMatchObject({ area: "byen", route: expected });
+    expect(deriveAutomaticRoutingStrategy({
+      street, houseNumber: 12, postcode, municipalityCode: "0101",
+    }, STREET_SAMPLE)).toMatchObject({ area: "byen", source: "street", route: expected });
+    expect(resolveStreetRoute([], street)).toMatchObject({ status: "not_found" });
+  });
+
   test("a numeral in a reviewed name is not a house number or postcode", () => {
     const input = "Hf. 1907 Kongelundsvej 12B, 2300 København S";
     expect(parseStreetName(undefined, input)).toBe("Hf. 1907 Kongelundsvej");

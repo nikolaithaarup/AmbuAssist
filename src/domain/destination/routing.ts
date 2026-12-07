@@ -26,9 +26,20 @@ export function getStreetLookupKey(
   const requestedKey = norm(street);
   if (Object.prototype.hasOwnProperty.call(aliases, requestedKey)) return aliases[requestedKey];
   const gardenKey = haveforeningStreetKey(street);
-  if (!gardenKey || gardenKey === requestedKey) return requestedKey;
-  if (rows.some((row) => norm(row.street) === requestedKey)) return requestedKey;
-  return rows.some((row) => norm(row.street) === gardenKey) ? gardenKey : requestedKey;
+  if (!gardenKey || rows.some((row) => norm(row.street) === requestedKey)) return requestedKey;
+  if (Object.prototype.hasOwnProperty.call(aliases, gardenKey)) return aliases[gardenKey];
+  if (rows.some((row) => norm(row.street) === gardenKey)) return gardenKey;
+
+  // Byen pp. 22–23 were visually checked. Allow these two printed names
+  // to reference their existing historical spellings until the ledger is
+  // reconciled. This does not add a rule if the target is missing.
+  const reviewedSpelling =
+    gardenKey === "hf. elmely" ? "hf. elmelv" :
+    gardenKey === "hf. mellemvejs" ? "hf. mellemvej" :
+    undefined;
+  return reviewedSpelling && rows.some((row) => norm(row.street) === reviewedSpelling)
+    ? reviewedSpelling
+    : requestedKey;
 }
 
 export type StreetRouteResult =

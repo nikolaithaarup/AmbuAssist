@@ -61,6 +61,18 @@ async function run() {
       await nav.getByRole("tab", { name: /Hjem|Home/ }).click();
       await assertVisibleInViewport(nav, viewport);
       if (viewport.width === 430) {
+        // Keep the PWA VGAS shortcut on Home, not in the assessment submenu.
+        const vgasCard = page.getByRole("button", { name: "VGAS / CRP", exact: true });
+        await vgasCard.waitFor({ state: "visible" });
+        assert.equal(await vgasCard.count(), 1);
+        await vgasCard.click();
+        await page.waitForURL(/\/tools\/assessment-tools\/bloodgas(?:[/?#]|$)/);
+        await page.goto(origin + "/home");
+        await page.getByRole("button", { name: /^(Vurderingsværktøjer|Assessment tools)$/i }).click();
+        await page.waitForURL(/\/tools\/assessment-tools\/?(?:[?#].*)?$/);
+        await page.getByRole("button", { name: /^(Adfærd & Geriatri|Behavioural & Geriatric)$/ }).waitFor({ state: "visible" });
+        assert.equal(await vgasCard.count(), 0);
+
         await page.goto(origin + "/tools/assessment-tools/behavioural-geriatric");
         const cfsTab = page.getByRole("tab", { name: "CFS", exact: true });
         await cfsTab.click({ timeout: 30000 });

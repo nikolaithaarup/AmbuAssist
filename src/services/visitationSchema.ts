@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mapStreetBydelToOfficialBydel, norm } from "../domain/destination/routing";
 
 import type {
   Bydel,
@@ -197,7 +198,34 @@ export function hasVisitationCoverage(
       candidate[geography]?.[category] !== undefined,
     ),
   );
-  return covers(data.byen.map, baseline.byen.map) &&
+  // Do not let an older snapshot erase a visually verified street correction.
+  // Validate these canonical rule sets as a unit rather than mixing versions.
+  const protectedKeys = new Set(["jagtvej", "jernbane allé", "rødkilde plads", "skellet"]);
+  const signatures = (rows: StreetSampleRow[]) => {
+    const byStreet = new Map<string, Set<string>>();
+    for (const row of rows) {
+      const key = norm(row.street);
+      if (!protectedKeys.has(key)) continue;
+      const street = byStreet.get(key) ?? new Set<string>();
+      street.add(JSON.stringify([
+        mapStreetBydelToOfficialBydel(row.bydel),
+        row.from ?? null, row.to ?? null, row.side ?? null,
+        [...new Set(row.postalCodes ?? [])].sort(), row.unresolvedReason ?? "",
+      ]));
+      byStreet.set(key, street);
+    }
+    return byStreet;
+  };
+  const reviewedRules = signatures(baseline.byen.streetSample);
+  const publishedRules = signatures(data.byen.streetSample);
+  const coversReviewedRules = [...reviewedRules].every(([key, required]) => {
+    const candidate = publishedRules.get(key);
+    const alias = data.byen.aliases?.[key];
+    return (!alias || alias === key) && candidate?.size === required.size &&
+      [...required].every((signature) => candidate.has(signature));
+  });
+  return coversReviewedRules &&
+    covers(data.byen.map, baseline.byen.map) &&
     covers(data.region.map, baseline.region.map) &&
     (baseline.byen.streetSample.length === 0 || data.byen.streetSample.length > 0);
 }

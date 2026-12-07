@@ -73,6 +73,9 @@ async function run() {
         await page.goto(origin + "/tools/assessment-tools");
         await page.getByText("Radiobrug", { exact: true }).click({ timeout: 30000 });
         await page.waitForURL(/assessment-tools\/radio$/);
+        const amk = page.getByTestId("field-reference-toggle-amk");
+        await amk.click();
+        await page.getByTestId("field-reference-panel-amk").getByText(/Groups → tast/).waitFor({ state: "visible" });
         const incidentToggle = page.getByRole("button", { name: "Større hændelse / SKS", exact: true });
         const incidentPanel = page.getByTestId("field-reference-panel-incident");
         await assertVisibleInViewport(incidentToggle, viewport);
@@ -83,6 +86,10 @@ async function run() {
         assert.equal(await incidentToggle.getAttribute("aria-expanded"), "true");
         await page.getByRole("button", { name: "Eskorte / assistance", exact: true }).click();
         assert.equal(await incidentPanel.count(), 0);
+        const escortPanel = page.getByTestId("field-reference-panel-assistance");
+        await escortPanel.getByText(/ASS SKS 3XX/).waitFor({ state: "visible" });
+        await escortPanel.getByText(/hospital og afdeling/).waitFor({ state: "visible" });
+        await escortPanel.getByText(/mobilnr\. eller radioens ISSI/).waitFor({ state: "visible" });
 
         await page.goto(origin + "/tools/assessment-tools");
         await page.getByText("Lovgivning", { exact: true }).click({ timeout: 30000 });
@@ -101,6 +108,10 @@ async function run() {
         await reportingPanel.getByRole("link", { name: /Vælg kommune/ }).waitFor({ state: "visible" });
         await reporting.click();
         assert.equal(await reportingPanel.count(), 0);
+        await page.getByRole("button", { name: "Nødret · § 14", exact: true }).click();
+        await page.getByTestId("field-reference-panel-necessity").getByText(/låst dør/).waitFor({ state: "visible" });
+        await page.getByRole("button", { name: "Nødværge · § 13", exact: true }).click();
+        await page.getByTestId("field-reference-panel-self-defence").getByText(/uretmæssigt angreb/).waitFor({ state: "visible" });
 
         // The account checks below start from Home as before.
         await page.goto(origin + "/home");

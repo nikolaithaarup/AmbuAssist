@@ -132,38 +132,48 @@ describe("visitation data schema", () => {
   });
 });
 
-test("older or conflicting Jagtvej snapshots cannot replace the reviewed routing", () => {
+test("repairs known old Jagtvej rows without losing published changes elsewhere", () => {
   const local = makeValidData("bundled-with-reviewed-jagtvej");
   local.byen.streetSample = [
     { street: "Jagtvej", bydel: "Nørrebro - indre", from: 2, to: 118, side: "even" },
     { street: "Jagtvej", bydel: "Østerbro - indre", from: 120, side: "even" },
-    { street: "Jagtvej", bydel: "Ydre Nørrebro", side: "odd" },
+    { street: "Jagtvej", bydel: "Nørrebro - ydre", side: "odd" },
   ];
-  const publish = (streetSample: BackendVisitationData["byen"]["streetSample"]) => ({
-    ...local, version: "published", byen: { ...local.byen, streetSample },
-  });
-  const old = publish([
-    ...local.byen.streetSample.slice(0, 2),
-    { street: "Jagtvej (ulige)", bydel: "Ydre Nørrebro" },
-  ]);
-  const conflict = publish([
-    ...local.byen.streetSample,
-    { street: "Jagtvej", bydel: "Indre Østerbro", from: 121, side: "odd" },
-  ]);
-  for (const data of [old, conflict]) {
-    expect(parseVisitationData(data)).not.toBeNull();
-    expect(resolveVisitationUpdate(data, old, local)).toEqual({ data: local, dataToCache: null });
+  const canonicalEven = local.byen.streetSample.slice(0, 2);
+  const oldOdd = { street: "Jagtvej (ulige)", bydel: "Nørrebro - ydre" };
+  const duplicateRows = [
+    { street: "Jagtvej (120-)", bydel: "Østerbro - indre" },
+    { street: "Jagtvej (2-118)", bydel: "Nørrebro - indre" },
+  ];
+  const unrelated = { street: "Testvej", bydel: "Bispebjerg" };
+  for (const duplicates of [[], duplicateRows]) {
+    const published = makeValidData("published");
+    published.byen.aliases = { testvej: "testvej" };
+    published.byen.streetSample = [...canonicalEven, oldOdd, ...duplicates, unrelated];
+    published.region.map.Ballerup!.akutmodtagelse = "UNKNOWN";
+    const update = resolveVisitationUpdate(published, null, local);
+    expect(update.dataToCache).toEqual(published);
+    expect(update.data.region).toEqual(published.region);
+    expect(update.data.byen.map).toEqual(published.byen.map);
+    expect(update.data.byen.aliases).toEqual(published.byen.aliases);
+    expect(update.data.byen.streetSample).toEqual([unrelated, ...local.byen.streetSample]);
+    expect(resolveVisitationUpdate(null, published, local)).toEqual({ data: update.data, dataToCache: null });
+    const corrected = { ...published, byen: { ...published.byen, streetSample: update.data.byen.streetSample } };
+    expect(resolveVisitationUpdate(corrected, null, local)).toEqual({ data: corrected, dataToCache: corrected });
   }
-  const corrected = publish(local.byen.streetSample);
-  expect(resolveVisitationUpdate(corrected, old, local)).toEqual({
-    data: corrected, dataToCache: corrected,
-  });
 });
 
-test("a stale unbounded row cannot replace a reviewed street rule", () => {
+test("unknown changed rules block only the affected street", () => {
   const local = makeValidData("bundled");
-  local.byen.streetSample = [{ street: "Jernbane Allé", bydel: "Vanløse", from: 3, side: "odd" }];
-  const remote = makeValidData("older");
-  remote.byen.streetSample = [{ street: "Jernbane Allé", bydel: "Vanløse" }];
-  expect(resolveVisitationUpdate(remote, remote, local)).toEqual({ data: local, dataToCache: null });
+  local.byen.streetSample = [{ street: "Skellet", bydel: "Frederiksberg (post-nr.)", side: "odd" }];
+  const published = makeValidData("published");
+  published.byen.streetSample.push({ street: "Skellet", bydel: "Frederiksberg (post-nr.)", side: "even" });
+  published.byen.aliases = { skellet: "testvej" };
+  const update = resolveVisitationUpdate(published, null, local);
+  expect(update.dataToCache).toEqual(published);
+  expect(update.data.byen.aliases).toEqual({});
+  expect(update.data.byen.streetSample).toEqual([
+    published.byen.streetSample[0],
+    expect.objectContaining({ street: "Skellet", unresolvedReason: expect.stringContaining("officielle visitationsvejledning") }),
+  ]);
 });

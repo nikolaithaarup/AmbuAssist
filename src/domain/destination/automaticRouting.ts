@@ -339,7 +339,6 @@ export function matchManualLocation(
   if (exactMunicipality && !inByen) {
     return { area: "region", kommune: exactMunicipality };
   }
-  const parsedStreetKey = norm(parsedStreet);
   const canonicalStreetKey =
     (Object.prototype.hasOwnProperty.call(streetAliases, normalizedInput)
       ? streetAliases[normalizedInput]

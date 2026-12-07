@@ -198,36 +198,80 @@ export function hasVisitationCoverage(
       candidate[geography]?.[category] !== undefined,
     ),
   );
-  // Do not let an older snapshot erase a visually verified street correction.
-  // Validate these canonical rule sets as a unit rather than mixing versions.
-  const protectedKeys = new Set(["jagtvej", "jernbane allé", "rødkilde plads", "skellet"]);
-  const signatures = (rows: StreetSampleRow[]) => {
-    const byStreet = new Map<string, Set<string>>();
-    for (const row of rows) {
-      const key = norm(row.street);
-      if (!protectedKeys.has(key)) continue;
-      const street = byStreet.get(key) ?? new Set<string>();
-      street.add(JSON.stringify([
-        mapStreetBydelToOfficialBydel(row.bydel),
-        row.from ?? null, row.to ?? null, row.side ?? null,
-        [...new Set(row.postalCodes ?? [])].sort(), row.unresolvedReason ?? "",
-      ]));
-      byStreet.set(key, street);
-    }
-    return byStreet;
-  };
-  const reviewedRules = signatures(baseline.byen.streetSample);
-  const publishedRules = signatures(data.byen.streetSample);
-  const coversReviewedRules = [...reviewedRules].every(([key, required]) => {
-    const candidate = publishedRules.get(key);
-    const alias = data.byen.aliases?.[key];
-    return (!alias || alias === key) && candidate?.size === required.size &&
-      [...required].every((signature) => candidate.has(signature));
-  });
-  return coversReviewedRules &&
-    covers(data.byen.map, baseline.byen.map) &&
+  return covers(data.byen.map, baseline.byen.map) &&
     covers(data.region.map, baseline.region.map) &&
     (baseline.byen.streetSample.length === 0 || data.byen.streetSample.length > 0);
+}
+
+// These are the exact old rules from the shipped dataset and Portal bootstrap.
+const LEGACY_STREET_RULES: StreetSampleRow[][] = [
+  [
+    { street: "Jagtvej", bydel: "Nørrebro - indre", from: 2, to: 118, side: "even" },
+    { street: "Jagtvej", bydel: "Østerbro - indre", from: 120, side: "even" },
+    { street: "Jagtvej (ulige)", bydel: "Nørrebro - ydre" },
+  ],
+  [{ street: "Jernbane Allé", bydel: "Vanløse" }],
+  [{ street: "Rødkilde Plads", bydel: "Vanløse" }],
+  [{ street: "Skellet", bydel: "Frederiksberg (post-nr.)" }],
+];
+const PORTAL_JAGTVEJ_DUPLICATES: StreetSampleRow[] = [
+  { street: "Jagtvej (120-)", bydel: "Østerbro - indre" },
+  { street: "Jagtvej (2-118)", bydel: "Nørrebro - indre" },
+];
+
+function streetRuleSignature(row: StreetSampleRow): string {
+  return JSON.stringify([
+    norm(row.street), mapStreetBydelToOfficialBydel(row.bydel),
+    row.from ?? null, row.to ?? null, row.side ?? null,
+    [...new Set(row.postalCodes ?? [])].sort(), row.unresolvedReason ?? "",
+  ]);
+}
+
+function sameStreetRules(left: StreetSampleRow[], right: StreetSampleRow[]): boolean {
+  const signatures = new Set(left.map(streetRuleSignature));
+  const required = new Set(right.map(streetRuleSignature));
+  return signatures.size === required.size && [...required].every((rule) => signatures.has(rule));
+}
+
+/** Repair only known legacy rules. Never discard an otherwise valid published
+ * snapshot or change its hospital matrix because one street differs. Unknown
+ * conflicting rules fail closed on that street, with the original snapshot
+ * preserved in storage so a subsequent Portal publication can resolve it. */
+export function applyReviewedStreetCorrections(
+  data: BackendVisitationData,
+  baseline: BackendVisitationData,
+): BackendVisitationData {
+  let streetSample = data.byen.streetSample;
+  let aliases = data.byen.aliases;
+  for (const legacy of LEGACY_STREET_RULES) {
+    const key = norm(legacy[0].street);
+    const reviewed = baseline.byen.streetSample.filter((row) => norm(row.street) === key);
+    if (!reviewed.length) continue;
+    const duplicates = key === "jagtvej" ? PORTAL_JAGTVEJ_DUPLICATES : [];
+    const legacyKeys = new Set([...legacy, ...duplicates].map((row) => norm(row.street)));
+    const affected = streetSample.filter((row) => legacyKeys.has(norm(row.street)));
+    const alias = aliases && Object.prototype.hasOwnProperty.call(aliases, key) ? aliases[key] : undefined;
+    if ((!alias || alias === key) && sameStreetRules(affected, reviewed)) continue;
+    const allowed = (!alias || alias === key || legacyKeys.has(alias)) && (
+      sameStreetRules(affected, legacy) || (duplicates.length > 0 &&
+        sameStreetRules(affected.filter((row) => !duplicates.some((known) =>
+          streetRuleSignature(known) === streetRuleSignature(row))), legacy))
+    );
+    streetSample = streetSample.filter((row) => !legacyKeys.has(norm(row.street))).concat(
+      allowed ? reviewed : [{
+        street: reviewed[0].street,
+        bydel: reviewed[0].bydel,
+        unresolvedReason: "Gadens publicerede regel kunne ikke bekræftes. Se den officielle visitationsvejledning.",
+      }],
+    );
+    if (aliases) {
+      aliases = Object.fromEntries(Object.entries(aliases)
+        .filter(([name]) => !legacyKeys.has(name))
+        .map(([name, target]) => [name, legacyKeys.has(target) ? key : target]));
+    }
+  }
+  return streetSample === data.byen.streetSample ? data :
+    { ...data, byen: { ...data.byen, streetSample, ...(aliases ? { aliases } : {}) } };
 }
 
 export function resolveVisitationUpdate(
@@ -238,11 +282,11 @@ export function resolveVisitationUpdate(
   const validatedRemote = parseVisitationData(remote);
 
   if (validatedRemote && hasVisitationCoverage(validatedRemote, local)) {
-    return { data: validatedRemote, dataToCache: validatedRemote };
+    return { data: applyReviewedStreetCorrections(validatedRemote, local), dataToCache: validatedRemote };
   }
 
   return {
-    data: cached && hasVisitationCoverage(cached, local) ? cached : local,
+    data: cached && hasVisitationCoverage(cached, local) ? applyReviewedStreetCorrections(cached, local) : local,
     dataToCache: null,
   };
 }

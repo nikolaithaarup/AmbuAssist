@@ -50,13 +50,17 @@ html.round-watch .timer .timer-cell small{font-size:clamp(9px,4vw,11px)}
 /* Shared round / rectangular watch lifecycle and export controls. */
 .green{background:#237349;color:#fff}#rosc-panel{text-align:center}#rosc-panel h1{color:#98e3ae;margin:4px 0}#rosc-panel p{font-size:13px}#rosc-panel button,#export-choice button{margin:5px 0;min-height:44px}#export-choice h1,#export-title{text-align:center}#export-choice-status,#page-info{text-align:center}#raw{white-space:pre-wrap;overflow-wrap:anywhere;min-height:64px}html.round-watch #export-choice button,html.round-watch #rosc-panel button{font-size:clamp(12px,6vw,18px)}
 
-/* Put the complete QR (including quiet zone) inside the visible watch viewport.
-   Controls follow the code, so scrolling never crops the code itself. */
-#export #qr{width:min(100%,250px,92vw,78vh);max-width:100%;margin:3px auto 5px;line-height:0;overflow:hidden}
+/* Keep the entire square, including the SVG quiet zone, in the scan viewport. */
+#export #qr{
+  --qr-size:min(100%,250px,calc(100vw - 16px),calc(100vh - 16px),var(--qr-visible-limit,250px));
+  width:var(--qr-size);max-width:100%;margin:3px auto 5px;line-height:0;
+}
 #export #qr svg{display:block;width:100%;height:auto;max-width:100%;aspect-ratio:1/1;shape-rendering:crispEdges}
 #export #export-title{font-size:clamp(12px,6vw,17px);margin:2px 0}
 #export #page-info{font-size:11px;margin:2px 0}
 #export-error:empty{display:none}
-@supports(height:100dvh){#export #qr{width:min(100%,250px,92vw,78dvh)}}
-html.round-watch #export #qr{width:min(100%,250px,64vmin);margin: max(3px, calc((100vh - 64vmin)/2 - 12px)) auto 5px}
-@supports(height:100dvh){html.round-watch #export #qr{width:min(100%,250px,64vw,64dvh);margin-top:max(3px,calc((100dvh - min(64vw,64dvh))/2 - 12px))}}
+@supports(height:100dvh){#export #qr{--qr-size:min(100%,250px,calc(100vw - 16px),calc(100dvh - 16px),var(--qr-visible-limit,250px))}}
+html.round-watch #export #qr{
+  --qr-size:min(100%,250px,64vmin,var(--qr-visible-limit,250px));
+  margin-top:max(3px,calc((var(--qr-visible-height,100vh) - min(250px,64vmin,var(--qr-visible-limit,250px)))/2 - 12px));
+}

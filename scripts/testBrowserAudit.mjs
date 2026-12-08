@@ -24,10 +24,79 @@ async function assertVisibleInViewport(locator, viewport) {
   const box = await locator.boundingBox();
   assert.ok(box && box.x >= -1 && box.y >= -1 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1, JSON.stringify({ box, viewport }));
 }
+async function checkWatchQr(browser) {
+  const fixtures = [
+    { width: 176, height: 190, visibleHeight: 128 },
+    { width: 208, height: 220, visibleHeight: 154 },
+    { width: 224, height: 260, visibleHeight: 210 },
+    { width: 192, height: 192, visibleHeight: 192, round: true },
+  ];
+  for (const { width, height, visibleHeight, round } of fixtures) {
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
+    try {
+      await context.addInitScript(({ width, visibleHeight }) => {
+        // Model watch chrome consuming space without a matching layout viewport resize.
+        const view = new EventTarget();
+        Object.assign(view, { width, height: visibleHeight });
+        Object.defineProperty(window, "visualViewport", { configurable: true, value: view });
+        localStorage.setItem("ambuassist.watch.demo.v2", JSON.stringify({
+          id: "0123456789ab", start: 1735689600, end: 145,
+          events: Array.from({ length: 11 }, (_, i) => [i * 12, i % 2 ? "a" : "c"]),
+        }));
+      }, { width, visibleHeight });
+      const page = await context.newPage();
+      await page.goto(origin + "/watch" + (round ? "?shape=round" : ""));
+      await page.addScriptTag({ path: resolve("src/vendor/jsQR.js") });
+      await page.locator("#previous-qr").click();
+      await page.locator("#export-ambu").click();
+      const svg = page.locator("#qr svg");
+      const check = async (viewportHeight) => {
+        await assertVisibleInViewport(svg, { width, height: viewportHeight });
+        const bounds = await svg.boundingBox();
+        assert.ok(bounds && Math.abs(bounds.width - bounds.height) < 1 && bounds.width >= 90, JSON.stringify(bounds));
+        const png = await svg.screenshot();
+        const decoded = await page.evaluate(async (data) => {
+          const image = new Image();
+          image.src = "data:image/png;base64," + data;
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(image, 0, 0);
+          const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          return window.jsQR(pixels.data, canvas.width, canvas.height)?.data;
+        }, png.toString("base64"));
+        assert.equal(decoded, await page.locator("#raw").inputValue(), "Rendered QR must match the export exactly");
+      };
+      await check(visibleHeight);
+      const first = await page.locator("#raw").inputValue();
+      await page.locator("#next").click();
+      assert.notEqual(await page.locator("#raw").inputValue(), first);
+      await check(visibleHeight);
+      if (!round) {
+        const before = (await svg.boundingBox()).width;
+        const smaller = visibleHeight - 14;
+        await page.evaluate((h) => {
+          window.visualViewport.height = h;
+          window.visualViewport.dispatchEvent(new Event("resize"));
+          window.scrollTo(0, 0);
+        }, smaller);
+        assert.ok((await svg.boundingBox()).width < before, "QR shrinks with the visible viewport");
+        await check(smaller);
+      }
+      await page.locator("#export-back").click();
+      await page.locator("#export-ppj").click();
+      await check(round ? visibleHeight : visibleHeight - 14);
+    } finally { await context.close(); }
+  }
+}
+
 async function run() {
   await new Promise((ok, reject) => { server.once("error", reject); server.listen(4173, "127.0.0.1", ok); });
   const browser = await chromium.launch({ headless: true });
   try {
+    await checkWatchQr(browser);
     for (const viewport of [{ width: 320, height: 640 }, { width: 430, height: 780 }, { width: 1280, height: 800 }]) {
       const context = await browser.newContext({ viewport, serviceWorkers: "block" });
       let portalDown = false;

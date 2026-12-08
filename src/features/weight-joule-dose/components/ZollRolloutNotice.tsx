@@ -54,7 +54,7 @@ export function ZollRolloutNotice({ language }: { language: "da" | "en" }) {
 
   if (phase !== "upcoming") {
     return (
-      <Card testID="zoll-rollout-reference" style={{ gap: 5, padding: 12 }}>
+      <Card style={{ gap: 5, padding: 12 }}>
         <Text style={{ color: theme.colors.headingAccent, fontWeight: "800", fontSize: 14 }}>
           {da ? "ZOLL X Series · Region Hovedstaden" : "ZOLL X Series · Capital Region"}
         </Text>
@@ -75,7 +75,7 @@ export function ZollRolloutNotice({ language }: { language: "da" | "en" }) {
   }
 
   return (
-    <Card testID="zoll-rollout-announcement" style={{ gap: 9, padding: 14, borderColor: theme.colors.warn }}>
+    <Card style={{ gap: 9, padding: 14, borderColor: theme.colors.warn }}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={{ color: theme.colors.headingAccent, fontSize: 12, fontWeight: "700" }}>

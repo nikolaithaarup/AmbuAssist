@@ -23,26 +23,31 @@ const reportingGuidance = "https://www.ast.dk/er-du-bekymret-for-et-barn-eller-e
 const municipality = "https://www.borger.dk/familie-og-boern/udsatte-boern-og-unge/boern-i-mistrivsel";
 
 const sepura = { label: "Sepura SC21 · Talkgroup selection / Quick Groups", url: "https://fccid.io/XX6SC2124W/User-Manual/MOD-17-2158-User-Guide-SC21-Series-v7-0-5322595" };
-const firstAmbulance = { label: "SINE-håndbogen · Første ambulance, s. 45–46", url: "https://sikkerhedsnet.dk/media/j42neboc/hndbog-i-sine-20-web.pdf#page=45" };
+const firstAmbulance = { label: "SINE-håndbogen · Første ambulance, s. 45–46", url: "https://sikkerhedsnet.dk/-/media/mediefiler/sikkerhedsnet/dokumenter/undervisning/hndbog-i-sine-20-web.pdf#page=45" };
+const radioExercises = { label: "CFB · SINE-radioøvelser, øvelse 11", url: "https://sikkerhedsnet.dk/-/media/mediefiler/sikkerhedsnet/dokumenter/undervisning/oevelseskatalog-sundhedsberedskab.pdf#page=8" };
 const escort = { label: "SINE-netskitse · Ambulance med politieskorte", url: "https://sikkerhedsnet.dk/media/owwlqeqh/netskitse-sund-ambulance-med-politieskorte.pdf" };
 
 const radioDa: FieldReference = {
   id: "radio",
   title: "Radiobrug",
-  note: "Følg AMK’s anvisning og den meldte sambandsplan. Sepura-genveje og gruppeindeks afhænger af radioens opsætning.",
+  note: "Brug den meldte sambandsplan. Tjek altid gruppenavnet på displayet inden opkald.",
   sections: [
-    { id: "amk", title: "Daglig drift / AMK", paragraphs: [
-      "Sepura (SC21): Groups → tast det oplyste gruppeindeks → Select / Vælg. Tjek gruppenavnet på skærmen. Kan den ikke findes i mappen, så se i All / Alle, hvis mappen findes.",
-      "Hurtigvalg: Brug den programmerede Quick Group-tast, hvis den findes, og tjek gruppenavnet. Kender du ikke indekset eller genvejen, så få det bekræftet hos AMK.",
-    ], links: [sepura, refas] },
-    { id: "incident", title: "Større hændelse / SKS", paragraphs: [
-      "Første ambulance, fremkørsel: Netskitsen skelner mellem egen AMK-gruppe, Default SKS eller tildelt SKS ISL, og tildelt SKS SUND. Følg sambandsplanen for, hvad du skal lytte på eller kalde på.",
-      "På stedet: Ambulancer bruger SUND på det tildelte SKS. Skift på Sepura via Groups → anvist gruppeindeks → Select / Vælg, og tjek at displayet viser det tildelte SKS og den rigtige talegruppe. Følg særskilt besked om ISL, KST eller opmarch.",
+    { id: "incident", title: "Fremkørsel · Første ambulance", paragraphs: [
+      "Ved tildelt SKS og midlertidig taktisk ledelse: Én håndradio på SKS XXX ISL til indsatsledelsen. Én på SKS XXX SUND til sundhedsberedskabet.",
+      "Behold AMK-forbindelsen på vognradioen. Intet SKS tildelt endnu? Brug den anviste lokale Default ISL.",
+      "Sepura: Groups → vælg den meldte gruppe, eller tast dens bekræftede indeks → Select / Vælg.",
     ], links: [firstAmbulance, refas, refil] },
+    { id: "on-scene", title: "På stedet · SKS eller opmarch", paragraphs: [
+      "Almindelig ambulance: Brug SUND på det tildelte SKS. Brug kun ISL, hvis din rolle kræver det og sambandsplanen anviser det.",
+      "Meldes KST som opmarchgruppe: Én håndradio på tildelt SKS SUND, én på tildelt SKS KST. Følg en anden opmarchgruppe, hvis den meldes.",
+    ], links: [firstAmbulance, radioExercises, refas] },
+    { id: "amk", title: "AMK · Skift talegruppe", paragraphs: [
+      "Sepura SC21: Groups → tast det bekræftede gruppeindeks → Select / Vælg. Tjek, at displayet viser den AMK-gruppe, du fik meldt.",
+      "Eksempel på tastning: Hvis jeres lokale gruppekort angiver 8806 for AMK06, vælg Groups → 8806 → Select. Det er ikke en generel 88YY-regel. Ukendt indeks? Vælg gruppen på navn i Groups, eller få den bekræftet hos AMK.",
+    ], links: [sepura] },
     { id: "assistance", title: "Eskorte / assistance", paragraphs: [
-      "Bed om politieskorte via Regionens Vagtcentral (AMK). Politiet beslutter, om der gives eskorte, og anviser mødested og rute.",
-      "Hav klar: køretøjstype og funktion · hospital og afdeling · ønsket kontaktpunkt og forventet ankomst som klokkeslæt · ambulancens mobilnr. eller radioens ISSI.",
-      "Brug den talegruppe, der meldes til netop din eskorte. Den nationale netskitse viser ét tildelt ASS SKS 3XX. Groups → anvist gruppeindeks → Select / Vælg → tjek gruppenavnet. Ingen fast kanal.",
+      "Bed om politieskorte via AMK. Oplys køretøjstype og funktion, hospital og afdeling, ønsket mødested, ankomst som klokkeslæt og mobilnr. eller radioens ISSI. Politiet melder mødested og rute.",
+      "Vælg den meldte eskortetalegruppe i Groups → Select / Vælg. Netskitsen viser ASS SKS 3XX som eksempel, ikke som fast kanal. Afklar gruppen med AMK, hvis den ikke er meldt.",
     ], links: [escort, refas] },
   ],
 };
@@ -87,20 +92,24 @@ const lawDa: FieldReference = {
 const radioEn: FieldReference = {
   id: "radio",
   title: "Radio use",
-  note: "Follow AMK directions and the assigned communications plan. Sepura shortcuts and group indexes depend on the radio configuration.",
+  note: "Follow the assigned communications plan. Always check the group shown on the display before calling.",
   sections: [
-    { id: "amk", title: "Routine use / AMK", paragraphs: [
-      "Sepura (SC21): Groups → enter the assigned group index → Select. Check the group name on the display. If the group is not in the current folder, try All if available.",
-      "Use the programmed Quick Group key if available and check the displayed group. Ask AMK if you do not know the index or shortcut.",
-    ], links: [sepura, refas] },
-    { id: "incident", title: "Major incident / SKS", paragraphs: [
-      "First ambulance, en route: the diagram distinguishes the unit’s own AMK group, default SKS or assigned ISL, and assigned SUND. Follow the plan for which groups to monitor or call.",
-      "On scene: ambulances use SUND on the assigned SKS. On Sepura, use Groups → assigned group index → Select. Verify the SKS and talkgroup shown on the display. Follow separate instructions for ISL, the command post or staging.",
+    { id: "incident", title: "En route · First ambulance", paragraphs: [
+      "If assigned an SKS while temporarily leading the response: one handheld on SKS XXX ISL for incident command, one on SKS XXX SUND for health crews.",
+      "Keep AMK contact on the vehicle radio. No SKS assigned yet? Use the directed local default ISL group.",
+      "Sepura: Groups → choose the assigned group, or enter its confirmed index → Select.",
     ], links: [firstAmbulance, refas, refil] },
+    { id: "on-scene", title: "On scene · SKS or staging", paragraphs: [
+      "Other ambulances: use SUND on the assigned SKS. Only use ISL if your role requires it and the communications plan calls for it.",
+      "If KST is assigned for staging: one handheld on assigned SKS SUND, one on assigned SKS KST. Follow any other staging group if assigned.",
+    ], links: [firstAmbulance, radioExercises, refas] },
+    { id: "amk", title: "AMK · Change talkgroup", paragraphs: [
+      "Sepura SC21: Groups → enter the confirmed group index → Select. Check that the display shows the AMK group you were assigned.",
+      "Keying example: if your local group card lists 8806 for AMK06, choose Groups → 8806 → Select. This is not a general 88YY rule. If the index is unknown, choose by name in Groups or confirm with AMK.",
+    ], links: [sepura] },
     { id: "assistance", title: "Escort / assistance", paragraphs: [
-      "Request a police escort through regional dispatch (AMK). Police decide whether to provide it and assign the meeting point and route.",
-      "Have ready: vehicle type and role · destination hospital and department · requested meeting point and expected clock time · ambulance mobile number or radio ISSI.",
-      "Use the group assigned to this escort. The national diagram shows one assigned ASS SKS 3XX. Groups → assigned group index → Select → check the displayed group. There is no standing channel.",
+      "Request a police escort through AMK. Give vehicle type and role, hospital and department, preferred meeting point, arrival as a clock time, and mobile number or radio ISSI. Police assign the meeting point and route.",
+      "Choose the assigned escort group in Groups → Select. The diagram shows ASS SKS 3XX as an example, not a standing channel. Check with AMK if no group was assigned.",
     ], links: [escort, refas] },
   ],
 };

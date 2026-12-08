@@ -50,10 +50,14 @@ async function checkWatchQr(browser) {
       await page.locator("#previous-qr").click();
       await page.locator("#export-ambu").click();
       const svg = page.locator("#qr svg");
-      const check = async (viewportHeight) => {
+      const check = async (viewportHeight, mode) => {
         await assertVisibleInViewport(svg, { width, height: viewportHeight });
         const bounds = await svg.boundingBox();
-        assert.ok(bounds && Math.abs(bounds.width - bounds.height) < 1 && bounds.width >= 90, JSON.stringify(bounds));
+        assert.ok(bounds && Math.abs(bounds.width - bounds.height) < 1 && bounds.width >= (mode === "ppj" ? 65 : 90), JSON.stringify(bounds));
+        if (round) {
+          const corner = Math.hypot(Math.abs(bounds.x - width / 2), Math.abs(bounds.y - viewportHeight / 2));
+          assert.ok(corner < width / 2, "QR corner must fit within the round display");
+        }
         const png = await svg.screenshot();
         const decoded = await page.evaluate(async (data) => {
           const image = new Image();
@@ -67,7 +71,7 @@ async function checkWatchQr(browser) {
           const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
           return window.jsQR(pixels.data, canvas.width, canvas.height)?.data;
         }, png.toString("base64"));
-        assert.equal(decoded, await page.locator("#raw").inputValue(), "Rendered QR must match the export exactly");
+        assert.equal(decoded, await page.locator("#raw").inputValue(), `Rendered ${mode || "AmbuAssist"} QR must match the export at ${width} × ${viewportHeight}`);
       };
       await check(visibleHeight);
       const first = await page.locator("#raw").inputValue();
@@ -87,7 +91,7 @@ async function checkWatchQr(browser) {
       }
       await page.locator("#export-back").click();
       await page.locator("#export-ppj").click();
-      await check(round ? visibleHeight : visibleHeight - 14);
+      await check(round ? visibleHeight : visibleHeight - 14, "ppj");
     } finally { await context.close(); }
   }
 }

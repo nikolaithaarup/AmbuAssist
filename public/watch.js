@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id);}, labels={a:"Adrenalin givet",m:"Amiodaron givet",v:"Stød · VF",p:"Stød · pVT",n:"Stød ikke givet",c:"Ny HLR-cyklus",V:"Stød · VF",P:"Stød · pVT",N:"Stød ikke givet",s:"Intet stød · ASYS",S:"Intet stød · ASYS",e:"Intet stød · PEA",E:"Intet stød · PEA",R:"ROSC",X:"Re-arrest"};
-var log=null,page=0,codes=[],key="ambuassist.watch.demo.v2",maxEvents=120,archived=null,exported=null,exportMode="ambu",exportSaveFailed=false,archiveKey=key+".previous";
+var log=null,page=0,codes=[],qrModules=0,key="ambuassist.watch.demo.v2",maxEvents=120,archived=null,exported=null,exportMode="ambu",exportSaveFailed=false,archiveKey=key+".previous";
 var undoEntry=null,undoUntil=0,undoTimer=null,lastTapAction=null,lastTapAt=0;
 var previousAlert=null,glanceUntil=0,lastAdrCue=null,ticker=null,suspended=false;
 $("sound-enabled").checked=true;
@@ -55,15 +55,19 @@ function fitQr(){
  var height=Math.min(window.innerHeight,view&&view.height>0?view.height:window.innerHeight);
  if(!(width>0&&height>0))return;
  var round=document.documentElement.classList.contains("round-watch");
- var limit=round?Math.min(width,height)*0.64:Math.min(width,height)-16;
- style.setProperty("--qr-visible-limit",Math.max(1,Math.floor(limit))+"px");
+ var limit=Math.min(250,round?Math.min(width,height)*0.64:Math.min(width,height)-16);
+ // Use whole device pixels per module so dense PPJ exports keep crisp, even cells.
+ var density=(window.devicePixelRatio||1)*(view&&view.scale>0?view.scale:1);
+ var modulePixels=qrModules?Math.floor(limit*density/qrModules):0;
+ if(modulePixels>=2)limit=modulePixels*qrModules/density;
+ style.setProperty("--qr-visible-limit",Math.max(1,limit)+"px");
  style.setProperty("--qr-visible-height",Math.floor(height)+"px");
 }
 function showQrPage(){draw();window.scrollTo(0,0);}
 window.addEventListener("resize",fitQr);
 window.addEventListener("pageshow",fitQr);
 if(window.visualViewport&&window.visualViewport.addEventListener)window.visualViewport.addEventListener("resize",fitQr);
-function draw(){var value=codes[page];$("raw").value=value;$("page-info").textContent=exportMode==="ppj"?"Scan i PPJ-testnotat":(page+1)+"/"+codes.length+" · "+exported.events.length+" hændelser";$("pages").hidden=codes.length<=1;$("prev").disabled=page===0;$("next").disabled=page===codes.length-1;$("qr").textContent="";$("export-error").textContent="";try{var generator=window.qrcode,previousBytes=generator.stringToBytes,q;try{generator.stringToBytes=window.watchAlerts.utf8Bytes;q=generator(0,"M");q.addData(value,"Byte");q.make();}finally{generator.stringToBytes=previousBytes;}$("qr").innerHTML=q.createSvgTag({cellSize:4,margin:16,scalable:true});fitQr();if(exportMode==="ppj"&&q.getModuleCount()>65)$("export-error").textContent="Tæt QR · kontrollér at hele teksten er scannet. Brug AmbuAssist ved problemer.";}catch(e){$("export-error").textContent="QR kunne ikke vises. Brug teksten eller vælg AmbuAssist.";} }
+function draw(){var value=codes[page];$("raw").value=value;$("page-info").textContent=exportMode==="ppj"?"Scan i PPJ-testnotat":(page+1)+"/"+codes.length+" · "+exported.events.length+" hændelser";$("pages").hidden=codes.length<=1;$("prev").disabled=page===0;$("next").disabled=page===codes.length-1;$("qr").textContent="";qrModules=0;$("export-error").textContent="";try{var generator=window.qrcode,previousBytes=generator.stringToBytes,q;try{generator.stringToBytes=window.watchAlerts.utf8Bytes;q=generator(0,"M");q.addData(value,"Byte");q.make();}finally{generator.stringToBytes=previousBytes;}$("qr").innerHTML=q.createSvgTag({cellSize:4,margin:16,scalable:true});qrModules=q.getModuleCount()+8;fitQr();if(exportMode==="ppj"&&q.getModuleCount()>65)$("export-error").textContent="Tæt QR · kontrollér at hele teksten er scannet. Brug AmbuAssist ved problemer.";}catch(e){$("export-error").textContent="QR kunne ikke vises. Brug teksten eller vælg AmbuAssist.";} }
 function exportLog(item){exported=item||log;if(!exported||exported.end===null)return;$("export-choice-status").textContent=exportSaveFailed?"Kun i hukommelsen · scan før lukning.":"Hvor skal resuméet bruges?";show("export-choice");}
 function selectExport(mode){if(!exported||exported.end===null)return;exportMode=mode;codes=mode==="ppj"?[window.watchAlerts.buildPpj(exported)]:buildCodes(exported);page=0;$("export-title").textContent=mode==="ppj"?"PPJ · tekst":"Scan i AmbuAssist";show("export");showQrPage();}
 function setup(){if(expireIfNeeded())return;show("setup");var active=log&&log.end===null;$("start").hidden=!!active;$("resume").hidden=!active;$("previous-qr").hidden=!(log&&log.end!==null)&&!archived;$("setup-status").textContent=log&&log.autoEnded?"Sessionens tidsgrænse er nået · Seneste QR":"";}

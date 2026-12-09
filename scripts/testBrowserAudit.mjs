@@ -209,7 +209,7 @@ async function run() {
         assert.equal(await arm.getByText("50%",{exact:true}).count(),0);
         await page.getByTestId("burn-map-leftLeg").click();
         await page.getByTestId("burn-fraction-0.75").click();
-        await page.getByTestId("burn-total").getByText("18%",{exact:true}).waitFor({state:"visible"});
+        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-total"]')?.textContent?.trim()==="18%");
         await page.getByTestId("burn-fluids").click();
         const weightInput=page.getByTestId("burn-weight");
         await weightInput.waitFor({state:"visible"});

@@ -6,16 +6,15 @@ export type BloodGasInputGroup = {
   titleDa: string;
   titleEn: string;
   fields: BloodGasFieldKey[];
-  defaultOpen?: boolean;
 };
 
 export const VGAS_INPUT_GROUPS: BloodGasInputGroup[] = [
-  { id: "acidBase", titleDa: "Syre-base", titleEn: "Acid-base", fields: ["ph", "pco2", "hco3", "be"], defaultOpen: true },
+  { id: "acidBase", titleDa: "Syre-base", titleEn: "Acid-base", fields: ["ph", "pco2", "hco3", "be"] },
   { id: "oxygenation", titleDa: "Iltning på VGAS", titleEn: "Oxygenation on VGAS", fields: ["po2", "so2"] },
   { id: "electrolytes", titleDa: "Elektrolytter", titleEn: "Electrolytes", fields: ["na", "k", "ca", "cl"] },
   { id: "metabolic", titleDa: "Metabolisk", titleEn: "Metabolic", fields: ["glucose", "lactate"] },
   { id: "renalBlood", titleDa: "Nyretal og blod", titleEn: "Renal markers and blood", fields: ["urea", "creatinine", "hct", "hgb"] },
-  { id: "infection", titleDa: "Infektion", titleEn: "Infection", fields: ["crp"] },
+  { id: "infection", titleDa: "CRP", titleEn: "CRP", fields: ["crp"] },
 ];
 
 export function getGroupSummary(fields: BloodGasFieldKey[], values: BloodGasFormValues) {

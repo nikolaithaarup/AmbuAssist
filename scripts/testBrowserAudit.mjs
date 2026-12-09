@@ -204,11 +204,14 @@ async function run() {
         await page.goto(origin + "/tools/brandsaar");
         const arm=page.getByTestId("burn-map-leftArm");
         await arm.click({timeout:30000});
-        await page.getByTestId("burn-fraction-0.5").click();
-        await arm.getByText("½",{exact:true}).waitFor({state:"visible"});
+        await page.getByTestId("burn-front-1").click();
+        await page.getByTestId("burn-region-done").click();
+        await arm.getByText(/4[,.]5%/).waitFor({state:"visible"});
         assert.equal(await arm.getByText("50%",{exact:true}).count(),0);
         await page.getByTestId("burn-map-leftLeg").click();
-        await page.getByTestId("burn-fraction-0.75").click();
+        await page.getByTestId("burn-front-1").click();
+        await page.getByTestId("burn-back-0.5").click();
+        await page.getByTestId("burn-region-done").click();
         await page.waitForFunction(()=>document.querySelector('[data-testid="burn-total"]')?.textContent?.trim()==="18%");
         await page.getByTestId("burn-fluids").click();
         const weightInput=page.getByTestId("burn-weight");
@@ -224,6 +227,21 @@ async function run() {
         await wheel.evaluate(el=>{el.scrollLeft=89*36;});
         await page.waitForFunction(()=>document.querySelector('[data-testid="burn-weight"]')?.value==="90");
         await page.waitForFunction(()=>document.querySelector('[data-testid="burn-fluid-total"]')?.textContent?.replace(/[^0-9]/g,"")==="4860");
+
+        // A fresh child assessment displays only the child artwork.
+        await page.goto(origin + "/tools/brandsaar");
+        await page.getByTestId("burn-child").click();
+        await page.getByTestId("burn-art-child").waitFor({state:"visible"});
+        assert.equal(await page.getByTestId("burn-art-adult").count(),0);
+        await page.getByTestId("burn-map-torso").click();
+        await page.getByTestId("burn-front-1").click();
+        await page.getByTestId("burn-back-0.5").click();
+        await page.getByTestId("burn-region-done").click();
+        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-total"]')?.textContent?.trim()==="27%");
+        await page.getByTestId("burn-map-torso").click();
+        await page.getByTestId("burn-front-0").click();
+        await page.getByTestId("burn-region-done").click();
+        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-total"]')?.textContent?.trim()==="9%");
 
         await page.goto(origin + "/tools/assessment-tools/bloodgas");
         await page.getByRole("button",{name:"Jeg forstår",exact:true}).click({timeout:30000});

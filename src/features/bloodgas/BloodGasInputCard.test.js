@@ -37,7 +37,7 @@ describe("compact VGAS entry", () => {
     expect(renderer.root.findAllByType(TextInput)).toHaveLength(16);
   });
 
-  test("shows common acid-base values first and progressively discloses other groups", () => {
+  test("starts with all groups collapsed and expands only one at a time", () => {
     let renderer;
     act(() => {
       renderer = TestRenderer.create(
@@ -45,11 +45,20 @@ describe("compact VGAS entry", () => {
       );
     });
 
+    expect(renderer.root.findAllByType(TextInput)).toHaveLength(0);
+    const acid = renderer.root.findByProps({ accessibilityLabel: "Syre-base" });
+    expect(acid.props.accessibilityState).toEqual({expanded:false});
+    act(() => acid.props.onPress());
     expect(renderer.root.findAllByType(TextInput)).toHaveLength(4);
     const oxygenation = renderer.root.findByProps({ accessibilityLabel: "Iltning på VGAS" });
     expect(oxygenation.props.accessibilityState).toEqual({ expanded: false });
 
     act(() => oxygenation.props.onPress());
-    expect(renderer.root.findAllByType(TextInput)).toHaveLength(6);
+    expect(renderer.root.findAllByType(TextInput)).toHaveLength(2);
+    expect(renderer.root.findByProps({accessibilityLabel:"Syre-base"}).props.accessibilityState).toEqual({expanded:false});
+    act(() => renderer.root.findByProps({accessibilityLabel:"CRP"}).props.onPress());
+    expect(renderer.root.findAllByType(TextInput)).toHaveLength(1);
+    act(() => renderer.root.findByProps({accessibilityLabel:"CRP"}).props.onPress());
+    expect(renderer.root.findAllByType(TextInput)).toHaveLength(0);
   });
 });

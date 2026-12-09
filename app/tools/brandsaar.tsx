@@ -12,7 +12,7 @@ import { Background } from "../../src/ui/Background";
 import { ClinicalDisclosure } from "../../src/ui/ClinicalDisclosure";
 import { Input, Screen, Subtle, Title } from "../../src/ui/Ui";
 import { theme } from "../../src/ui/theme";
-import { ToolActionButton, ToolPageHeader, ToolSectionLabel } from "../../src/ui/ToolSurface";
+import { ToolActionButton, ToolSectionLabel } from "../../src/ui/ToolSurface";
 import { hapticFavourite } from "../../src/ui/haptics";
 import { openPhoneNumber } from "../../src/services/phoneAction";
 import { AgeWeightRuler } from "../../src/features/weight-joule-dose/components/AgeWeightRuler";
@@ -84,8 +84,8 @@ const ADULT_REGIONS: MapRegion[] = [
   { id: "rightArm", x: 0, y: 56, w: 43, h: 143, lx: 24, ly: 132 },
   { id: "leftArm", x: 101, y: 56, w: 43, h: 143, lx: 120, ly: 132 },
   { id: "torso", x: 43, y: 56, w: 58, h: 124, lx: 72, ly: 127 },
-  { id: "rightLeg", x: 27, y: 199, w: 45, h: 136, lx: 53, ly: 243 },
-  { id: "leftLeg", x: 72, y: 199, w: 45, h: 136, lx: 91, ly: 243 },
+  { id: "rightLeg", x: 27, y: 199, w: 45, h: 136, lx: 47, ly: 243 },
+  { id: "leftLeg", x: 72, y: 199, w: 45, h: 136, lx: 97, ly: 243 },
   { id: "perineum", x: 43, y: 180, w: 58, h: 19, lx: 72, ly: 189 },
 ];
 const CHILD_REGIONS: MapRegion[] = [
@@ -93,15 +93,17 @@ const CHILD_REGIONS: MapRegion[] = [
   { id: "rightArm", x: 0, y: 72, w: 43, h: 99, lx: 25, ly: 119 },
   { id: "leftArm", x: 101, y: 72, w: 43, h: 99, lx: 119, ly: 119 },
   { id: "torso", x: 43, y: 72, w: 58, h: 99, lx: 72, ly: 123 },
-  { id: "rightLeg", x: 23, y: 171, w: 49, h: 114, lx: 51, ly: 216 },
-  { id: "leftLeg", x: 72, y: 171, w: 49, h: 114, lx: 93, ly: 216 },
+  { id: "rightLeg", x: 23, y: 171, w: 49, h: 114, lx: 47, ly: 216 },
+  { id: "leftLeg", x: 72, y: 171, w: 49, h: 114, lx: 97, ly: 216 },
 ];
 
-function BodyMap({ zones, fractions, lang, child, onZone }: { zones: BurnZone[]; fractions: ZoneFractions; lang: Lang; child: boolean; onZone: (id: string) => void }) {
+function BodyMap({ zones, fractions, lang, child, availableHeight, onZone }: { zones: BurnZone[]; fractions: ZoneFractions; lang: Lang; child: boolean; availableHeight: number; onZone: (id: string) => void }) {
   const { width } = useWindowDimensions();
   const da = lang === "da";
   const art = child ? BODY_ART.child : BODY_ART.adult;
-  const scale = Math.min(child ? 216 : 202, Math.max(144, width - 80)) / art.width;
+  // Fit the whole figure in the measured scroll viewport when practical; retain a usable minimum on short screens.
+  const targetHeight = Math.max(310, Math.min(380, availableHeight > 0 ? availableHeight - 38 : 340));
+  const scale = Math.min(targetHeight / art.height, Math.max(120, width - 100) / art.width);
   const regions = child ? CHILD_REGIONS : ADULT_REGIONS;
   return <View style={{ alignItems: "center", gap: 5 }}>
     <View testID={child ? "burn-art-child" : "burn-art-adult"} style={{ width: art.width * scale, height: art.height * scale, position: "relative" }}>
@@ -116,21 +118,24 @@ function BodyMap({ zones, fractions, lang, child, onZone }: { zones: BurnZone[];
         const label = region.id === "torso" ? (da ? "Bryst/mave og ryg" : "Front and back of trunk") : da ? parts[0]!.labelDa : parts[0]!.labelEn;
         const side = region.id.startsWith("left") ? (da ? "V" : "L") : region.id.startsWith("right") ? (da ? "H" : "R") : "";
         const value = fmt(selected ? amount : max, lang) + "%";
-        const boxW = region.id === "perineum" ? 46 : 54;
+        const boxW = region.id === "perineum" ? 40 : Math.min(44, 50 * scale - 3);
+        // Keep a single 44px perineum target centred on the groin.
+        const perineum = region.id === "perineum";
+        const hitX = perineum ? region.lx * scale - 22 : region.x * scale;
+        const hitY = perineum ? region.ly * scale - 22 : region.y * scale;
+        const hitW = perineum ? 44 : region.w * scale;
+        const hitH = perineum ? 44 : region.h * scale;
         return <Pressable key={region.id} testID={"burn-map-" + region.id}
           accessibilityRole="button" accessibilityState={{ selected }}
           accessibilityLabel={label + ", " + value + " TBSA" + (selected ? (da ? " medregnet" : " included") : (da ? " i alt" : " maximum"))}
           onPress={() => onZone(region.id)}
-          style={({ pressed }) => ({ position: "absolute", left: region.x * scale, top: region.y * scale, width: region.w * scale, height: region.h * scale, opacity: pressed ? 0.65 : 1 })}>
-          <View pointerEvents="none" style={{ position: "absolute", left: (region.lx - region.x) * scale - boxW / 2, top: (region.ly - region.y) * scale - 12, width: boxW, minHeight: 24, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: selected ? theme.colors.headingAccent : "#F6F6F3", borderWidth: selected ? 1 : 0, borderColor: "#353736" }}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: "#292C29", fontSize: 13, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{side ? side + " " : ""}{value}</Text>
+          style={({ pressed }) => ({ position: "absolute", left: hitX, top: hitY, width: hitW, height: hitH, zIndex: perineum ? 1 : 0, opacity: pressed ? 0.65 : 1 })}>
+          <View pointerEvents="none" style={{ position: "absolute", left: region.lx * scale - hitX - boxW / 2, top: region.ly * scale - hitY - 10, width: boxW, minHeight: 20, borderRadius: 5, alignItems: "center", justifyContent: "center", backgroundColor: selected ? theme.colors.headingAccent : "#F6F6F3", borderWidth: selected ? 1 : 0, borderColor: "#353736" }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: "#292C29", fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{side ? side + " " : ""}{value}</Text>
           </View>
         </Pressable>;
       })}
     </View>
-    {!child && <Pressable testID="burn-perineum-shortcut" accessibilityRole="button" accessibilityState={{ selected: getBurnZoneFraction(fractions,"perineum") > 0 }} onPress={() => onZone("perineum")} style={[styles.close, { minHeight: 44 }]}>
-      <Text style={styles.choiceText}>Perineum</Text>
-    </Pressable>}
   </View>;
 }
 
@@ -139,6 +144,7 @@ export default function BurnsPage() {
   const lang: Lang = settings.language === "da" ? "da" : "en";
   const da = lang === "da";
   const { width } = useWindowDimensions();
+  const [mapViewportHeight, setMapViewportHeight] = useState(0);
   const [ageGroup, setAgeGroup] = useState<BurnAgeGroup>("adult");
   const [nextAge, setNextAge] = useState<BurnAgeGroup>("adult");
   const [fractions, setFractions] = useState<ZoneFractions>({});
@@ -207,42 +213,62 @@ export default function BurnsPage() {
   ];
 
 
-  return <Background><Screen style={{ gap: 6 }}>
-    <View style={{ gap: 5 }}>
-      <ToolPageHeader title={da ? "Brandsår" : "Burns"} actionLabel={da ? "Ring RH brandsårslæge" : "Call RH burns doctor"} actionDisplayLabel={da ? "☎ RH" : "☎ RH"} onAction={call}/>
-      <View style={styles.segment}>
-        <Choice testID="burn-adult" label={da ? "Voksen >15 år" : "Adult >15 yr"} selected={ageGroup === "adult"} onPress={() => changeAge("adult")}/>
-        <Choice testID="burn-child" label={da ? "Barn ≤15 år" : "Child ≤15 yr"} selected={ageGroup === "child"} onPress={() => changeAge("child")}/>
-      </View>
-      <View style={styles.result}>
-        <View style={{ flex: 1 }}>
-          <ToolSectionLabel>{da ? "Samlet TBSA" : "Total TBSA"}</ToolSectionLabel>
-          <Text testID="burn-total" accessibilityLiveRegion="polite" style={styles.total}>{totalLabel}</Text>
-          <Subtle style={{ fontSize: 12, lineHeight: 16 }}>{da ? "2. og 3. grads brandsår · estimat" : "Partial/full thickness burns · estimate"}</Subtle>
+  return <Background><Screen style={{ gap: 4, paddingTop: 6, paddingBottom: 6 }}>
+    <View testID="burn-compact-header" style={{ gap: 4 }}>
+      <View style={styles.topRow}>
+        <View style={styles.ageGroup}>
+          {(["adult", "child"] as const).map(age => {
+            const adult = age === "adult";
+            const selected = ageGroup === age;
+            const art = BODY_ART[age];
+            const label = adult ? (da ? "Voksen" : "Adult") : (da ? "Barn" : "Child");
+            const ageLabel = adult ? ">15" : "≤15";
+            return <Pressable key={age} testID={"burn-" + age} accessibilityRole="button"
+              accessibilityLabel={label + " " + ageLabel + (da ? " år" : " yr")} accessibilityState={{ selected }}
+              onPress={() => changeAge(age)} style={({ pressed }) => [styles.ageChoice, selected && styles.active, pressed && styles.pressed]}>
+              <Image accessible={false} source={{ uri: art.uri }} resizeMode="contain" style={{ width: 14, height: 29, opacity: selected ? 1 : 0.65 }}/>
+              <View style={{ alignItems: "center" }}>
+                <Text style={[styles.ageText, selected && styles.activeText]}>{label}</Text>
+                <Text style={styles.ageHint}>{ageLabel}</Text>
+              </View>
+            </Pressable>;
+          })}
         </View>
-        <Pressable testID="burn-reset" accessibilityRole="button" onPress={() => setPanel("reset")} style={styles.close}><Text style={styles.choiceText}>{da ? "Nulstil" : "Reset"}</Text></Pressable>
+        <View style={styles.compactResult}>
+          <Text style={styles.tbsaLabel}>TBSA</Text>
+          <Text testID="burn-total" accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={styles.total}>{totalLabel}</Text>
+        </View>
+        <Pressable testID="burn-call-rh" accessibilityRole="button" accessibilityLabel={da ? "Ring RH brandsårslæge" : "Call RH burns doctor"} onPress={call} style={({ pressed }) => [styles.compactButton, pressed && styles.pressed]}>
+          <Text style={[styles.choiceText,{color:theme.colors.accentMuted}]}>☎ RH</Text>
+        </Pressable>
       </View>
+      <View style={{ flexDirection: "row", gap: 4, alignItems: "stretch" }}>
+        <View style={[styles.segment,{flex:1}]}>
+          <Choice label={da ? "Kropskort" : "Body map"} selected={mode === "map"} onPress={() => setMode("map")}/>
+          <Choice label={da ? "Liste" : "List"} selected={mode === "list"} onPress={() => setMode("list")}/>
+          <Choice label={da ? "Manuel" : "Manual"} selected={mode === "manual"} onPress={() => setMode("manual")}/>
+        </View>
+        <Pressable testID="burn-reset" accessibilityRole="button" accessibilityLabel={da ? "Nulstil beregning" : "Reset calculation"} onPress={() => setPanel("reset")} style={({ pressed }) => [styles.compactButton, pressed && styles.pressed]}>
+          <Text style={{ color: theme.colors.text, fontSize: 20, fontWeight: "800" }}>↺</Text>
+        </Pressable>
+      </View>
+      <Subtle style={{ fontSize: 11, lineHeight: 15 }}>{da ? "2. og 3. grads brandsår · estimat" : "Partial/full thickness burns · estimate"}{ageGroup === "child" && mode !== "manual" ? (da ? " · Aldersafhængigt" : " · Age-dependent") : ""}</Subtle>
     </View>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 7, paddingBottom: 12 }} showsVerticalScrollIndicator>
-      <View style={styles.segment}>
-        <Choice label={da ? "Kropskort" : "Body map"} selected={mode === "map"} onPress={() => setMode("map")}/>
-        <Choice label={da ? "Liste" : "List"} selected={mode === "list"} onPress={() => setMode("list")}/>
-        <Choice label={da ? "Manuel" : "Manual"} selected={mode === "manual"} onPress={() => setMode("manual")}/>
-      </View>
-      {ageGroup === "child" && mode !== "manual" && <Subtle style={{ fontSize: 12, lineHeight: 16 }}>{da ? "Forenklet børnemodel. Kropsproportioner varierer med alder; verificér TBSA med aldersjusteret Lund-Browder eller lokal instruks." : "Simplified child model. Body proportions vary with age; verify TBSA using age-adjusted Lund-Browder or local guidance."}</Subtle>}
+    <ScrollView testID="burn-scroll" onLayout={event => setMapViewportHeight(event.nativeEvent.layout.height)} style={{ flex: 1, minHeight: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 5, paddingBottom: 8 }} showsVerticalScrollIndicator>
       {mode === "manual" ? <View style={styles.surface}>
         <ToolSectionLabel>{da ? "Manuel TBSA (%)" : "Manual TBSA (%)"}</ToolSectionLabel>
         <Input testID="burn-manual" accessibilityLabel={da ? "Manuel TBSA i procent" : "Manual TBSA in percent"} value={manualPercent} onChangeText={setManualPercent} keyboardType="decimal-pad" placeholder="0–100 %"/>
         {manualPercent.trim() && tbsa === null ? <Text style={styles.warning}>{da ? "Indtast et tal mellem 0 og 100." : "Enter a number between 0 and 100."}</Text> : null}
         <Subtle>{da ? "Patientens hånd inkl. fingre svarer cirka til 1%. Manuel værdi erstatter kropskortet." : "The patient's hand including fingers is approximately 1%. Manual value replaces the body map."}</Subtle>
-      </View> : mode === "map" ? <View style={styles.surface}>
-        <BodyMap zones={zones} fractions={fractions} lang={lang} child={ageGroup === "child"} onZone={setZoneId}/>
-        <Subtle style={{ textAlign: "center", fontSize: 12, lineHeight: 16 }}>{da ? "Tryk på et område for at vælge forside/bagside. Gul = medregnet TBSA. H/V er patientens side." : "Tap a region to select front/back. Yellow = included TBSA. R/L is the patient's side."}</Subtle>
+      </View> : mode === "map" ? <View style={[styles.surface,{paddingVertical:4,gap:3}]}>
+        <BodyMap zones={zones} fractions={fractions} lang={lang} child={ageGroup === "child"} availableHeight={mapViewportHeight} onZone={setZoneId}/>
+        <Subtle style={{ textAlign: "center", fontSize: 12, lineHeight: 16 }}>{da ? "Tryk på område · Gul = medregnet · H/V = patientens side." : "Tap a region · Yellow = included · R/L = patient’s side."}</Subtle>
       </View> : <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {zones.map(z => <Pressable key={z.id} testID={"burn-list-" + z.id} accessibilityRole="button" accessibilityState={{ selected: getBurnZoneFraction(fractions,z.id) > 0 }} onPress={() => setZoneId(z.id)} style={({ pressed }) => [styles.listPart, getBurnZoneFraction(fractions,z.id) > 0 && styles.active, pressed && styles.pressed]}>
           <Text style={styles.actionTitle}>{da ? z.labelDa : z.labelEn}</Text><Subtle>{fmt(z.percent * getBurnZoneFraction(fractions,z.id), lang)} / {z.percent}%</Subtle>
         </Pressable>)}
       </View>}
+      {ageGroup === "child" && mode !== "manual" && <Subtle style={{ fontSize: 12, lineHeight: 16 }}>{da ? "Forenklet børnemodel. Kropsproportioner varierer med alder; verificér TBSA med aldersjusteret Lund-Browder eller lokal instruks." : "Simplified child model. Body proportions vary with age; verify TBSA using age-adjusted Lund-Browder or local guidance."}</Subtle>}
       {mode !== "manual" && mappedTbsa > 0 && <Subtle style={{ fontSize: 12, lineHeight: 17 }}>{zones.filter(z => getBurnZoneFraction(fractions,z.id) > 0).map(z => (da ? z.labelDa : z.labelEn) + " " + fmt(z.percent * getBurnZoneFraction(fractions,z.id), lang) + "%").join(" · ")}</Subtle>}
       <View style={{ flexDirection: width >= 720 ? "row" : "column", gap: 6 }}>
         <ActionRow testID="burn-criteria" title={consult ? (da ? "Konferér med RH" : "Consult RH") : (da ? "RH-konferencekriterier" : "RH consultation criteria")} detail={consultTbsa ? (da ? "TBSA-kriterium opfyldt" : "TBSA criterion met") : marked.length ? (da ? "Supplerende kriterium markeret" : "Additional criterion marked") : (da ? "Vurder også øvrige kriterier" : "Review other criteria as well")} warning={consult} onPress={() => setPanel("criteria")}/>
@@ -305,7 +331,7 @@ export default function BurnsPage() {
       {tbsa !== null && tbsa > 0 && patientWeight !== null ? <View style={styles.surface}>
         <Text style={isFluidRelevant ? styles.warning : styles.choiceText}>{isFluidRelevant ? (da ? "Væskeresuscitering bør overvejes" : "Consider fluid resuscitation") : (da ? "Under standard væskegrænse – ikke en væskeanbefaling" : "Below usual fluid threshold – not a fluid recommendation")}</Text>
         <ToolSectionLabel>{da ? "Modificeret Parkland · 24 timer" : "Modified Parkland · 24 hours"}</ToolSectionLabel>
-        <Text testID="burn-fluid-total" style={styles.total}>{fmt(Math.round(fluids.modifiedParklandTotal), lang)} ml</Text>
+        <Text testID="burn-fluid-total" style={[styles.total,{fontSize:34,lineHeight:40}]}>{fmt(Math.round(fluids.modifiedParklandTotal), lang)} ml</Text>
         <Subtle>Ringer-laktat</Subtle>
         <View style={{ flexDirection: "row", gap: 8 }}>
           {[[da ? "Første 8 timer" : "First 8 hours", fluids.firstEightHours, fluids.firstHourRate], [da ? "Næste 16 timer" : "Next 16 hours", fluids.nextSixteenHours, fluids.laterHourRate]].map(([label,vol,rate]) => <View key={String(label)} style={[styles.surface,{flex:1,minWidth:0}]}>
@@ -340,8 +366,15 @@ const styles = StyleSheet.create({
   choiceText: { color: theme.colors.text, fontSize: 13, fontWeight: "700", textAlign: "center" },
   activeText: { color: theme.colors.accentMuted, fontWeight: "900" },
   pressed: { opacity: 0.75 },
-  result: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4, paddingHorizontal: 10, borderLeftWidth: 3, borderColor: theme.colors.headingAccent },
-  total: { color: theme.colors.headingAccent, fontSize: 34, fontWeight: "900", fontVariant: ["tabular-nums"], lineHeight: 40 },
+  topRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  ageGroup: { flex: 1, flexDirection: "row", gap: 3, minWidth: 0 },
+  ageChoice: { flex: 1, minHeight: 44, minWidth: 0, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 3, paddingHorizontal: 3, borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: 10, backgroundColor: theme.colors.interactive },
+  ageText: { color: theme.colors.text, fontWeight: "800", fontSize: 12 },
+  ageHint: { color: theme.colors.mutedText, fontSize: 10, lineHeight: 13 },
+  compactResult: { minWidth: 66, maxWidth: 100, alignItems: "center", paddingHorizontal: 5, borderLeftWidth: 2, borderColor: theme.colors.headingAccent },
+  tbsaLabel: { color: theme.colors.headingAccent, fontSize: 10, lineHeight: 13, fontWeight: "900", letterSpacing: 0.7 },
+  compactButton: { minHeight: 44, minWidth: 44, paddingHorizontal: 5, justifyContent: "center", alignItems: "center", borderWidth: 1, borderRadius: 10, borderColor: theme.colors.cardBorder },
+  total: { color: theme.colors.headingAccent, fontSize: 27, fontWeight: "900", fontVariant: ["tabular-nums"], lineHeight: 31 },
   close: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1, borderColor: theme.colors.cardBorder, paddingHorizontal: 8 },
   surface: { padding: 8, gap: 7, borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: 15, backgroundColor: theme.colors.card },
   partSelected: { backgroundColor: theme.colors.headingAccent, borderColor: theme.colors.headingAccent },

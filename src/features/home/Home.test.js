@@ -143,15 +143,24 @@ describe("Home responsive mobile layout", () => {
     act(() => card(root, "tool_assessment_title")[0].props.onPress());
     expect(mockPush).toHaveBeenLastCalledWith("/tools/assessment-tools");
     act(() => renderer.update(<AssessmentTools />));
-    expect(card(renderer.root, "tool_bloodgas_title")).toHaveLength(0);
-    expect(card(renderer.root, "tool_news2_title")).toHaveLength(1);
+    const menuRow = title => renderer.root.findAllByType(Pressable)
+      .filter(node => node.props.accessibilityRole === "button" && node.props.accessibilityLabel === title);
+    expect(menuRow("tool_bloodgas_title")).toHaveLength(0);
+    expect(menuRow("tool_news2_title")).toHaveLength(1);
+    expect(menuRow("tool_radio_reference_title")).toHaveLength(1);
+    expect(menuRow("tool_legal_reference_title")).toHaveLength(1);
+    expect(renderer.root.findAllByType(Pressable).filter(node => node.props.accessibilityRole === "button")).toHaveLength(9);
   });
 
   test("leaves the native Assessment Tools shortcut unchanged", () => {
     ReactNative.Platform.OS = "ios";
     act(() => { renderer = TestRenderer.create(<AssessmentTools />); });
-    expect(renderer.root.findAllByProps({ testID: "navigation-card" })
-      .filter(node => node.type === View && node.props.title === "tool_bloodgas_title")).toHaveLength(1);
+    const menuRows = renderer.root.findAllByType(Pressable).filter(node => node.props.accessibilityRole === "button");
+    const vgas = menuRows.filter(node => node.props.accessibilityLabel === "tool_bloodgas_title");
+    expect(vgas).toHaveLength(1);
+    expect(menuRows).toHaveLength(10);
+    act(() => vgas[0].props.onPress());
+    expect(mockPush).toHaveBeenLastCalledWith("/tools/assessment-tools/bloodgas");
   });
 
   test("matches FlashMedic: small accent section labels and compact header controls", () => {

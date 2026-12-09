@@ -24,6 +24,8 @@ function Toggle({ label, selected, onPress }: { label: string; selected: boolean
 export function ConsultationPanel({isDa, values, form}: {isDa:boolean; values:ParsedBloodGasValues; form:BloodGasFormValues}) {
   const tr = (da:string,en:string) => isDa?da:en;
   const [context,setContext]=useState<Context[]>([]);
+  const [openPrompt,setOpenPrompt]=useState<string|null>(null);
+  const [showContexts,setShowContexts]=useState(false);
   const [adultCap,setAdultCap]=useState(false);
   const [confusion,setConfusion]=useState<boolean|null>(null);
   const [vitals,setVitals]=useState({age:"",rf:"",sys:"",dia:""});
@@ -43,13 +45,19 @@ export function ConsultationPanel({isDa, values, form}: {isDa:boolean; values:Pa
     [tr("Kalium og EKG","Potassium and ECG"),tr("Sammenhold med EKG, symptomer, nyrefunktion, medicin og prøvekvalitet. Overvej om værdien skal verificeres efter lokal instruks.","Correlate ECG, symptoms, renal function, medications and sample quality. Consider verification per local guidance.")]);
   if(values.lactate!==undefined && values.lactate>2) prompts.push(
     [tr("Laktat i klinisk kontekst","Lactate in clinical context"),tr("Vurdér perfusion, respiration, kramper, medicin og prøvetagning. Laktat alene fastslår ikke sepsis.","Assess perfusion, respiration, seizures, medications and sampling. Lactate alone does not establish sepsis.")]);
-  const acidMissing=["ph","pco2","hco3"].filter(k=>values[k as keyof ParsedBloodGasValues]===undefined);
-  return <View style={{gap:10}}>
-    <Text style={{color:theme.colors.text,fontWeight:"800",fontSize:17}}>{tr("Til lægekonference","For medical consultation")}</Text>
-    <Subtle>{tr("Vælg relevant klinisk kontekst. Forslagene er spørgsmål til vurdering, ikke diagnoser eller visitationsbeslutninger.","Choose relevant clinical context. Prompts are considerations, not diagnoses or disposition decisions.")}</Subtle>
-    <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{contexts.map(([key,da,en])=><Toggle key={key} label={tr(da,en)} selected={context.includes(key)} onPress={()=>{setContext(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]);if(key==="pneumonia"){setAdultCap(false);setConfusion(null);setVitals({age:"",rf:"",sys:"",dia:""});}}}/>)}</View>
-    {acidMissing.length>0&&<Subtle>{tr("Syre-base kan ikke vurderes fuldt. Mangler præcise værdier: ","Acid-base assessment incomplete. Missing exact readings: ")}{acidMissing.join(", ")}</Subtle>}
-    {prompts.map(([title,detail])=><View key={title} style={{gap:3,borderBottomWidth:1,borderColor:theme.colors.divider,paddingBottom:8}}><Text style={{color:theme.colors.text,fontWeight:"800"}}>{title}</Text><Subtle>{detail}</Subtle></View>)}
+  return <View style={{gap:5}}>
+    <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:6}}>
+      <Text style={{flex:1,color:theme.colors.text,fontWeight:"800",fontSize:17}}>{tr("Til lægekonference","For medical consultation")}</Text>
+      <Pressable accessibilityRole="button" accessibilityState={{expanded:showContexts}} onPress={()=>setShowContexts(v=>!v)} style={{minHeight:44,justifyContent:"center",paddingHorizontal:6}}><Text style={{color:theme.colors.accentMuted,fontWeight:"800",fontSize:13}}>{showContexts?tr("Skjul","Hide"):tr("Kontekst +","Context +")}</Text></Pressable>
+    </View>
+    <Subtle>{tr("Overvejelser – ikke diagnoser eller visitationsbeslutninger.","Considerations, not diagnoses or disposition decisions.")}</Subtle>
+    {!showContexts&&context.length>0&&<Subtle>{contexts.filter(([key])=>context.includes(key)).map(([,da,en])=>tr(da,en)).join(" · ")}</Subtle>
+    {showContexts&&<View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>{contexts.map(([key,da,en])=><Toggle key={key} label={tr(da,en)} selected={context.includes(key)} onPress={()=>{setContext(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]);if(key==="pneumonia"){setAdultCap(false);setConfusion(null);setVitals({age:"",rf:"",sys:"",dia:""});}}}/>)}</View>}
+    {prompts.map(([title,detail])=>{const expanded=openPrompt===title;return <View key={title} style={{gap:2,borderBottomWidth:1,borderColor:theme.colors.divider,paddingBottom:expanded?7:0}}>
+      <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>setOpenPrompt(old=>old===title?null:title)} style={{minHeight:44,justifyContent:"center"}}><View style={{flexDirection:"row",alignItems:"center",gap:7}}><Text style={{color:theme.colors.headingAccent,fontWeight:"800"}}>•</Text><Text style={{flex:1,color:theme.colors.text,fontWeight:"700",fontSize:14}}>{title}</Text><Text style={{color:theme.colors.accentMuted,fontSize:18}}>{expanded?"−":"+"}</Text></View></Pressable>
+      {expanded&&<Subtle>{detail}</Subtle>}
+    </View>})}
+    {!prompts.length&&<Subtle>{tr("Vælg kontekst for relevante overvejelser.","Choose context for relevant considerations.")}</Subtle>
     {context.includes("pneumonia")&&<CollapsibleCard title="CRB-65 / CURB-65">
       <Subtle>{tr("Kun ved klinisk diagnosticeret samfundserhvervet pneumoni hos voksne. CRB-65 anvendes typisk i primærsektoren; CURB-65 inkluderer karbamid. Ikke en selvstændig beslutning om transport eller hjemmebehandling.","Only for clinically diagnosed community-acquired pneumonia in adults. CRB-65 is generally used in primary care; CURB-65 includes urea. Not a standalone transport or home-treatment decision.")}</Subtle>
       <Toggle label={tr("Voksen med klinisk diagnosticeret pneumoni","Adult with clinically diagnosed pneumonia")} selected={adultCap} onPress={()=>setAdultCap(v=>!v)}/>

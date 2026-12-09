@@ -1,4 +1,4 @@
-import { applyConfirmedScan, extractTileCandidates, isExactImportable, mergeScan, type OcrWord } from "./scanCandidates";
+import { applyConfirmedScan, extractTileCandidates, isExactImportable, mergeScan, sameReading, type OcrWord } from "./scanCandidates";
 import { makeEmptyBloodGasFormValues, parseBloodGasFormValues, validateBloodGasField } from "./helpers";
 
 function word(text:string,x:number,y:number,w=35,h=12):OcrWord {
@@ -36,5 +36,24 @@ describe("VGAS analyser scan review",()=>{
   });
   test("does not silently substitute out-of-range readings",()=>{
     expect(applyConfirmedScan(makeEmptyBloodGasFormValues(),{ph:"71.30"}).ph).toBe("");
+  });
+});
+
+describe("same-sample follow-up photos",()=>{
+  test("subsequent confirmed partial scans preserve prior readings and bounds",()=>{
+    const first=applyConfirmedScan(makeEmptyBloodGasFormValues(),{ph:"7.130",glucose:">38.5"});
+    const second=applyConfirmedScan(first,{na:"125",k:"4.5"});
+    expect(second).toMatchObject({ph:"7.130",glucose:">38.5",na:"125",k:"4.5"});
+    expect(first.na).toBe("");
+  });
+  test("equivalent formatting is not a conflict but a measurement limit is",()=>{
+    expect(sameReading("7.130","7,13")).toBe(true);
+    expect(sameReading(">38.5","38.5")).toBe(false);
+    expect(sameReading("-19.9","19.9")).toBe(false);
+  });
+  test("isolated close-up with matching unit is only a low-confidence candidate",()=>{
+    expect(extractTileCandidates([word("Lac",10,10),word("0.92",10,35),word("mmol/L",10,55,55)])).toEqual([expect.objectContaining({field:"lactate",raw:"0.92",confidence:79})]);
+    expect(extractTileCandidates([word("Lac",10,10),word("0.92",10,35),word("mg/L",10,55,55)])).toEqual([]);
+    expect(extractTileCandidates([word("pH",10,10),word("7.13",10,35)])).toEqual([]);
   });
 });

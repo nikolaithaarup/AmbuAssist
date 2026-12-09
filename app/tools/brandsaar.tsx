@@ -83,11 +83,11 @@ function BodyMap({ zones, fractions, lang, child, rear, onZone }: { zones: BurnZ
     const selected = fraction > 0;
     const label = lang === "da" ? zone.labelDa : zone.labelEn;
     return <Pressable key={id} testID={"burn-map-" + id} accessibilityRole="button" accessibilityState={{ selected }}
-      accessibilityLabel={label + ", " + fmt(zone.percent * fraction, lang) + "% / " + zone.percent + "%"}
+      accessibilityLabel={label + ", " + (selected ? fmt(zone.percent * fraction, lang) + "% TBSA, " + (fraction === 1 ? (lang === "da" ? "hele zonen" : "whole region") : (lang === "da" ? "del af zonen: " : "fraction of region: ") + Math.round(fraction * 100) + "%") : zone.percent + "% TBSA")}
       onPress={() => onZone(id)} style={({ pressed }) => [styles.part, shape, selected && styles.partSelected, pressed && styles.pressed]}>
       <Text numberOfLines={1} style={[styles.partLabel, selected && styles.partTextSelected]}>{short}</Text>
       <Text style={[styles.partValue, selected && styles.partTextSelected]}>{fmt(selected ? fraction * zone.percent : zone.percent, lang)}%</Text>
-      {selected && <Text style={[styles.partCheck, styles.partTextSelected]}>{fraction === 1 ? "✓" : Math.round(fraction * 100) + "%"}</Text>}
+      {selected && <Text style={[styles.partCheck, styles.partTextSelected]}>{fraction === 1 ? (lang === "da" ? "Hele" : "Whole") : fraction === 0.25 ? "¼" : fraction === 0.5 ? "½" : "¾"}</Text>}
     </Pressable>;
   };
   const l = lang === "da" ? "V" : "L", r = lang === "da" ? "H" : "R";
@@ -215,7 +215,7 @@ export default function BurnsPage() {
           <Choice label={da ? "Bagside" : "Back"} selected={rear} onPress={() => setRear(true)}/>
         </View>
         <BodyMap zones={zones} fractions={fractions} lang={lang} child={ageGroup === "child"} rear={rear} onZone={setZoneId}/>
-        <Subtle style={{ textAlign: "center", fontSize: 12, lineHeight: 16 }}>{da ? "Tryk på et område · H/V er patientens side. Hoved og lemmer er hele zoner i begge visninger." : "Tap a region · R/L is the patient's side. Head and limbs are whole zones in both views."}</Subtle>
+        <Subtle style={{ textAlign: "center", fontSize: 12, lineHeight: 16 }}>{da ? "Gul = medregnet TBSA. ¼, ½, ¾ eller hele zonen. H/V er patientens side. Hoved og lemmer deles mellem begge visninger." : "Yellow = included TBSA. ¼, ½, ¾ or whole region. R/L is the patient's side. Head and limbs are shared between views."}</Subtle>
       </View> : <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {zones.map(z => <Pressable key={z.id} testID={"burn-list-" + z.id} accessibilityRole="button" accessibilityState={{ selected: (fractions[z.id] ?? 0) > 0 }} onPress={() => setZoneId(z.id)} style={({ pressed }) => [styles.listPart, (fractions[z.id] ?? 0) > 0 && styles.active, pressed && styles.pressed]}>
           <Text style={styles.actionTitle}>{da ? z.labelDa : z.labelEn}</Text><Subtle>{fmt(z.percent * (fractions[z.id] ?? 0), lang)} / {z.percent}%</Subtle>
@@ -224,7 +224,7 @@ export default function BurnsPage() {
       {mode !== "manual" && mappedTbsa > 0 && <Subtle style={{ fontSize: 12, lineHeight: 17 }}>{zones.filter(z => (fractions[z.id] ?? 0) > 0).map(z => (da ? z.labelDa : z.labelEn) + " " + fmt(z.percent * fractions[z.id]!, lang) + "%").join(" · ")}</Subtle>}
       <View style={{ flexDirection: width >= 720 ? "row" : "column", gap: 6 }}>
         <ActionRow testID="burn-criteria" title={consult ? (da ? "Konferér med RH" : "Consult RH") : (da ? "RH-konferencekriterier" : "RH consultation criteria")} detail={consultTbsa ? (da ? "TBSA-kriterium opfyldt" : "TBSA criterion met") : marked.length ? (da ? "Supplerende kriterium markeret" : "Additional criterion marked") : (da ? "Vurder også øvrige kriterier" : "Review other criteria as well")} warning={consult} onPress={() => setPanel("criteria")}/>
-        <ActionRow testID="burn-fluids" title={da ? "Væskeestimat" : "Fluid estimate"} detail={isFluidRelevant ? (da ? "Standard væskegrænse nået" : "Usual fluid threshold met") : (da ? "Modificeret Parkland" : "Modified Parkland")} onPress={() => setPanel("fluid")}/>
+        <ActionRow testID="burn-fluids" title={da ? "Væskeestimat" : "Fluid estimate"} detail={tbsa !== null && tbsa > 0 && patientWeight !== null ? `${fmt(patientWeight,lang)} kg · ${fmt(Math.round(fluids.modifiedParklandTotal),lang)} ml / 24 ${da?"t":"h"}` : isFluidRelevant ? (da ? "Standard væskegrænse nået" : "Usual fluid threshold met") : (da ? "Modificeret Parkland" : "Modified Parkland")} onPress={() => setPanel("fluid")}/>
       </View>
       <ActionRow title={da ? "Præhospital huskeliste" : "Prehospital checklist"} onPress={() => setPanel("care")}/>
     </ScrollView>
@@ -255,7 +255,7 @@ export default function BurnsPage() {
       {tbsa !== null && tbsa > 0 && patientWeight !== null ? <View style={styles.surface}>
         <Text style={isFluidRelevant ? styles.warning : styles.choiceText}>{isFluidRelevant ? (da ? "Væskeresuscitering bør overvejes" : "Consider fluid resuscitation") : (da ? "Under standard væskegrænse – ikke en væskeanbefaling" : "Below usual fluid threshold – not a fluid recommendation")}</Text>
         <ToolSectionLabel>{da ? "Modificeret Parkland · 24 timer" : "Modified Parkland · 24 hours"}</ToolSectionLabel>
-        <Text style={styles.total}>{fmt(Math.round(fluids.modifiedParklandTotal), lang)} ml</Text>
+        <Text testID="burn-fluid-total" style={styles.total}>{fmt(Math.round(fluids.modifiedParklandTotal), lang)} ml</Text>
         <Subtle>Ringer-laktat</Subtle>
         <View style={{ flexDirection: "row", gap: 8 }}>
           {[[da ? "Første 8 timer" : "First 8 hours", fluids.firstEightHours, fluids.firstHourRate], [da ? "Næste 16 timer" : "Next 16 hours", fluids.nextSixteenHours, fluids.laterHourRate]].map(([label,vol,rate]) => <View key={String(label)} style={[styles.surface,{flex:1,minWidth:0}]}>
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
   partTextSelected: { color: theme.colors.onAccent },
   partLabel: { fontSize: 11, color: theme.colors.text, fontWeight: "800", textAlign: "center" },
   partValue: { fontSize: 17, color: theme.colors.text, fontWeight: "900", fontVariant: ["tabular-nums"] },
-  partCheck: { fontSize: 11, fontWeight: "800", color: theme.colors.text },
+  partCheck: { fontSize: 11, fontWeight: "700", color: theme.colors.text, opacity: 0.85 },
   listPart: { flexGrow: 1, flexBasis: "45%", minHeight: 58, borderWidth: 1, borderRadius: 12, padding: 8, borderColor: theme.colors.cardBorder, backgroundColor: theme.colors.card },
   actionRow: { flexGrow: 1, minHeight: 48, flexDirection: "row", gap: 10, alignItems: "center", borderWidth: 1, borderRadius: 13, borderColor: theme.colors.cardBorder, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: theme.colors.card },
   actionTitle: { color: theme.colors.text, fontWeight: "800", fontSize: 15 },

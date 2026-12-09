@@ -215,6 +215,45 @@ async function run() {
         await page.getByTestId("burn-fraction-1").click();
         await page.waitForFunction(()=>document.querySelector('[data-testid="burn-total"]')?.textContent?.trim()==="1%");
         await page.goto(origin + "/tools/brandsaar");
+        // Use the exact fractional values reported on mobile: no clipped digits or percent signs.
+        const assertFullValue = async (id, expected, maxHeight) => {
+          const value = page.getByTestId(id);
+          await value.waitFor({state:"visible"});
+          assert.equal((await value.textContent()).trim(),expected);
+          const metrics = await value.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const text = range.getBoundingClientRect(), box = el.getBoundingClientRect(), parent = el.parentElement.getBoundingClientRect();
+            return {textWidth:text.width,textHeight:text.height,boxHeight:box.height,parentWidth:parent.width,overflow:getComputedStyle(el).textOverflow};
+          });
+          assert.ok(metrics.textWidth <= metrics.parentWidth + 1 && metrics.boxHeight <= maxHeight && metrics.overflow !== "ellipsis", JSON.stringify({id,expected,metrics,viewport}));
+        };
+        await page.getByTestId("burn-map-torso").click();
+        await page.getByTestId("burn-front-0.75").click();
+        await page.getByTestId("burn-back-0.75").click();
+        await page.getByTestId("burn-region-done").click();
+        await page.getByTestId("burn-map-leftLeg").click();
+        await page.getByTestId("burn-front-1").click();
+        await page.getByTestId("burn-back-0.25").click();
+        await page.getByTestId("burn-region-done").click();
+        await assertFullValue("burn-total","38,25%",30);
+        await assertFullValue("burn-label-leftLeg","V 11,25%",20);
+        await page.getByTestId("burn-map-rightLeg").click();
+        await page.getByTestId("burn-front-1").click();
+        await page.getByTestId("burn-back-0.25").click();
+        await page.getByTestId("burn-region-done").click();
+        await assertFullValue("burn-label-rightLeg","H 11,25%",20);
+        const rightLabel = await page.getByTestId("burn-label-rightLeg").boundingBox();
+        const leftLabel = await page.getByTestId("burn-label-leftLeg").boundingBox();
+        assert.ok(rightLabel.x + rightLabel.width <= leftLabel.x, "Leg values must not overlap");
+        await page.getByTestId("burn-mode-list").click();
+        await page.getByTestId("burn-list-leftLeg").waitFor({state:"visible"});
+        await page.getByTestId("burn-mode-manual").click();
+        await page.getByTestId("burn-manual").fill("99,99");
+        await assertFullValue("burn-total","99,99%",30);
+        await page.getByTestId("burn-mode-map").click();
+        await assertFullValue("burn-total","49,5%",30);
+        await page.goto(origin + "/tools/brandsaar");
         await page.getByTestId("burn-child").click();
         await assertVisibleInViewport(page.getByTestId("burn-art-child"),viewport);
         assert.equal(await page.getByTestId("burn-map-perineum").count(),0);

@@ -4,7 +4,7 @@ import { pneumoniaScores } from "../../domain/bloodgas/consultation";
 import { Input, Subtle } from "../../ui/Ui";
 import { theme } from "../../ui/theme";
 import { CollapsibleCard } from "../../ui/CollapsibleCard";
-import { parseNumber } from "./helpers";
+import { parseMeasurementBound, parseNumber } from "./helpers";
 import type { BloodGasFormValues, ParsedBloodGasValues } from "./types";
 
 type Context = "pneumonia" | "diabetes" | "infection" | "renal" | "respiratory";
@@ -30,7 +30,8 @@ export function ConsultationPanel({isDa, values, form}: {isDa:boolean; values:Pa
   const score=pneumoniaScores({adultCap:context.includes("pneumonia")&&adultCap,confusion,age:parseNumber(vitals.age),
     respiratoryRate:parseNumber(vitals.rf),systolic:parseNumber(vitals.sys),diastolic:parseNumber(vitals.dia),urea:values.urea});
   const prompts: [string,string][]=[];
-  if(context.includes("diabetes") || (values.glucose !== undefined && values.glucose >= 11.1) || /^\s*>/.test(form.glucose)) prompts.push(
+  const glucoseBound = parseMeasurementBound(form.glucose);
+  if(context.includes("diabetes") || (values.glucose !== undefined && values.glucose >= 11.1) || (glucoseBound?.operator === ">" && glucoseBound.value >= 11.1)) prompts.push(
     [tr("Ketoner og diabetesanamnese","Ketones and diabetes history"),tr("Overvej blodketoner, insulin, SGLT2-hæmmere, væskestatus og debut. DKA/HHS kan ikke fastslås ud fra VGAS alene.","Consider blood ketones, insulin, SGLT2 inhibitors, hydration and onset. VGAS alone cannot establish DKA/HHS.")]);
   if(context.includes("pneumonia")||context.includes("respiratory")) prompts.push(
     [tr("Respiration","Respiration"),tr("Sammenhold RF, SpO₂, iltbehov, respirationsarbejde, auskultation og habitualtilstand.","Correlate respiratory rate, SpO₂, oxygen requirement, work of breathing, auscultation and baseline.")]);

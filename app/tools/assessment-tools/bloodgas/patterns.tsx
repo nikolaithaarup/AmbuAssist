@@ -85,7 +85,7 @@ export default function PatternsPage() {
   const resultSection = (id:string,title:string,subtitle:string,children:ReactNode) => {
     const expanded=openResult===id;
     return <View style={{borderBottomWidth:1,borderColor:theme.colors.divider,paddingBottom:expanded?8:2}}>
-      <Pressable accessibilityRole="button" accessibilityState={{expanded}} accessibilityLabel={title} onPress={()=>setOpenResult(old=>old===id?null:id)} style={({pressed})=>({minHeight:48,justifyContent:"center",opacity:pressed?0.7:1})}>
+      <Pressable accessibilityRole="button" accessibilityState={{expanded}} aria-expanded={expanded} accessibilityLabel={title} onPress={()=>setOpenResult(old=>old===id?null:id)} style={({pressed})=>({minHeight:48,justifyContent:"center",opacity:pressed?0.7:1})}>
         <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
           <View style={{flex:1,minWidth:0,gap:2}}><Text style={{color:theme.colors.text,fontSize:15,fontWeight:"800"}}>{title}</Text>{!!subtitle&&!expanded&&<Text style={{color:theme.colors.mutedText,fontSize:12}} numberOfLines={2}>{subtitle}</Text>}</View>
           <Text style={{color:theme.colors.accentMuted,fontSize:19}}>{expanded?"−":"+"}</Text>

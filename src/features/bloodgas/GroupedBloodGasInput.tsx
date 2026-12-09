@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { theme } from "../../ui/theme";
 import { BloodGasInputCard } from "./BloodGasInputCard";
+import { VGAS_FIELDS } from "./fieldConfig";
 import { getGroupSummary, VGAS_INPUT_GROUPS } from "./inputGroups";
 import type { BloodGasFieldKey, BloodGasFormValues } from "./types";
 
@@ -14,6 +15,10 @@ export function GroupedBloodGasInput({ values, onChange, isDa, excludeCrp = fals
     const expanded = !!open[group.id];
     const summary = getGroupSummary(group.fields, values);
     const summaryText = `${summary.entered}/${summary.total} ${isDa ? "værdier" : "values"}`;
+    const preview = group.fields.filter(k=>values[k].trim()).map(k=> {
+      const names: Partial<Record<BloodGasFieldKey,string>> = {ph:"pH",pco2:"pCO₂",po2:"pO₂",hco3:"HCO₃",be:"BE",so2:"sO₂",na:"Na",k:"K",ca:"Ca",cl:"Cl",glucose:isDa?"Glukose":"Glucose",lactate:isDa?"Laktat":"Lactate",urea:"Urea",creatinine:isDa?"Kreatinin":"Creatinine",hct:"Hct",hgb:"Hgb",crp:"CRP"};
+      return (names[k]??k)+" "+values[k]+(VGAS_FIELDS[k].unit?" "+VGAS_FIELDS[k].unit:"");
+    }).join(" · ");
     const issueText = summary.issues ? `${summary.issues} ${isDa ? summary.issues === 1 ? "værdi skal kontrolleres" : "værdier skal kontrolleres" : summary.issues === 1 ? "value needs checking" : "values need checking"}` : "";
     return <View key={group.id} style={{ borderBottomWidth: 1, borderBottomColor: theme.colors.divider, paddingBottom: expanded ? 14 : 6 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={isDa ? group.titleDa : group.titleEn} accessibilityState={{ expanded }} onPress={() => setOpen((current) => ({ ...current, [group.id]: !expanded }))} style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", opacity: pressed ? 0.72 : 1 })}>
@@ -21,11 +26,12 @@ export function GroupedBloodGasInput({ values, onChange, isDa, excludeCrp = fals
           <View style={{ flex: 1, gap: 3 }}>
             <Text style={{ color: theme.colors.text, fontSize: 16, fontWeight: "800" }}>{isDa ? group.titleDa : group.titleEn}</Text>
             <Text style={{ color: theme.colors.mutedText, fontSize: 12 }}>{summaryText}{issueText ? ` · ${issueText}` : ""}</Text>
+            {!expanded&&!!preview&&<Text style={{color:theme.colors.text,fontSize:12,lineHeight:17}}>{preview}</Text>}
           </View>
           <Text style={{ color: issueText ? theme.colors.danger : theme.colors.accentMuted, fontSize: 20 }}>{expanded ? "−" : "+"}</Text>
         </View>
       </Pressable>
-      {expanded ? <View style={{ marginTop: 4 }}><BloodGasInputCard values={values} onChange={onChange} fields={group.fields} embedded /></View> : null}
+      {expanded ? <View style={{ marginTop: 4 }}><BloodGasInputCard values={values} onChange={onChange} fields={group.fields} embedded compact /></View> : null}
     </View>;
   })}</View>;
 }

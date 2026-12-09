@@ -3,7 +3,7 @@ import { validateBloodGasField } from "./helpers";
 import type { BloodGasFieldKey, BloodGasFormValues } from "./types";
 
 export type OcrWord = { text: string; confidence: number; bbox: { x0: number; y0: number; x1: number; y1: number } };
-export type ScanCandidate = { field: BloodGasFieldKey; raw: string; unit: string; confidence: number; };
+export type ScanCandidate = { field: BloodGasFieldKey; raw: string; unit: string; confidence: number; photo?: number; };
 export type ScanReview = Partial<Record<BloodGasFieldKey, ScanCandidate[]>>;
 
 const aliases: Record<string, BloodGasFieldKey> = {
@@ -28,11 +28,12 @@ export function extractTileCandidates(words: OcrWord[]): ScanCandidate[] {
     const h = height(a);
     const row = anchors.filter(b => Math.abs(cy(b)-cy(a)) <= h).sort((x,y)=>x.bbox.x0-y.bbox.x0);
     const index = row.indexOf(a);
-    // Require a neighbouring label to establish tile boundaries. Ambiguous singletons are omitted.
+    // A close-up of a single labelled tile is reviewable only with a matching explicit unit.
     const next = row[index+1], prev = row[index-1];
-    if (!next && !prev) continue;
+    const singleton = !next && !prev;
+    if (singleton && (anchors.length !== 1 || !VGAS_FIELDS[field].unit)) continue;
     const left = a.bbox.x0 - h*0.6;
-    const right = next ? next.bbox.x0-h*0.5 : a.bbox.x0+(a.bbox.x0-prev.bbox.x0)-h*0.5;
+    const right = next ? next.bbox.x0-h*0.5 : prev ? a.bbox.x0+(a.bbox.x0-prev.bbox.x0)-h*0.5 : a.bbox.x1+5*h;
     const below = anchors.filter(b=>cy(b)>cy(a)+h && b.bbox.x0>=left && b.bbox.x0<right);
     const bottom = Math.min(a.bbox.y1+8*h,...below.map(b=>b.bbox.y0));
     const tile = words.filter(w=>w.bbox.x0>=left && w.bbox.x1<=right+h*0.3 && w.bbox.y0>=a.bbox.y1-h*0.15 && w.bbox.y1<=bottom);
@@ -46,9 +47,16 @@ export function extractTileCandidates(words: OcrWord[]): ScanCandidate[] {
     const sign = tile.find(w=>/^[<>+\-−]$/.test(w.text.trim()) && Math.abs(cy(w)-cy(n))<h && w.bbox.x1<=n.bbox.x0 && n.bbox.x0-w.bbox.x1<h*1.2);
     const raw = clean((sign?.text??"")+n.text);
     if (!number.test(raw)) continue;
-    out.push({field,raw,unit:expected,confidence:Math.min(a.confidence,n.confidence,matchingUnit?.confidence??100,sign?.confidence??100)});
+    out.push({field,raw,unit:expected,confidence:Math.min(a.confidence,n.confidence,matchingUnit?.confidence??100,sign?.confidence??100,singleton?79:100)});
   }
   return out;
+}
+
+/** Compare exact readings without discarding measurement-limit operators. */
+export function sameReading(a: string, b: string): boolean {
+  const pattern = /^([<>]?)([+-]?\d+(?:\.\d+)?)$/;
+  const x = clean(a).match(pattern), y = clean(b).match(pattern);
+  return x && y ? x[1] === y[1] && Number(x[2]) === Number(y[2]) : a.trim() === b.trim();
 }
 
 /** Keep conflicting readings; never replace an earlier reading automatically. */
@@ -56,7 +64,7 @@ export function mergeScan(previous: ScanReview, incoming: ScanCandidate[]): Scan
   const next = {...previous};
   for (const candidate of incoming) {
     const existing = next[candidate.field] ?? [];
-    if (!existing.some(c=>c.raw===candidate.raw && c.unit===candidate.unit)) next[candidate.field]=[...existing,candidate];
+    if (!existing.some(c=>sameReading(c.raw,candidate.raw) && c.unit===candidate.unit)) next[candidate.field]=[...existing,candidate];
   }
   return next;
 }

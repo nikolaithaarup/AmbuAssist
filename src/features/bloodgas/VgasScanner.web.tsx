@@ -3,7 +3,7 @@ import { theme } from "../../ui/theme";
 import type { VgasScannerProps } from "./VgasScanner";
 import type { BloodGasFieldKey, BloodGasFormValues } from "./types";
 import { SCAN_TIMEOUT_MS, scanStep, scanWithWorker } from "./scanLifecycle";
-import { extractTileCandidates, isReviewableScan, mergeScan, type OcrWord, type ScanReview } from "./scanCandidates";
+import { extractTileCandidates, isReviewableScan, mergeScan, sameReading, type OcrWord, type ScanReview } from "./scanCandidates";
 
 type Line = { words: OcrWord[] };
 type Block = { paragraphs: { lines: Line[] }[] };
@@ -38,13 +38,15 @@ function loadEngine() {
 const labels: Record<BloodGasFieldKey,string> = {ph:"pH",pco2:"pCO₂",po2:"pO₂",hco3:"HCO₃⁻",be:"BE",so2:"sO₂",na:"Na⁺",k:"K⁺",ca:"Ca²⁺",cl:"Cl⁻",glucose:"Glukose / Glucose",lactate:"Laktat / Lactate",urea:"Urea",creatinine:"Kreatinin / Creatinine",hct:"Hct",hgb:"Hgb",crp:"CRP"};
 const btn = {background:theme.colors.interactive,color:theme.colors.text,border:"1px solid "+theme.colors.border,borderRadius:12,padding:"12px 14px",fontWeight:700,cursor:"pointer",minHeight:44} as const;
 
-export function VgasScanner({isDa,onConfirm,onReviewState}:VgasScannerProps) {
+export function VgasScanner({isDa,form,onConfirm,onReviewState}:VgasScannerProps) {
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [review,setReview]=useState<ScanReview>({});
   const [edits,setEdits]=useState<Partial<BloodGasFormValues>>({});
   const [photos,setPhotos]=useState<string[]>([]);
   const [showPhotos,setShowPhotos]=useState(false);
+  const [activePhoto,setActivePhoto]=useState<number|null>(null);
+  const [skipped,setSkipped]=useState<BloodGasFieldKey[]>([]);
   const urls=useRef<string[]>([]);
   const mounted=useRef(true);
   const activeScan = useRef<AbortController | null>(null);
@@ -61,7 +63,7 @@ export function VgasScanner({isDa,onConfirm,onReviewState}:VgasScannerProps) {
     };
   }, []);
   const tr=(da:string,en:string)=>isDa?da:en;
-  const reset=()=>{urls.current.forEach(url => URL.revokeObjectURL(url));urls.current=[];setPhotos([]);setReview({});setEdits({});setMessage("");setShowPhotos(false);onReviewState(false);};
+  const reset=()=>{urls.current.forEach(url => URL.revokeObjectURL(url));urls.current=[];setPhotos([]);setReview({});setEdits({});setMessage("");setShowPhotos(false);setActivePhoto(null);setSkipped([]);onReviewState(false);};
 
   const scan = async (file?: File) => {
     if (!file || activeScan.current) return;
@@ -117,7 +119,7 @@ export function VgasScanner({isDa,onConfirm,onReviewState}:VgasScannerProps) {
       );
       if (!mounted.current || activeScan.current !== controller || signal.aborted) return;
       const words = (result.data.blocks ?? []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words)));
-      const found = extractTileCandidates(words);
+      const found = extractTileCandidates(words).map(candidate => ({ ...candidate, photo: urls.current.length + 1 }));
       if (found.length) {
         urls.current.push(url);
         setPhotos([...urls.current]);
@@ -129,7 +131,8 @@ export function VgasScanner({isDa,onConfirm,onReviewState}:VgasScannerProps) {
           }
           return next;
         });
-        setShowPhotos(true);
+        setSkipped(old => old.filter(k => !found.some(c => c.field === k)));
+        setShowPhotos(false);
       } else {
         setMessage(tr("Ingen værdier fundet. Prøv et tættere foto, eller indtast manuelt.", "No values found. Try a closer photo or enter them manually."));
       }
@@ -154,19 +157,30 @@ export function VgasScanner({isDa,onConfirm,onReviewState}:VgasScannerProps) {
     }
   };
   const keys=(Object.keys(labels) as BloodGasFieldKey[]).filter(key=>review[key]);
-  const chosen=(key:BloodGasFieldKey)=>edits[key]??(review[key]?.length===1?review[key]![0].raw:"");
-  const accepted=keys.filter(k=>isReviewableScan(k,chosen(k)));
-  const unresolved=keys.some(k=>!!chosen(k).trim()&&!isReviewableScan(k,chosen(k)));
-  const needsReview=(key:BloodGasFieldKey)=>review[key]!.length>1||review[key]!.some(c=>c.confidence<80)||!isReviewableScan(key,chosen(key));
+  const existing=(key:BloodGasFieldKey)=>form?.[key]??"";
+  const conflict=(key:BloodGasFieldKey)=>review[key]!.length>1|| (!!existing(key)&&review[key]!.some(c=>!sameReading(c.raw,existing(key))));
+  const chosen=(key:BloodGasFieldKey)=>edits[key]??(!conflict(key)&&review[key]?.length===1?review[key]![0].raw:"");
+  const accepted=keys.filter(k=>!skipped.includes(k)&&isReviewableScan(k,chosen(k)));
+  const unresolved=keys.some(k=>!skipped.includes(k)&&(!isReviewableScan(k,chosen(k))));
+  const needsReview=(key:BloodGasFieldKey)=>conflict(key)||review[key]!.some(c=>c.confidence<80)||!isReviewableScan(key,chosen(key));
+  const allKeys=Object.keys(labels) as BloodGasFieldKey[];
+  const vgasKeys=allKeys.filter(k=>k!=="crp");
+  const missing=vgasKeys.filter(k=>!isReviewableScan(k,existing(k))&&!accepted.includes(k));
+  const already=vgasKeys.filter(k=>isReviewableScan(k,existing(k))).length;
   if(process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW!=="1")return null;
   return <section style={{display:"flex",flexDirection:"column",gap:10,color:theme.colors.text}}>
     <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value="";void scan(f);}}/>
     <input ref={fileRef} type="file" accept="image/*" hidden onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value="";void scan(f);}}/>
     <div style={{display:"flex",gap:8}}>
-      <button style={{...btn,flex:1,background:theme.colors.headingAccent,color:theme.colors.onAccent}} disabled={busy} onClick={()=>cameraRef.current?.click()}>{busy?tr("Aflæser…","Reading…"):keys.length?tr("Scan næste","Scan next"):tr("Scan VGAS","Scan VGAS")}</button>
+      <button style={{...btn,flex:1,background:theme.colors.headingAccent,color:theme.colors.onAccent}} disabled={busy} onClick={()=>cameraRef.current?.click()}>{busy?tr("Aflæser…","Reading…"):keys.length||already?tr("Tilføj foto","Add photo"):tr("Scan VGAS","Scan VGAS")}</button>
       <button style={btn} disabled={busy} onClick={()=>fileRef.current?.click()}>{tr("Vælg foto","Choose photo")}</button>
     </div>
-    {!keys.length&&!busy&&<small style={{color:theme.colors.mutedText}}>{tr("Test · anonymiserede billeder","Test · de-identified photos")}</small>}
+    {!busy&&<small style={{color:theme.colors.mutedText}}>{tr("Test · kun anonymiserede fotos af samme prøve","Test · de-identified photos of the same sample only")}</small>}
+    {(keys.length>0||already>0)&&<div style={{display:"grid",gap:4}}>
+      <strong>{16-missing.length}/16 {tr("VGAS-værdier","VGAS readings")}</strong>
+      <small style={{color:theme.colors.mutedText}}>{missing.length?tr("Mangler: ","Missing: ")+missing.map(k=>labels[k]).join(", "):tr("Alle VGAS-felter udfyldt; kontrollér mod apparatet.","All VGAS fields filled; verify against analyser.")}</small>
+      <small>{tr("CRP er separat og valgfri.","CRP is separate and optional.")}</small>
+    </div>}
     {busy && <button style={btn} onClick={() => activeScan.current?.abort()}>{tr("Stop aflæsning", "Stop scan")}</button>}
     {!!message&&<small role="status" style={{color:theme.colors.warn}}>{message}</small>}
     {!!keys.length&&<>
@@ -174,18 +188,28 @@ export function VgasScanner({isDa,onConfirm,onReviewState}:VgasScannerProps) {
         <strong>{keys.length} {tr("aflæst","read")}</strong>
         <button style={btn} onClick={()=>setShowPhotos(v=>!v)}>{showPhotos?tr("Skjul foto","Hide photo"):tr("Vis foto","Show photo")}</button>
       </div>
-      {showPhotos&&<div style={{display:"flex",gap:6,overflowX:"auto",alignItems:"start"}}>{photos.map((url,i)=><img key={url} src={url} alt={tr("Prøvesvar","Results")+" "+(i+1)} style={{width:photos.length===1?"100%":"85%",maxHeight:320,objectFit:"contain",flexShrink:0}}/>)}</div>}
+      {showPhotos&&<div style={{display:"flex",gap:6,overflowX:"auto",alignItems:"start"}}>{photos.map((url,i)=><button key={url} style={{...btn,padding:4,flexShrink:0}} onClick={()=>setActivePhoto(i)}><img src={url} alt={tr("Prøvesvar","Results")+" "+(i+1)} style={{width:72,height:56,objectFit:"contain"}}/><small style={{display:"block"}}>{i+1}</small></button>)}</div>}
+      {activePhoto!==null&&photos[activePhoto]&&<div role="dialog" aria-modal="true" style={{position:"fixed",inset:0,zIndex:3000,background:"#10130f",display:"flex",flexDirection:"column",padding:12,gap:8,overflow:"auto"}}><button style={btn} onClick={()=>setActivePhoto(null)}>{tr("Luk foto","Close photo")}</button><img src={photos[activePhoto]} alt={tr("Prøvesvar","Results")+" "+(activePhoto+1)} style={{width:"100%",objectFit:"contain"}}/></div>}
       <small>{tr("Kontrollér tallene. Ret eller slet usikre værdier.","Check the readings. Correct or clear uncertain values.")}</small>
       <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>
         {keys.map(key=>{
           const items=review[key]!,raw=chosen(key),warn=needsReview(key);
           return <div key={key} style={{display:"grid",gap:3,minWidth:0}}>
             <label htmlFor={"scan-"+key} style={{fontSize:13,fontWeight:700}}>{labels[key]} <small style={{fontWeight:400,color:theme.colors.mutedText}}>{items[0].unit}</small></label>
-            <input id={"scan-"+key} style={{...btn,fontWeight:500,fontSize:16,minWidth:0,width:"100%",boxSizing:"border-box",borderColor:warn?theme.colors.warn:theme.colors.border}} value={raw} placeholder="—" inputMode="text" disabled={busy} onChange={e=>setEdits(old=>({...old,[key]:e.target.value}))}/>
-            {warn&&<small style={{color:theme.colors.warn}}>{items.length>1?items.map(c=>c.raw).join(" / "):tr("Kontrollér","Check")}</small>}
+            <input id={"scan-"+key} style={{...btn,fontWeight:500,fontSize:16,minWidth:0,width:"100%",boxSizing:"border-box",borderColor:warn?theme.colors.warn:theme.colors.border}} value={raw} placeholder="—" inputMode="text" disabled={busy||skipped.includes(key)} onChange={e=>setEdits(old=>({...old,[key]:e.target.value}))}/>
+            {warn&&<small style={{color:theme.colors.warn}}>{conflict(key)?tr("Vælg eller ret aflæsning","Choose or correct reading"):tr("Kontrollér","Check")}</small>}
+            <div style={{display:"flex",gap:4,flexWrap:"wrap"}}>
+              {conflict(key)&&existing(key)&&<button disabled={busy} style={{...btn,padding:6,fontSize:12}} onClick={()=>{setEdits(old=>({...old,[key]:existing(key)}));setSkipped(old=>old.filter(k=>k!==key));}}>{tr("Behold ","Keep ")+existing(key)}</button>}
+              {items.map((c,i)=><div key={i} style={{display:"flex",alignItems:"center",gap:2}}>
+                {conflict(key)&&<button disabled={busy} style={{...btn,padding:6,fontSize:12}} onClick={()=>{setEdits(old=>({...old,[key]:c.raw}));setSkipped(old=>old.filter(k=>k!==key));}}>{c.raw}</button>}
+                {c.photo!==undefined&&<button style={{...btn,padding:5,fontSize:11}} onClick={()=>setActivePhoto(c.photo!-1)}>{tr("Foto","Photo")} {c.photo}</button>}
+              </div>)}
+              <button disabled={busy} style={{...btn,padding:6,fontSize:11}} aria-pressed={skipped.includes(key)} onClick={()=>setSkipped(old=>old.includes(key)?old.filter(k=>k!==key):[...old,key])}>{skipped.includes(key)?tr("Medtag","Include"):tr("Spring over","Skip")}</button>
+            </div>
           </div>;
         })}
       </div>
+      <small>{tr("Bekræft kun værdier, som du har kontrolleret mod originalen. Tidligere bekræftede værdier bevares, medmindre du vælger en erstatning.","Confirm only readings checked against the original. Previously confirmed readings are retained unless you choose a replacement.")}</small>
       <button style={{...btn,background:theme.colors.headingAccent,color:theme.colors.onAccent}} disabled={busy||!accepted.length||unresolved} onClick={()=>{const values:Partial<BloodGasFormValues>={};accepted.forEach(k=>{values[k]=chosen(k);});onConfirm(values);reset();}}>{tr("Bekræft værdier","Confirm readings")} ({accepted.length})</button>
       <button style={btn} disabled={busy} onClick={reset}>{tr("Kassér testaflæsning", "Discard test scan")}</button>
     </>}

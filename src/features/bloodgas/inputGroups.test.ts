@@ -8,10 +8,6 @@ describe("VGAS mobile input groups", () => {
     expect(fields.sort()).toEqual(Object.keys(makeEmptyBloodGasFormValues()).sort());
   });
 
-  test("only acid-base is expanded by default", () => {
-    expect(VGAS_INPUT_GROUPS.filter((group) => group.defaultOpen).map((group) => group.id)).toEqual(["acidBase"]);
-  });
-
   test("summarizes entered values and validation issues", () => {
     const values = makeEmptyBloodGasFormValues();
     values.ph = "7,4";

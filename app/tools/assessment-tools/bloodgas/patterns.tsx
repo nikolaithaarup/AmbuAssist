@@ -144,11 +144,12 @@ export default function PatternsPage() {
               <Text style={{color:theme.colors.text,fontSize:17,fontWeight:"900"}}>{tr("Fund","Findings")}</Text>
               {headlines.length?headlines.map(item=><View key={item} style={{flexDirection:"row",alignItems:"flex-start",gap:7}}><Text style={{color:theme.colors.headingAccent,fontWeight:"800"}}>•</Text><Text style={{flex:1,color:theme.colors.text,fontWeight:"700",fontSize:14,lineHeight:19}}>{item}</Text></View>):<Subtle>{tr("Ingen mønstre i indtastede værdier. Udelukker ikke sygdom.","No patterns in entered values. Does not exclude illness.")}</Subtle>}
               <View style={{flexDirection:"row",flexWrap:"wrap",gap:5}}>
-                {(["ph","pco2","hco3","k","na","glucose","lactate","crp"] as BloodGasFieldKey[]).filter(k=>form[k].trim()).map(k=><View key={k} style={{flexBasis:"47%",flexGrow:1,borderRadius:8,backgroundColor:theme.colors.card,padding:7,gap:2}}><Text style={{color:theme.colors.mutedText,fontSize:11}}>{t(VGAS_FIELDS[k].labelKey as Key).replace(/\s*\([^)]*\)\s*$/,"")}</Text><Text style={{color:theme.colors.text,fontWeight:"800",fontSize:15}}>{form[k]} <Text style={{fontWeight:"400",fontSize:11,color:theme.colors.mutedText}}>{VGAS_FIELDS[k].unit}</Text></Text></View>)}
+                {(["ph","pco2","hco3","k","na","glucose","lactate","crp"] as BloodGasFieldKey[]).filter(k=>form[k].trim()).map(k=><View key={k} style={{flexBasis:"30%",flexGrow:1,minWidth:85,borderRadius:8,backgroundColor:theme.colors.card,padding:7,gap:2}}><Text style={{color:theme.colors.mutedText,fontSize:11}}>{t(VGAS_FIELDS[k].labelKey as Key).replace(/\s*\([^)]*\)\s*$/,"")}</Text><Text style={{color:theme.colors.text,fontWeight:"800",fontSize:15}}>{form[k]} <Text style={{fontWeight:"400",fontSize:11,color:theme.colors.mutedText}}>{VGAS_FIELDS[k].unit}</Text></Text></View>)}
               </View>
               {!acidBaseResult&&<Subtle>{tr("Syre-base: ufuldstændig (pH, pCO₂ og HCO₃ kræves).","Acid-base: incomplete (pH, pCO₂ and HCO₃ required).")}</Subtle>}
               {bounds.length>0&&<Subtle>{tr("Grænseværdier – ikke eksakte tal: ","Measurement limits – not exact readings: ")}{bounds.map(k=>k+": "+form[k]+" "+VGAS_FIELDS[k].unit).join(" · ")}</Subtle>}
               <VgasPo2Caution/>
+              {values.crp!==undefined&&<Subtle>{tr("CRP alene afgør ikke infektionstype eller behandling.","CRP alone does not determine infection type or treatment.")}</Subtle>}
             </View>
             <ConsultationPanel key={sampleId} isDa={isDa} values={values} form={form}/>
             <View style={{gap:2}}>

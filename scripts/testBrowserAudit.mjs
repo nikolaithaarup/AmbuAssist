@@ -199,6 +199,28 @@ async function run() {
         await page.goto(origin + "/home");
         await assertVisibleInViewport(nav, viewport);
       }
+      if (viewport.width <= 430) {
+        // Compact burn screen: both maps should fit at their initial scroll position.
+        await page.goto(origin + "/tools/brandsaar");
+        const header = page.getByTestId("burn-compact-header");
+        await header.waitFor({state:"visible"});
+        assert.ok((await header.boundingBox()).height <= 140, "Compact header should fit within 140 CSS px");
+        assert.equal(await page.getByText("Brandsår",{exact:true}).count(),1);
+        await assertVisibleInViewport(page.getByTestId("burn-art-adult"),viewport);
+        assert.equal(await page.getByTestId("burn-perineum-shortcut").count(),0);
+        const perineum = page.getByTestId("burn-map-perineum");
+        const hit = await perineum.boundingBox();
+        assert.ok(hit && hit.width >= 43 && hit.height >= 43,"Single perineum target is large enough");
+        await perineum.click();
+        await page.getByTestId("burn-fraction-1").click();
+        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-total"]')?.textContent?.trim()==="1%");
+        await page.goto(origin + "/tools/brandsaar");
+        await page.getByTestId("burn-child").click();
+        await assertVisibleInViewport(page.getByTestId("burn-art-child"),viewport);
+        assert.equal(await page.getByTestId("burn-map-perineum").count(),0);
+        await page.goto(origin + "/home");
+        await assertVisibleInViewport(nav,viewport);
+      }
       if (viewport.width === 430) {
         // Burn estimation: partial region labels and live horizontal wheel in real RN Web.
         await page.goto(origin + "/tools/brandsaar");

@@ -105,7 +105,7 @@ function BodyMap({ zones, fractions, lang, child, onZone }: { zones: BurnZone[];
   const regions = child ? CHILD_REGIONS : ADULT_REGIONS;
   return <View style={{ alignItems: "center", gap: 5 }}>
     <View testID={child ? "burn-art-child" : "burn-art-adult"} style={{ width: art.width * scale, height: art.height * scale, position: "relative" }}>
-      <Image source={{ uri: art.uri }} resizeMode="contain" accessible={false} style={StyleSheet.absoluteFill}/>
+      <Image source={{ uri: art.uri }} resizeMode="contain" accessible={false} style={{ position: "absolute", left: 0, top: 0, width: art.width * scale, height: art.height * scale }}/>
       {regions.map(region => {
         const ids = region.id === "torso" ? ["frontTorso", "backTorso"] : [region.id];
         const parts = zones.filter(z => ids.includes(z.id));
@@ -129,7 +129,7 @@ function BodyMap({ zones, fractions, lang, child, onZone }: { zones: BurnZone[];
       })}
     </View>
     {!child && <Pressable testID="burn-perineum-shortcut" accessibilityRole="button" accessibilityState={{ selected: getBurnZoneFraction(fractions,"perineum") > 0 }} onPress={() => onZone("perineum")} style={[styles.close, { minHeight: 44 }]}>
-      <Text style={styles.choiceText}>{da ? "Perineum" : "Perineum"} · {fmt(getBurnZoneFraction(fractions,"perineum") || 1,lang)}%</Text>
+      <Text style={styles.choiceText}>Perineum</Text>
     </Pressable>}
   </View>;
 }

@@ -47,6 +47,30 @@ function Choice({ label, selected, onPress, testID }: { label: string; selected?
   </Pressable>;
 }
 
+type BurnMode = "map" | "list" | "manual";
+
+function ModeIcon({ mode, selected, lang, onPress }: { mode: BurnMode; selected: boolean; lang: Lang; onPress: () => void }) {
+  const color = selected ? theme.colors.accentMuted : theme.colors.text;
+  const labels = lang === "da" ? { map: "Kropskort", list: "Liste", manual: "Manuel" } : { map: "Body map", list: "List", manual: "Manual" };
+  return <Pressable testID={"burn-mode-" + mode} accessibilityRole="button" accessibilityLabel={labels[mode]} accessibilityState={{ selected }} onPress={onPress}
+    style={({ pressed }) => [styles.modeButton, selected && styles.active, pressed && styles.pressed]}>
+    <View pointerEvents="none" style={{ width: 23, height: 28, justifyContent: "center", alignItems: "center" }}>
+      {mode === "map" ? <Image accessible={false} source={{ uri: BODY_ART.adult.uri }} resizeMode="contain" style={{ width: 20, height: 28, opacity: selected ? 1 : 0.75 }}/>
+        : mode === "list" ? <View style={{ gap: 4 }}>
+          {[0,1,2].map(n => <View key={n} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: color }}/>
+            <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: color }}/>
+          </View>)}
+        </View> : <View style={{ width: 21, height: 24, borderRadius: 4, borderWidth: 1.5, borderColor: color, alignItems: "center", justifyContent: "center", gap: 2 }}>
+          <View style={{ width: 13, height: 4, borderRadius: 1, backgroundColor: color }}/>
+          {[0,1,2].map(n => <View key={n} style={{ flexDirection: "row", gap: 2 }}>
+            {[0,1,2].map(k => <View key={k} style={{ width: 3, height: 3, borderRadius: 0.5, backgroundColor: color }}/>)}
+          </View>)}
+        </View>}
+    </View>
+  </Pressable>;
+}
+
 function ActionRow({ title, detail, onPress, warning = false, testID }: { title: string; detail?: string; onPress: () => void; warning?: boolean; testID?: string }) {
   return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={detail ? title + ", " + detail : title} onPress={onPress}
     style={({ pressed }) => [styles.actionRow, warning && { borderColor: theme.colors.warn }, pressed && styles.pressed]}>
@@ -81,20 +105,20 @@ type MapRegion = { id: string; x: number; y: number; w: number; h: number; lx: n
 // Left/right is the patient's side, not the viewer's. Each hit target is disjoint.
 const ADULT_REGIONS: MapRegion[] = [
   { id: "head", x: 45, y: 0, w: 54, h: 56, lx: 72, ly: 29 },
-  { id: "rightArm", x: 0, y: 56, w: 43, h: 143, lx: 24, ly: 132 },
-  { id: "leftArm", x: 101, y: 56, w: 43, h: 143, lx: 120, ly: 132 },
+  { id: "rightArm", x: 0, y: 56, w: 43, h: 143, lx: 20, ly: 153 },
+  { id: "leftArm", x: 101, y: 56, w: 43, h: 143, lx: 124, ly: 153 },
   { id: "torso", x: 43, y: 56, w: 58, h: 124, lx: 72, ly: 127 },
-  { id: "rightLeg", x: 27, y: 199, w: 45, h: 136, lx: 47, ly: 243 },
-  { id: "leftLeg", x: 72, y: 199, w: 45, h: 136, lx: 97, ly: 243 },
+  { id: "rightLeg", x: 0, y: 199, w: 72, h: 136, lx: 35, ly: 243 },
+  { id: "leftLeg", x: 72, y: 199, w: 72, h: 136, lx: 109, ly: 243 },
   { id: "perineum", x: 43, y: 180, w: 58, h: 19, lx: 72, ly: 189 },
 ];
 const CHILD_REGIONS: MapRegion[] = [
   { id: "head", x: 43, y: 0, w: 58, h: 72, lx: 72, ly: 37 },
-  { id: "rightArm", x: 0, y: 72, w: 43, h: 99, lx: 25, ly: 119 },
-  { id: "leftArm", x: 101, y: 72, w: 43, h: 99, lx: 119, ly: 119 },
+  { id: "rightArm", x: 0, y: 72, w: 43, h: 99, lx: 20, ly: 146 },
+  { id: "leftArm", x: 101, y: 72, w: 43, h: 99, lx: 124, ly: 146 },
   { id: "torso", x: 43, y: 72, w: 58, h: 99, lx: 72, ly: 123 },
-  { id: "rightLeg", x: 23, y: 171, w: 49, h: 114, lx: 47, ly: 216 },
-  { id: "leftLeg", x: 72, y: 171, w: 49, h: 114, lx: 97, ly: 216 },
+  { id: "rightLeg", x: 0, y: 171, w: 72, h: 114, lx: 35, ly: 216 },
+  { id: "leftLeg", x: 72, y: 171, w: 72, h: 114, lx: 109, ly: 216 },
 ];
 
 function BodyMap({ zones, fractions, lang, child, availableHeight, onZone }: { zones: BurnZone[]; fractions: ZoneFractions; lang: Lang; child: boolean; availableHeight: number; onZone: (id: string) => void }) {
@@ -118,7 +142,10 @@ function BodyMap({ zones, fractions, lang, child, availableHeight, onZone }: { z
         const label = region.id === "torso" ? (da ? "Bryst/mave og ryg" : "Front and back of trunk") : da ? parts[0]!.labelDa : parts[0]!.labelEn;
         const side = region.id.startsWith("left") ? (da ? "V" : "L") : region.id.startsWith("right") ? (da ? "H" : "R") : "";
         const value = fmt(selected ? amount : max, lang) + "%";
-        const boxW = region.id === "perineum" ? 40 : Math.min(44, 50 * scale - 3);
+        // Use the entire formatted value, including the side, decimal separator and percent sign.
+        // Keep long limb labels apart by positioning them toward the outside of the figure.
+        const displayValue = (side ? side + " " : "") + value;
+        const boxW = Math.max(40, Math.min(64, displayValue.length * 7 + 8));
         // Keep a single 44px perineum target centred on the groin.
         const perineum = region.id === "perineum";
         const hitX = perineum ? region.lx * scale - 22 : region.x * scale;
@@ -131,7 +158,7 @@ function BodyMap({ zones, fractions, lang, child, availableHeight, onZone }: { z
           onPress={() => onZone(region.id)}
           style={({ pressed }) => ({ position: "absolute", left: hitX, top: hitY, width: hitW, height: hitH, zIndex: perineum ? 1 : 0, opacity: pressed ? 0.65 : 1 })}>
           <View pointerEvents="none" style={{ position: "absolute", left: region.lx * scale - hitX - boxW / 2, top: region.ly * scale - hitY - 10, width: boxW, minHeight: 20, borderRadius: 5, alignItems: "center", justifyContent: "center", backgroundColor: selected ? theme.colors.headingAccent : "#F6F6F3", borderWidth: selected ? 1 : 0, borderColor: "#353736" }}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: "#292C29", fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{side ? side + " " : ""}{value}</Text>
+            <Text testID={"burn-label-" + region.id} style={{ color: "#292C29", fontSize: 11, lineHeight: 15, fontWeight: "900", fontVariant: ["tabular-nums"], textAlign: "center" }}>{displayValue}</Text>
           </View>
         </Pressable>;
       })}
@@ -150,7 +177,7 @@ export default function BurnsPage() {
   const [fractions, setFractions] = useState<ZoneFractions>({});
   const [manualPercent, setManualPercent] = useState("");
   const [weight, setWeight] = useState("");
-  const [mode, setMode] = useState<"map" | "list" | "manual">("map");
+  const [mode, setMode] = useState<BurnMode>("map");
   const [panel, setPanel] = useState<Panel>(null);
   const [zoneId, setZoneId] = useState<string | null>(null);
   const [marked, setMarked] = useState<number[]>([]);
@@ -234,19 +261,17 @@ export default function BurnsPage() {
             </Pressable>;
           })}
         </View>
-        <View style={styles.compactResult}>
-          <Text style={styles.tbsaLabel}>TBSA</Text>
-          <Text testID="burn-total" accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={styles.total}>{totalLabel}</Text>
-        </View>
         <Pressable testID="burn-call-rh" accessibilityRole="button" accessibilityLabel={da ? "Ring RH brandsårslæge" : "Call RH burns doctor"} onPress={call} style={({ pressed }) => [styles.compactButton, pressed && styles.pressed]}>
           <Text style={[styles.choiceText,{color:theme.colors.accentMuted}]}>☎ RH</Text>
         </Pressable>
       </View>
       <View style={{ flexDirection: "row", gap: 4, alignItems: "stretch" }}>
-        <View style={[styles.segment,{flex:1}]}>
-          <Choice label={da ? "Kropskort" : "Body map"} selected={mode === "map"} onPress={() => setMode("map")}/>
-          <Choice label={da ? "Liste" : "List"} selected={mode === "list"} onPress={() => setMode("list")}/>
-          <Choice label={da ? "Manuel" : "Manual"} selected={mode === "manual"} onPress={() => setMode("manual")}/>
+        <View style={{ flexDirection: "row", gap: 4 }}>
+          {(["map","list","manual"] as const).map(item => <ModeIcon key={item} mode={item} lang={lang} selected={mode === item} onPress={() => setMode(item)}/>)}
+        </View>
+        <View style={styles.compactResult}>
+          <Text style={styles.tbsaLabel}>TBSA</Text>
+          <Text testID="burn-total" accessibilityLiveRegion="polite" style={[styles.total, { fontSize: width < 360 && totalLabel.length > 5 ? 21 : 25, lineHeight: 29 }]}>{totalLabel}</Text>
         </View>
         <Pressable testID="burn-reset" accessibilityRole="button" accessibilityLabel={da ? "Nulstil beregning" : "Reset calculation"} onPress={() => setPanel("reset")} style={({ pressed }) => [styles.compactButton, pressed && styles.pressed]}>
           <Text style={{ color: theme.colors.text, fontSize: 20, fontWeight: "800" }}>↺</Text>
@@ -371,7 +396,8 @@ const styles = StyleSheet.create({
   ageChoice: { flex: 1, minHeight: 44, minWidth: 0, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 3, paddingHorizontal: 3, borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: 10, backgroundColor: theme.colors.interactive },
   ageText: { color: theme.colors.text, fontWeight: "800", fontSize: 12 },
   ageHint: { color: theme.colors.mutedText, fontSize: 10, lineHeight: 13 },
-  compactResult: { minWidth: 66, maxWidth: 100, alignItems: "center", paddingHorizontal: 5, borderLeftWidth: 2, borderColor: theme.colors.headingAccent },
+  modeButton: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: 10, backgroundColor: theme.colors.interactive },
+  compactResult: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center", paddingHorizontal: 2, borderLeftWidth: 2, borderColor: theme.colors.headingAccent },
   tbsaLabel: { color: theme.colors.headingAccent, fontSize: 10, lineHeight: 13, fontWeight: "900", letterSpacing: 0.7 },
   compactButton: { minHeight: 44, minWidth: 44, paddingHorizontal: 5, justifyContent: "center", alignItems: "center", borderWidth: 1, borderRadius: 10, borderColor: theme.colors.cardBorder },
   total: { color: theme.colors.headingAccent, fontSize: 27, fontWeight: "900", fontVariant: ["tabular-nums"], lineHeight: 31 },

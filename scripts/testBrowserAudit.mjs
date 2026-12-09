@@ -164,8 +164,8 @@ async function run() {
       await assertVisibleInViewport(toolFooter,viewport);
       await toolFooter.getByRole("tab",{name:"Favoritter",exact:true}).click();
       await page.waitForURL(/\/home/);
-      await nav.getByRole("tab",{name:"Favoritter",exact:true}).waitFor({state:"visible"});
-      assert.equal(await nav.getByRole("tab",{name:"Favoritter",exact:true}).getAttribute("aria-selected"),"true");
+      await page.getByTestId("home-section-header").getByText("Favoritter",{exact:true}).waitFor({state:"visible"});
+      assert.equal(await page.getByTestId("home-tool-search").count(),0,"Favourites tab must show its content rather than Home search");
       await nav.getByRole("tab",{name:"Hjem",exact:true}).click();
       if (viewport.width === 320) {
         await page.goto(origin + "/tools/assessment-tools");

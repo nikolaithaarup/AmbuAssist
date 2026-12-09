@@ -1,14 +1,18 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { PropsWithChildren } from "react";
+import { createContext, useContext, type PropsWithChildren } from "react";
 import { Platform, StyleSheet, View } from "react-native";
+
+// Only the outer shell owns the viewport. Nested tools must fit the navigator and footer.
+const BackgroundDepth = createContext(false);
 
 export function Background({
   children,
   variant = "default",
   embedded = false,
 }: PropsWithChildren<{ variant?: "default" | "home"; embedded?: boolean }>) {
+  const nested = useContext(BackgroundDepth);
   return (
-    <View style={[styles.root, embedded && { minHeight: 0 }]}>
+    <View style={[styles.root, (embedded || nested) && { minHeight: 0 }]}>
       <LinearGradient
         pointerEvents="none"
         colors={["#22281E", "#171B15", "#10130F"]}
@@ -23,7 +27,7 @@ export function Background({
           <View style={[styles.swirl, styles.swirlThree]} />
         </View>
       ) : null}
-      <View style={styles.content}>{children}</View>
+      <View style={styles.content}><BackgroundDepth.Provider value={true}>{children}</BackgroundDepth.Provider></View>
     </View>
   );
 }

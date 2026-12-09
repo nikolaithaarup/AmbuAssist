@@ -135,13 +135,38 @@ async function run() {
       const nav = page.getByTestId("ambu-bottom-navigation").filter({ visible: true });
       await assertVisibleInViewport(nav, viewport);
       await nav.getByRole("tab", { name: /Kontakt|Contact/ }).click();
-      const contactNav = page.getByTestId("about-navigation-footer").getByTestId("ambu-bottom-navigation");
+      const toolFooter = page.getByTestId("tools-navigation-footer").filter({visible:true});
+      const contactNav = toolFooter.getByTestId("ambu-bottom-navigation");
       await assertVisibleInViewport(contactNav, viewport);
       await contactNav.getByRole("tab", { name: /Indstillinger|Settings/ }).click();
       await page.waitForURL(/\/home/);
-      await page.getByTestId("about-navigation-footer").waitFor({ state: "hidden" });
+      await toolFooter.waitFor({ state: "hidden" });
       await nav.getByRole("tab", { name: /Hjem|Home/ }).click();
       await assertVisibleInViewport(nav, viewport);
+      // Every normal tool shares the same footer; it stays outside the scrolling content.
+      await page.goto(origin + "/tools/assessment-tools");
+      await assertVisibleInViewport(toolFooter,viewport);
+      assert.equal(await nav.count(),1,"Exactly one visible navigation bar");
+      assert.equal(await page.getByText("Vurderingsværktøjer",{exact:true}).count(),1);
+      const groupCounts = {trauma:2,clinical:5,reference:2};
+      for (const [id,count] of Object.entries(groupCounts)) {
+        const group = page.getByTestId("assessment-group-"+id);
+        assert.equal(await group.getByRole("button").count(),count);
+      }
+      const menuScroll = page.getByTestId("assessment-menu-scroll");
+      const footerBox = await toolFooter.boundingBox();
+      const menuBox = await menuScroll.boundingBox();
+      assert.ok(menuBox.y + menuBox.height <= footerBox.y + 1,"Footer must not cover scroll content");
+      await page.getByRole("button",{name:"Lovgivning",exact:true}).scrollIntoViewIfNeeded();
+      await assertVisibleInViewport(toolFooter,viewport);
+      await page.getByRole("button",{name:"Lovgivning",exact:true}).click();
+      await page.waitForURL(/assessment-tools\/lovgivning$/);
+      await assertVisibleInViewport(toolFooter,viewport);
+      await toolFooter.getByRole("tab",{name:"Favoritter",exact:true}).click();
+      await page.waitForURL(/\/home/);
+      await nav.getByRole("tab",{name:"Favoritter",exact:true}).waitFor({state:"visible"});
+      assert.equal(await nav.getByRole("tab",{name:"Favoritter",exact:true}).getAttribute("aria-selected"),"true");
+      await nav.getByRole("tab",{name:"Hjem",exact:true}).click();
       if (viewport.width === 320) {
         await page.goto(origin + "/tools/assessment-tools");
         await page.getByText("Radiobrug", { exact: true }).click({ timeout: 30000 });
@@ -207,6 +232,10 @@ async function run() {
         assert.ok((await header.boundingBox()).height <= 140, "Compact header should fit within 140 CSS px");
         assert.equal(await page.getByText("Brandsår",{exact:true}).count(),1);
         await assertVisibleInViewport(page.getByTestId("burn-art-adult"),viewport);
+        await assertVisibleInViewport(toolFooter,viewport);
+        const bodyBox=await page.getByTestId("burn-art-adult").boundingBox();
+        const navBox=await toolFooter.boundingBox();
+        assert.ok(bodyBox.y + bodyBox.height <= navBox.y + 1,"Burn map must not be obscured by footer");
         assert.equal(await page.getByTestId("burn-perineum-shortcut").count(),0);
         const perineum = page.getByTestId("burn-map-perineum");
         const hit = await perineum.boundingBox();
@@ -388,6 +417,7 @@ async function run() {
         await page.goto(origin + "/tools/assessment-tools/cardiac-resus");
         await page.getByRole("button", { name: "Start", exact: true }).click({ timeout: 30000 });
         await page.getByRole("button", { name: "Afslut session", exact: true }).waitFor({ state: "visible" });
+        assert.equal(await toolFooter.count(),0,"Active resuscitation stays distraction-free");
         portalDown = true;
         await page.reload();
         await page.getByRole("button", { name: "Afslut session", exact: true }).waitFor({ state: "visible", timeout: 30000 });

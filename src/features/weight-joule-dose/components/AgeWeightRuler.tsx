@@ -48,6 +48,7 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
   const selectedIndex = useRef(-1);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastScrollX = useRef(0);
+  const programmaticX = useRef<number | null>(null);
   const options = mode === "age" ? AGE_RULER_MONTHS : weightOnly ? BURN_WEIGHT_KG : WEIGHT_RULER_KG;
   const parsedAge = parseAgeYears(ageYears);
   const parsedWeight = toNum(weightKg);
@@ -65,9 +66,15 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
   useEffect(() => {
     if (userScrolling.current || !viewportWidth) return;
     selectedIndex.current = indexFromText;
-    offset.setValue(indexFromText * TICK);
-    scroller.current?.scrollTo({ x: indexFromText * TICK, animated: false });
-  }, [mode, indexFromText, viewportWidth, offset]);
+    const x = indexFromText * TICK;
+    if (weightOnly) {
+      // Instant programmatic positioning is not a user-selected weight.
+      programmaticX.current = Math.abs(x - lastScrollX.current) > 0.5 ? x : null;
+      lastScrollX.current = x;
+    }
+    offset.setValue(x);
+    scroller.current?.scrollTo({ x, animated: false });
+  }, [mode, indexFromText, viewportWidth, offset, weightOnly]);
 
   // Cancel pending selections when navigating away; never update an unmounted calculator.
   useEffect(() => () => {
@@ -93,7 +100,7 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
   const settleSelection = (x: number) => {
     cancelSettle();
     if (!Number.isFinite(x)) return;
-    // Commit only the final centred tick, not intermediate values during a fling.
+    // The usual age/dose ruler commits on landing; the burn ruler also previews live.
     userScrolling.current = false;
     const index = Math.max(0, Math.min(options.length - 1, Math.round(x / TICK)));
     const previous = selectedIndex.current;
@@ -117,8 +124,17 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
       listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         const x = event.nativeEvent.contentOffset.x;
         if (!Number.isFinite(x)) return;
-        // Never replace a typed burn weight when merely opening or repositioning the ruler.
-        if (weightOnly && !userScrolling.current) return;
+        if (weightOnly) {
+          const expected = programmaticX.current;
+          programmaticX.current = null;
+          if (!userScrolling.current && expected !== null && Math.abs(x - expected) < 0.5) return;
+          if (!userScrolling.current && Math.abs(x - indexFromText * TICK) < 0.5) return;
+          // Mobile web may emit only scroll, without native drag/momentum events.
+          userScrolling.current = true;
+          choose(Math.round(x / TICK));
+          scheduleSettle(x);
+          return;
+        }
         // Don't turn the initial programmatic scroll into an unsolicited selection.
         if (!userScrolling.current && settleTimer.current === null && Math.abs(x - indexFromText * TICK) < 0.5) return;
         scheduleSettle(x);
@@ -185,8 +201,8 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
           scrollEventThrottle={16}
           contentContainerStyle={{ alignItems: "center", paddingHorizontal: Math.max(0, (viewportWidth - TICK) / 2) }}
           onScroll={onScroll}
-          onScrollBeginDrag={() => { userScrolling.current = true; cancelSettle(); }}
-          onScrollEndDrag={(event) => { scheduleSettle(event.nativeEvent.contentOffset.x); }}
+          onScrollBeginDrag={() => { userScrolling.current = true; programmaticX.current = null; cancelSettle(); }}
+          onScrollEndDrag={(event) => { const x = event.nativeEvent.contentOffset.x; if (weightOnly && Number.isFinite(x)) { userScrolling.current = true; choose(Math.round(x / TICK)); } scheduleSettle(x); }}
           onMomentumScrollBegin={() => { userScrolling.current = true; cancelSettle(); }}
           onMomentumScrollEnd={(event) => { settleSelection(event.nativeEvent.contentOffset.x); }}
         >
@@ -202,9 +218,14 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
                 accessibilityRole="button"
                 accessibilityLabel={mode === "age" ? ageRulerLabel(value, language) : `${formatWeightRulerInput(value)} kg`}
                 onPress={() => {
+                  cancelSettle();
                   userScrolling.current = false;
                   choose(index);
-                  scroller.current?.scrollTo({ x: index * TICK, animated: true });
+                  if (weightOnly) {
+                    programmaticX.current = index * TICK;
+                    lastScrollX.current = index * TICK;
+                  }
+                  scroller.current?.scrollTo({ x: index * TICK, animated: !weightOnly });
                   hapticFavourite();
                 }}
                 style={{ width: TICK, height: 50, alignItems: "center", justifyContent: "center" }}

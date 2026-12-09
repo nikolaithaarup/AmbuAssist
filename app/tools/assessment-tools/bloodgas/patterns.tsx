@@ -11,6 +11,7 @@ import { VgasScanner } from "../../../../src/features/bloodgas/VgasScanner";
 import { applyConfirmedScan } from "../../../../src/features/bloodgas/scanCandidates";
 import { BloodGasInputCard } from "../../../../src/features/bloodgas/BloodGasInputCard";
 import { GroupedBloodGasInput } from "../../../../src/features/bloodgas/GroupedBloodGasInput";
+import { VGAS_FIELDS } from "../../../../src/features/bloodgas/fieldConfig";
 import { getFormSummary } from "../../../../src/features/bloodgas/inputGroups";
 import { makeEmptyBloodGasFormValues, parseBloodGasFormValues, validateBloodGasField } from "../../../../src/features/bloodgas/helpers";
 import type { BloodGasFieldKey, BloodGasFormValues } from "../../../../src/features/bloodgas/types";
@@ -100,6 +101,10 @@ export default function PatternsPage() {
         {view === "result" && <ResponsiveColumn>
           {submitted && !reviewPending && !scanTest && !formSummary.issues && formSummary.entered > 0 ? <View style={{ gap: 12 }}>
             <View style={{ gap: 8, paddingTop: 2 }}>
+              <Text style={{color:theme.colors.warn,fontWeight:"800"}}>{isDa?"Vejledende · ikke klinisk valideret":"Advisory · not clinically validated"}</Text>
+              {!!acidBaseResult?.severityCode&&<Text style={{color:theme.colors.danger,fontWeight:"900",fontSize:17}}>{t(acidBaseResult.severityCode as Key)}</Text>}
+              {bounds.length>0&&<Subtle>{isDa?"Grænseværdier – ikke eksakte tal: ":"Measurement limits – not exact readings: "}{bounds.map(k=>k+": "+form[k]+" "+VGAS_FIELDS[k].unit).join(" · ")}</Subtle>}
+              <VgasPo2Caution/>
               {concise.length ? concise.map((item, index) => <Text key={`${item}-${index}`} style={{ color: theme.colors.text, lineHeight: 21 }}>• {item}</Text>) : <Subtle>{isDa ? "Ingen mønstre fundet ud fra indtastede præcise værdier. Det udelukker ikke sygdom." : "No patterns found from the entered exact values. This does not exclude illness."}</Subtle>}
             </View>
 
@@ -108,12 +113,12 @@ export default function PatternsPage() {
             </ResultSection>
             <ConsultationPanel key={sampleId} isDa={isDa} values={values} form={form}/>
             <CollapsibleCard title={isDa ? "Syre-base" : "Acid-base"}>
-              <ResultSection label={isDa ? "Fund" : "Findings"}>{acidBaseResult && <View style={{gap:5}}><Text style={{color:theme.colors.text,fontWeight:"800"}}>{t(acidBaseResult.summaryCode as Key)}</Text><Text style={{color:theme.colors.mutedText}}>{t(acidBaseResult.compensationCode as Key)}</Text>{!!acidBaseResult.severityCode && <Text style={{color:theme.colors.danger}}>{t(acidBaseResult.severityCode as Key)}</Text>}</View>}{acidBase.length ? acidBase.map((item, i) => <Text key={i} style={{ color: theme.colors.mutedText, lineHeight: 20 }}>• {item}</Text>) : !acidBaseResult && <Subtle>{isDa ? "Ingen tydelige syre-base-mønstre." : "No clear acid-base patterns."}</Subtle>}</ResultSection>
+              <ResultSection label={isDa ? "Fund" : "Findings"}>{acidBaseResult && <View style={{gap:5}}><Text style={{color:theme.colors.text,fontWeight:"800"}}>{t(acidBaseResult.summaryCode as Key)}</Text><Text style={{color:theme.colors.mutedText}}>{t(acidBaseResult.compensationCode as Key)}</Text>{!!acidBaseResult.severityCode && <Text style={{color:theme.colors.danger}}>{t(acidBaseResult.severityCode as Key)}</Text>}</View>}{acidBase.length ? acidBase.map((item, i) => <Text key={i} style={{ color: theme.colors.mutedText, lineHeight: 20 }}>• {item}</Text>) : !acidBaseResult && <Subtle>{isDa ? "Syre-base kan ikke vurderes fuldt uden pH, pCO₂ og HCO₃." : "Full acid-base assessment requires pH, pCO₂ and HCO₃."}</Subtle>}</ResultSection>
             </CollapsibleCard>
 
             <CollapsibleCard title={isDa ? "VGAS og iltning" : "VGAS and oxygenation"}><VgasPo2Caution /></CollapsibleCard>
 
-            <CollapsibleCard title={isDa ? "Elektrolytter og nyretal" : "Electrolytes and renal markers"}>{electrolytesRenal.length ? electrolytesRenal.map((item, i) => <Text key={i} style={{ color: theme.colors.mutedText, lineHeight: 20 }}>• {item}</Text>) : <Subtle>{isDa ? "Ingen tydelige fund." : "No clear findings."}</Subtle>}</CollapsibleCard>
+            <CollapsibleCard title={isDa ? "Elektrolytter og nyretal" : "Electrolytes and renal markers"}>{electrolytesRenal.length ? electrolytesRenal.map((item, i) => <Text key={i} style={{ color: theme.colors.mutedText, lineHeight: 20 }}>• {item}</Text>) : <Subtle>{isDa ? "Ingen mønstre i de indtastede værdier; manglende værdier er ikke vurderet." : "No patterns in entered values; missing values were not assessed."}</Subtle>}</CollapsibleCard>
 
             <CollapsibleCard title={isDa ? "CRP / infektion" : "CRP / infection"}>
               {infection.length ? infection.map((item, i) => <Text key={i} style={{ color: theme.colors.mutedText, lineHeight: 20 }}>• {item}</Text>) : <Subtle>{isDa ? "CRP alene kan ikke afgøre infektionstype eller behandlingsbehov." : "CRP alone cannot determine infection type or treatment need."}</Subtle>}

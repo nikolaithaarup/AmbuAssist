@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
 import {
-  KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
-  Text, View, useWindowDimensions, type ViewStyle,
+  Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
+  Text, View, useWindowDimensions,
 } from "react-native";
 import { calculateBurnFluids, getBurnZones, isBurnFluidRelevant } from "../../src/domain/burns/calculations";
 import type { BurnAgeGroup, BurnZone } from "../../src/domain/burns/constants";
-import { estimateFractionalTbsa, parseBurnNumber, type ZoneFractions } from "../../src/domain/burns/selection";
+import { estimateFractionalTbsa, getBurnZoneFraction, getBurnSurfaceFraction, isTwoSidedZone, setBurnSurfaceFraction, setWholeBurnZoneFraction, parseBurnNumber, type ZoneFractions } from "../../src/domain/burns/selection";
+import { BODY_ART } from "../../src/features/burns/bodyArtwork";
 import { useSettings } from "../../src/state/settings";
 import { Background } from "../../src/ui/Background";
 import { ClinicalDisclosure } from "../../src/ui/ClinicalDisclosure";
@@ -75,36 +76,61 @@ function Sheet({ title, close, children, lang }: { title: string; close: () => v
   </Modal>;
 }
 
-function BodyMap({ zones, fractions, lang, child, rear, onZone }: { zones: BurnZone[]; fractions: ZoneFractions; lang: Lang; child: boolean; rear: boolean; onZone: (id: string) => void }) {
-  const part = (id: string, short: string, shape: ViewStyle) => {
-    const zone = zones.find(z => z.id === id);
-    if (!zone) return null;
-    const fraction = fractions[id] ?? 0;
-    const selected = fraction > 0;
-    const label = lang === "da" ? zone.labelDa : zone.labelEn;
-    return <Pressable key={id} testID={"burn-map-" + id} accessibilityRole="button" accessibilityState={{ selected }}
-      accessibilityLabel={label + ", " + (selected ? fmt(zone.percent * fraction, lang) + "% TBSA, " + (fraction === 1 ? (lang === "da" ? "hele zonen" : "whole region") : (lang === "da" ? "del af zonen: " : "fraction of region: ") + Math.round(fraction * 100) + "%") : zone.percent + "% TBSA")}
-      onPress={() => onZone(id)} style={({ pressed }) => [styles.part, shape, selected && styles.partSelected, pressed && styles.pressed]}>
-      <Text numberOfLines={1} style={[styles.partLabel, selected && styles.partTextSelected]}>{short}</Text>
-      <Text style={[styles.partValue, selected && styles.partTextSelected]}>{fmt(selected ? fraction * zone.percent : zone.percent, lang)}%</Text>
-      {selected && <Text style={[styles.partCheck, styles.partTextSelected]}>{fraction === 1 ? (lang === "da" ? "Hele" : "Whole") : fraction === 0.25 ? "¼" : fraction === 0.5 ? "½" : "¾"}</Text>}
-    </Pressable>;
-  };
-  const l = lang === "da" ? "V" : "L", r = lang === "da" ? "H" : "R";
-  const first = rear ? "left" : "right", second = rear ? "right" : "left";
-  const firstLabel = rear ? l : r, secondLabel = rear ? r : l;
-  return <View style={{ alignItems: "center", gap: 4 }}>
-    {part("head", lang === "da" ? "Hoved" : "Head", { width: child ? 90 : 74, height: child ? 66 : 56, borderRadius: 28 })}
-    <View style={{ flexDirection: "row", alignItems: "stretch", gap: 5, width: "100%", maxWidth: 276 }}>
-      {part(first + "Arm", firstLabel + (lang === "da" ? " arm" : " arm"), { flex: 1, minWidth: 58, height: 96, borderRadius: 23 })}
-      {part(rear ? "backTorso" : "frontTorso", rear ? (lang === "da" ? "Ryg" : "Back") : (lang === "da" ? "Bryst/mave" : "Trunk"), { flex: 1.65, minWidth: 88, height: 96, borderRadius: 20 })}
-      {part(second + "Arm", secondLabel + " arm", { flex: 1, minWidth: 58, height: 96, borderRadius: 23 })}
+type MapRegion = { id: string; x: number; y: number; w: number; h: number; lx: number; ly: number };
+// Coordinates correspond to the cropped artwork, in its original 144-pixel coordinate space.
+// Left/right is the patient's side, not the viewer's. Each hit target is disjoint.
+const ADULT_REGIONS: MapRegion[] = [
+  { id: "head", x: 45, y: 0, w: 54, h: 56, lx: 72, ly: 29 },
+  { id: "rightArm", x: 0, y: 56, w: 43, h: 143, lx: 24, ly: 132 },
+  { id: "leftArm", x: 101, y: 56, w: 43, h: 143, lx: 120, ly: 132 },
+  { id: "torso", x: 43, y: 56, w: 58, h: 124, lx: 72, ly: 127 },
+  { id: "rightLeg", x: 27, y: 199, w: 45, h: 136, lx: 53, ly: 243 },
+  { id: "leftLeg", x: 72, y: 199, w: 45, h: 136, lx: 91, ly: 243 },
+  { id: "perineum", x: 43, y: 180, w: 58, h: 19, lx: 72, ly: 189 },
+];
+const CHILD_REGIONS: MapRegion[] = [
+  { id: "head", x: 43, y: 0, w: 58, h: 72, lx: 72, ly: 37 },
+  { id: "rightArm", x: 0, y: 72, w: 43, h: 99, lx: 25, ly: 119 },
+  { id: "leftArm", x: 101, y: 72, w: 43, h: 99, lx: 119, ly: 119 },
+  { id: "torso", x: 43, y: 72, w: 58, h: 99, lx: 72, ly: 123 },
+  { id: "rightLeg", x: 23, y: 171, w: 49, h: 114, lx: 51, ly: 216 },
+  { id: "leftLeg", x: 72, y: 171, w: 49, h: 114, lx: 93, ly: 216 },
+];
+
+function BodyMap({ zones, fractions, lang, child, onZone }: { zones: BurnZone[]; fractions: ZoneFractions; lang: Lang; child: boolean; onZone: (id: string) => void }) {
+  const { width } = useWindowDimensions();
+  const da = lang === "da";
+  const art = child ? BODY_ART.child : BODY_ART.adult;
+  const scale = Math.min(child ? 216 : 202, Math.max(144, width - 80)) / art.width;
+  const regions = child ? CHILD_REGIONS : ADULT_REGIONS;
+  return <View style={{ alignItems: "center", gap: 5 }}>
+    <View testID={child ? "burn-art-child" : "burn-art-adult"} style={{ width: art.width * scale, height: art.height * scale, position: "relative" }}>
+      <Image source={{ uri: art.uri }} resizeMode="contain" accessible={false} style={StyleSheet.absoluteFill}/>
+      {regions.map(region => {
+        const ids = region.id === "torso" ? ["frontTorso", "backTorso"] : [region.id];
+        const parts = zones.filter(z => ids.includes(z.id));
+        if (!parts.length) return null;
+        const max = parts.reduce((sum,z) => sum + z.percent, 0);
+        const amount = parts.reduce((sum,z) => sum + z.percent * getBurnZoneFraction(fractions,z.id), 0);
+        const selected = amount > 0;
+        const label = region.id === "torso" ? (da ? "Bryst/mave og ryg" : "Front and back of trunk") : da ? parts[0]!.labelDa : parts[0]!.labelEn;
+        const side = region.id.startsWith("left") ? (da ? "V" : "L") : region.id.startsWith("right") ? (da ? "H" : "R") : "";
+        const value = fmt(selected ? amount : max, lang) + "%";
+        const boxW = region.id === "perineum" ? 46 : 54;
+        return <Pressable key={region.id} testID={"burn-map-" + region.id}
+          accessibilityRole="button" accessibilityState={{ selected }}
+          accessibilityLabel={label + ", " + value + " TBSA" + (selected ? (da ? " medregnet" : " included") : (da ? " i alt" : " maximum"))}
+          onPress={() => onZone(region.id)}
+          style={({ pressed }) => ({ position: "absolute", left: region.x * scale, top: region.y * scale, width: region.w * scale, height: region.h * scale, opacity: pressed ? 0.65 : 1 })}>
+          <View pointerEvents="none" style={{ position: "absolute", left: (region.lx - region.x) * scale - boxW / 2, top: (region.ly - region.y) * scale - 12, width: boxW, minHeight: 24, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: selected ? theme.colors.headingAccent : "#F6F6F3", borderWidth: selected ? 1 : 0, borderColor: "#353736" }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: "#292C29", fontSize: 13, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{side ? side + " " : ""}{value}</Text>
+          </View>
+        </Pressable>;
+      })}
     </View>
-    <View style={{ flexDirection: "row", gap: 5, width: "64%", maxWidth: 172 }}>
-      {part(first + "Leg", firstLabel + (lang === "da" ? " ben" : " leg"), { flex: 1, height: child ? 77 : 96, borderRadius: 22 })}
-      {part(second + "Leg", secondLabel + (lang === "da" ? " ben" : " leg"), { flex: 1, height: child ? 77 : 96, borderRadius: 22 })}
-    </View>
-    {!child && <View style={{ width: "100%", maxWidth: 172 }}>{part("perineum", "Perineum", { minHeight: 48, borderRadius: 13, flexDirection: "row", gap: 5 })}</View>}
+    {!child && <Pressable testID="burn-perineum-shortcut" accessibilityRole="button" accessibilityState={{ selected: getBurnZoneFraction(fractions,"perineum") > 0 }} onPress={() => onZone("perineum")} style={[styles.close, { minHeight: 44 }]}>
+      <Text style={styles.choiceText}>{da ? "Perineum" : "Perineum"} · {fmt(getBurnZoneFraction(fractions,"perineum") || 1,lang)}%</Text>
+    </Pressable>}
   </View>;
 }
 
@@ -119,12 +145,11 @@ export default function BurnsPage() {
   const [manualPercent, setManualPercent] = useState("");
   const [weight, setWeight] = useState("");
   const [mode, setMode] = useState<"map" | "list" | "manual">("map");
-  const [rear, setRear] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const [zoneId, setZoneId] = useState<string | null>(null);
   const [marked, setMarked] = useState<number[]>([]);
   const zones = getBurnZones(ageGroup);
-  const selectedZone = zones.find(z => z.id === zoneId);
+  const selectedZone = zones.find(z => z.id === (zoneId === "torso" ? "frontTorso" : zoneId));
   const mappedTbsa = estimateFractionalTbsa(ageGroup, fractions);
   const tbsa = mode === "manual" ? parseBurnNumber(manualPercent, 100, true) : mappedTbsa;
   const patientWeight = parseBurnNumber(weight, 500);
@@ -133,7 +158,7 @@ export default function BurnsPage() {
   const consult = consultTbsa || marked.length > 0;
   const fluids = calculateBurnFluids(patientWeight ?? 0, tbsa ?? 0);
   const call = () => { void openPhoneNumber(RH_BURNS_PHONE).catch(() => false); };
-  const reset = () => { setFractions({}); setManualPercent(""); setWeight(""); setMarked([]); setMode("map"); setRear(false); setZoneId(null); setPanel(null); };
+  const reset = () => { setFractions({}); setManualPercent(""); setWeight(""); setMarked([]); setMode("map"); setZoneId(null); setPanel(null); };
   const changeAge = (age: BurnAgeGroup) => {
     if (age === ageGroup) return;
     if (mappedTbsa > 0 || manualPercent.trim() || weight.trim() || marked.length) { setNextAge(age); setPanel("age"); return; }
@@ -141,7 +166,7 @@ export default function BurnsPage() {
   };
   const selectFraction = (fraction: number) => {
     if (!selectedZone) return;
-    setFractions(current => ({ ...current, [selectedZone.id]: fraction }));
+    setFractions(current => setWholeBurnZoneFraction(current, selectedZone.id, fraction));
     setZoneId(null); hapticFavourite();
   };
   const totalLabel = tbsa === null ? "—" : fmt(tbsa, lang) + "%";
@@ -204,39 +229,64 @@ export default function BurnsPage() {
         <Choice label={da ? "Liste" : "List"} selected={mode === "list"} onPress={() => setMode("list")}/>
         <Choice label={da ? "Manuel" : "Manual"} selected={mode === "manual"} onPress={() => setMode("manual")}/>
       </View>
+      {ageGroup === "child" && mode !== "manual" && <Subtle style={{ fontSize: 12, lineHeight: 16 }}>{da ? "Forenklet børnemodel. Kropsproportioner varierer med alder; verificér TBSA med aldersjusteret Lund-Browder eller lokal instruks." : "Simplified child model. Body proportions vary with age; verify TBSA using age-adjusted Lund-Browder or local guidance."}</Subtle>}
       {mode === "manual" ? <View style={styles.surface}>
         <ToolSectionLabel>{da ? "Manuel TBSA (%)" : "Manual TBSA (%)"}</ToolSectionLabel>
         <Input testID="burn-manual" accessibilityLabel={da ? "Manuel TBSA i procent" : "Manual TBSA in percent"} value={manualPercent} onChangeText={setManualPercent} keyboardType="decimal-pad" placeholder="0–100 %"/>
         {manualPercent.trim() && tbsa === null ? <Text style={styles.warning}>{da ? "Indtast et tal mellem 0 og 100." : "Enter a number between 0 and 100."}</Text> : null}
         <Subtle>{da ? "Patientens hånd inkl. fingre svarer cirka til 1%. Manuel værdi erstatter kropskortet." : "The patient's hand including fingers is approximately 1%. Manual value replaces the body map."}</Subtle>
       </View> : mode === "map" ? <View style={styles.surface}>
-        <View style={styles.segment}>
-          <Choice label={da ? "Forside" : "Front"} selected={!rear} onPress={() => setRear(false)}/>
-          <Choice label={da ? "Bagside" : "Back"} selected={rear} onPress={() => setRear(true)}/>
-        </View>
-        <BodyMap zones={zones} fractions={fractions} lang={lang} child={ageGroup === "child"} rear={rear} onZone={setZoneId}/>
-        <Subtle style={{ textAlign: "center", fontSize: 12, lineHeight: 16 }}>{da ? "Gul = medregnet TBSA. ¼, ½, ¾ eller hele zonen. H/V er patientens side. Hoved og lemmer deles mellem begge visninger." : "Yellow = included TBSA. ¼, ½, ¾ or whole region. R/L is the patient's side. Head and limbs are shared between views."}</Subtle>
+        <BodyMap zones={zones} fractions={fractions} lang={lang} child={ageGroup === "child"} onZone={setZoneId}/>
+        <Subtle style={{ textAlign: "center", fontSize: 12, lineHeight: 16 }}>{da ? "Tryk på et område for at vælge forside/bagside. Gul = medregnet TBSA. H/V er patientens side." : "Tap a region to select front/back. Yellow = included TBSA. R/L is the patient's side."}</Subtle>
       </View> : <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        {zones.map(z => <Pressable key={z.id} testID={"burn-list-" + z.id} accessibilityRole="button" accessibilityState={{ selected: (fractions[z.id] ?? 0) > 0 }} onPress={() => setZoneId(z.id)} style={({ pressed }) => [styles.listPart, (fractions[z.id] ?? 0) > 0 && styles.active, pressed && styles.pressed]}>
-          <Text style={styles.actionTitle}>{da ? z.labelDa : z.labelEn}</Text><Subtle>{fmt(z.percent * (fractions[z.id] ?? 0), lang)} / {z.percent}%</Subtle>
+        {zones.map(z => <Pressable key={z.id} testID={"burn-list-" + z.id} accessibilityRole="button" accessibilityState={{ selected: getBurnZoneFraction(fractions,z.id) > 0 }} onPress={() => setZoneId(z.id)} style={({ pressed }) => [styles.listPart, getBurnZoneFraction(fractions,z.id) > 0 && styles.active, pressed && styles.pressed]}>
+          <Text style={styles.actionTitle}>{da ? z.labelDa : z.labelEn}</Text><Subtle>{fmt(z.percent * getBurnZoneFraction(fractions,z.id), lang)} / {z.percent}%</Subtle>
         </Pressable>)}
       </View>}
-      {mode !== "manual" && mappedTbsa > 0 && <Subtle style={{ fontSize: 12, lineHeight: 17 }}>{zones.filter(z => (fractions[z.id] ?? 0) > 0).map(z => (da ? z.labelDa : z.labelEn) + " " + fmt(z.percent * fractions[z.id]!, lang) + "%").join(" · ")}</Subtle>}
+      {mode !== "manual" && mappedTbsa > 0 && <Subtle style={{ fontSize: 12, lineHeight: 17 }}>{zones.filter(z => getBurnZoneFraction(fractions,z.id) > 0).map(z => (da ? z.labelDa : z.labelEn) + " " + fmt(z.percent * getBurnZoneFraction(fractions,z.id), lang) + "%").join(" · ")}</Subtle>}
       <View style={{ flexDirection: width >= 720 ? "row" : "column", gap: 6 }}>
         <ActionRow testID="burn-criteria" title={consult ? (da ? "Konferér med RH" : "Consult RH") : (da ? "RH-konferencekriterier" : "RH consultation criteria")} detail={consultTbsa ? (da ? "TBSA-kriterium opfyldt" : "TBSA criterion met") : marked.length ? (da ? "Supplerende kriterium markeret" : "Additional criterion marked") : (da ? "Vurder også øvrige kriterier" : "Review other criteria as well")} warning={consult} onPress={() => setPanel("criteria")}/>
         <ActionRow testID="burn-fluids" title={da ? "Væskeestimat" : "Fluid estimate"} detail={tbsa !== null && tbsa > 0 && patientWeight !== null ? `${fmt(patientWeight,lang)} kg · ${fmt(Math.round(fluids.modifiedParklandTotal),lang)} ml / 24 ${da?"t":"h"}` : isFluidRelevant ? (da ? "Standard væskegrænse nået" : "Usual fluid threshold met") : (da ? "Modificeret Parkland" : "Modified Parkland")} onPress={() => setPanel("fluid")}/>
       </View>
       <ActionRow title={da ? "Præhospital huskeliste" : "Prehospital checklist"} onPress={() => setPanel("care")}/>
     </ScrollView>
-    {selectedZone && <Sheet title={da ? selectedZone.labelDa : selectedZone.labelEn} close={() => setZoneId(null)} lang={lang}>
-      <Subtle>{da ? "Hvor stor en del af hele zonen er forbrændt? Groft estimat." : "How much of the whole zone is burned? Rough estimate."} {selectedZone.percent}% TBSA.</Subtle>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {[0.25, 0.5, 0.75, 1].map((f,i) => <Pressable key={f} testID={"burn-fraction-" + f} accessibilityRole="button" accessibilityState={{ selected: fractions[selectedZone.id] === f }} onPress={() => selectFraction(f)} style={({ pressed }) => [styles.fraction, fractions[selectedZone.id] === f && styles.partSelected, pressed && styles.pressed]}>
-          <Text style={[styles.actionTitle, fractions[selectedZone.id] === f && styles.partTextSelected]}>{["¼", "½", "¾", da ? "Hele" : "Whole"][i]}</Text>
-          <Text style={[styles.choiceText, fractions[selectedZone.id] === f && styles.partTextSelected]}>{fmt(f * selectedZone.percent, lang)}%</Text>
-        </Pressable>)}
-      </View>
-      <ToolActionButton label={da ? "Fjern område (0%)" : "Remove region (0%)"} tone="secondary" onPress={() => selectFraction(0)}/>
+    {selectedZone && <Sheet title={zoneId === "torso" ? (da ? "Bryst/mave og ryg" : "Trunk") : da ? selectedZone.labelDa : selectedZone.labelEn} close={() => setZoneId(null)} lang={lang}>
+      {zoneId === "torso" || isTwoSidedZone(selectedZone.id) ? <>
+        <Subtle>{da ? "Vælg hvor meget af hver side der er forbrændt. Ændringer medregnes med det samme." : "Choose how much of each side is burned. Changes are included immediately."}</Subtle>
+        {(["front", "back"] as const).map(side => {
+          const torso = zoneId === "torso";
+          const id = torso ? (side === "front" ? "frontTorso" : "backTorso") : selectedZone.id;
+          const max = torso ? zones.find(z => z.id === id)!.percent : selectedZone.percent / 2;
+          const current = torso ? getBurnZoneFraction(fractions,id) : getBurnSurfaceFraction(fractions,id,side);
+          return <View key={side} style={{ gap: 5 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={styles.actionTitle}>{side === "front" ? (da ? "Forside" : "Front") : (da ? "Bagside" : "Back")}</Text>
+              <Subtle>{fmt(current * max,lang)} / {fmt(max,lang)}% TBSA</Subtle>
+            </View>
+            <View style={styles.segment}>
+              {[0,0.25,0.5,0.75,1].map((fraction,index) => <Choice key={fraction} testID={"burn-" + side + "-" + fraction} label={["0","¼","½","¾",da ? "Hele" : "All"][index]!} selected={current === fraction} onPress={() => {
+                setFractions(old => torso ? setWholeBurnZoneFraction(old,id,fraction) : setBurnSurfaceFraction(old,id,side,fraction)); hapticFavourite();
+              }}/>)}
+            </View>
+          </View>;
+        })}
+        <ToolActionButton label={da ? "Hele området (begge sider)" : "Whole region (both sides)"} tone="secondary" onPress={() => {
+          setFractions(old => zoneId === "torso" ? setWholeBurnZoneFraction(setWholeBurnZoneFraction(old,"frontTorso",1),"backTorso",1) : setWholeBurnZoneFraction(old,selectedZone.id,1)); hapticFavourite();
+        }}/>
+        <ToolActionButton label={da ? "Fjern område (0%)" : "Remove region (0%)"} tone="secondary" onPress={() => {
+          setFractions(old => zoneId === "torso" ? setWholeBurnZoneFraction(setWholeBurnZoneFraction(old,"frontTorso",0),"backTorso",0) : setWholeBurnZoneFraction(old,selectedZone.id,0)); hapticFavourite();
+        }}/>
+        <Pressable testID="burn-region-done" accessibilityRole="button" onPress={() => setZoneId(null)} style={[styles.choice, styles.partSelected]}><Text style={[styles.choiceText,styles.partTextSelected]}>{da ? "Færdig" : "Done"}</Text></Pressable>
+      </> : <>
+        <Subtle>{da ? "Hvor stor en del af hele zonen er forbrændt? Groft estimat." : "How much of the whole zone is burned? Rough estimate."} {selectedZone.percent}% TBSA.</Subtle>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {[0.25, 0.5, 0.75, 1].map((f,i) => <Pressable key={f} testID={"burn-fraction-" + f} accessibilityRole="button" accessibilityState={{ selected: getBurnZoneFraction(fractions,selectedZone.id) === f }} onPress={() => selectFraction(f)} style={({ pressed }) => [styles.fraction, getBurnZoneFraction(fractions,selectedZone.id) === f && styles.partSelected, pressed && styles.pressed]}>
+            <Text style={[styles.actionTitle, getBurnZoneFraction(fractions,selectedZone.id) === f && styles.partTextSelected]}>{["¼", "½", "¾", da ? "Hele" : "Whole"][i]}</Text>
+            <Text style={[styles.choiceText, getBurnZoneFraction(fractions,selectedZone.id) === f && styles.partTextSelected]}>{fmt(f * selectedZone.percent, lang)}%</Text>
+          </Pressable>)}
+        </View>
+        <ToolActionButton label={da ? "Fjern område (0%)" : "Remove region (0%)"} tone="secondary" onPress={() => selectFraction(0)}/>
+      </>}
     </Sheet>}
     {panel === "criteria" && <Sheet title={da ? "RH-konferencekriterier" : "RH consultation criteria"} close={() => setPanel(null)} lang={lang}>
       <Subtle>{da ? "TBSA: >10% voksne, >5% børn." : "TBSA: >10% adults, >5% children."} {consultTbsa ? (da ? "Kriterium opfyldt." : "Criterion met.") : ""}</Subtle>
@@ -294,12 +344,8 @@ const styles = StyleSheet.create({
   total: { color: theme.colors.headingAccent, fontSize: 34, fontWeight: "900", fontVariant: ["tabular-nums"], lineHeight: 40 },
   close: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 1, borderColor: theme.colors.cardBorder, paddingHorizontal: 8 },
   surface: { padding: 8, gap: 7, borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: 15, backgroundColor: theme.colors.card },
-  part: { alignItems: "center", justifyContent: "center", minHeight: 44, backgroundColor: theme.colors.interactive, borderColor: theme.colors.accentMuted, borderWidth: 1, paddingHorizontal: 2, paddingVertical: 3 },
   partSelected: { backgroundColor: theme.colors.headingAccent, borderColor: theme.colors.headingAccent },
   partTextSelected: { color: theme.colors.onAccent },
-  partLabel: { fontSize: 11, color: theme.colors.text, fontWeight: "800", textAlign: "center" },
-  partValue: { fontSize: 17, color: theme.colors.text, fontWeight: "900", fontVariant: ["tabular-nums"] },
-  partCheck: { fontSize: 11, fontWeight: "700", color: theme.colors.text, opacity: 0.85 },
   listPart: { flexGrow: 1, flexBasis: "45%", minHeight: 58, borderWidth: 1, borderRadius: 12, padding: 8, borderColor: theme.colors.cardBorder, backgroundColor: theme.colors.card },
   actionRow: { flexGrow: 1, minHeight: 48, flexDirection: "row", gap: 10, alignItems: "center", borderWidth: 1, borderRadius: 13, borderColor: theme.colors.cardBorder, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: theme.colors.card },
   actionTitle: { color: theme.colors.text, fontWeight: "800", fontSize: 15 },

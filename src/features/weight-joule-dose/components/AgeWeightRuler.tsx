@@ -24,6 +24,7 @@ import {
 import { toNum } from "../utils/parsing";
 
 const TICK = 36;
+const BURN_WEIGHT_KG = Array.from({ length: 200 }, (_, i) => i + 1);
 const SETTLE_DELAY_MS = 180;
 type RulerMode = "age" | "weight";
 
@@ -33,11 +34,13 @@ type Props = {
   weightKg: string;
   onAgeChange: (value: string) => void;
   onWeightChange: (value: string) => void;
+  /** Optional weight-only mode for adult and paediatric burn assessments. */
+  weightOnly?: boolean;
 };
 
 /** Horizontal, snap-to-tick ruler: animated visual depth, no circular dial or dependency. */
-export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWeightChange }: Props) {
-  const [mode, setMode] = useState<RulerMode>(weightKg.trim() ? "weight" : "age");
+export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWeightChange, weightOnly = false }: Props) {
+  const [mode, setMode] = useState<RulerMode>(weightOnly || weightKg.trim() ? "weight" : "age");
   const [viewportWidth, setViewportWidth] = useState(0);
   const offset = useRef(new Animated.Value(0)).current;
   const scroller = useRef<ScrollView | null>(null);
@@ -45,7 +48,7 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
   const selectedIndex = useRef(-1);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastScrollX = useRef(0);
-  const options = mode === "age" ? AGE_RULER_MONTHS : WEIGHT_RULER_KG;
+  const options = mode === "age" ? AGE_RULER_MONTHS : weightOnly ? BURN_WEIGHT_KG : WEIGHT_RULER_KG;
   const parsedAge = parseAgeYears(ageYears);
   const parsedWeight = toNum(weightKg);
   // When no measured weight is present, position the weight ruler at the AGE estimate.
@@ -55,7 +58,7 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
   const effectiveWeight = Number.isFinite(parsedWeight) && parsedWeight > 0
     ? parsedWeight : estimatedWeight;
   const target = mode === "age" ? parsedAge * 12 : effectiveWeight;
-  const defaultIndex = mode === "age" ? 12 : nearestRulerIndex(WEIGHT_RULER_KG, 10);
+  const defaultIndex = mode === "age" ? 12 : nearestRulerIndex(options, weightOnly ? 70 : 10);
   const indexFromText = nearestRulerIndex(options, target, defaultIndex);
   const hasSelection = mode === "age" ? ageYears.trim().length > 0 : weightKg.trim().length > 0;
 
@@ -114,6 +117,8 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
       listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         const x = event.nativeEvent.contentOffset.x;
         if (!Number.isFinite(x)) return;
+        // Never replace a typed burn weight when merely opening or repositioning the ruler.
+        if (weightOnly && !userScrolling.current) return;
         // Don't turn the initial programmatic scroll into an unsolicited selection.
         if (!userScrolling.current && settleTimer.current === null && Math.abs(x - indexFromText * TICK) < 0.5) return;
         scheduleSettle(x);
@@ -141,7 +146,7 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
     <View testID="wjd-horizontal-ruler" style={{ gap: 5 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <View style={{ flexDirection: "row", gap: 4 }}>
-          {(["age", "weight"] as const).map((key) => (
+          {(weightOnly ? (["weight"] as const) : (["age", "weight"] as const)).map((key) => (
             <Pressable
               key={key}
               testID={`wjd-ruler-tab-${key}`}

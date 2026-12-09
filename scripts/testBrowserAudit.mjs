@@ -200,6 +200,54 @@ async function run() {
         await assertVisibleInViewport(nav, viewport);
       }
       if (viewport.width === 430) {
+        // Burn estimation: partial region labels and live horizontal wheel in real RN Web.
+        await page.goto(origin + "/tools/brandsaar");
+        const arm=page.getByTestId("burn-map-leftArm");
+        await arm.click({timeout:30000});
+        await page.getByTestId("burn-fraction-0.5").click();
+        await arm.getByText("½",{exact:true}).waitFor({state:"visible"});
+        assert.equal(await arm.getByText("50%",{exact:true}).count(),0);
+        await page.getByTestId("burn-map-leftLeg").click();
+        await page.getByTestId("burn-fraction-0.75").click();
+        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-total"]')?.textContent?.trim()==="18%");
+        await page.getByTestId("burn-fluids").click();
+        const weightInput=page.getByTestId("burn-weight");
+        await weightInput.waitFor({state:"visible"});
+        assert.equal(await weightInput.inputValue(),"");
+        const wheel=page.getByTestId("wjd-ruler-track-weight");
+        await wheel.waitFor({state:"visible"});
+        // Wait for initial layout/positioning, then emulate a browser scroll (no tap/drag callback).
+        await page.waitForFunction(()=>Math.abs(document.querySelector('[data-testid="wjd-ruler-track-weight"]')?.scrollLeft-69*36)<2);
+        await wheel.evaluate(el=>{el.scrollLeft=79*36;});
+        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-weight"]')?.value==="80");
+        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-fluid-total"]')?.textContent?.replace(/[^0-9]/g,"")==="4320");
+        await wheel.evaluate(el=>{el.scrollLeft=89*36;});
+        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-weight"]')?.value==="90");
+        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-fluid-total"]')?.textContent?.replace(/[^0-9]/g,"")==="4860");
+
+        await page.goto(origin + "/tools/assessment-tools/bloodgas");
+        await page.getByRole("button",{name:"Jeg forstår",exact:true}).click({timeout:30000});
+        const acid=page.getByRole("button",{name:"Syre-base",exact:true});
+        const electrolytes=page.getByRole("button",{name:"Elektrolytter",exact:true});
+        const crp=page.getByRole("button",{name:"CRP",exact:true});
+        await acid.waitFor({state:"visible"});
+        assert.equal(await acid.getAttribute("aria-expanded"),"false");
+        assert.equal(await electrolytes.getAttribute("aria-expanded"),"false");
+        assert.equal(await crp.getAttribute("aria-expanded"),"false");
+        await acid.click();
+        await page.getByLabel("pH",{exact:true}).fill("7,3");
+        await electrolytes.click();
+        assert.equal(await acid.getAttribute("aria-expanded"),"false");
+        assert.equal(await electrolytes.getAttribute("aria-expanded"),"true");
+        await crp.click();
+        assert.equal(await electrolytes.getAttribute("aria-expanded"),"false");
+        await page.getByRole("button",{name:"Vurdering",exact:true}).click();
+        await page.getByText("Syre-base: ufuldstændig (pH, pCO₂ og HCO₃ kræves).",{exact:true}).waitFor({state:"visible"});
+        const details=page.getByRole("button",{name:"Alle fund og forbehold",exact:true});
+        assert.equal(await details.getAttribute("aria-expanded"),"false");
+        await details.click();
+        assert.equal(await details.getAttribute("aria-expanded"),"true");
+
         await page.goto(origin + "/tools/assessment-tools/behavioural-geriatric");
         const cfsTab = page.getByRole("tab", { name: "CFS", exact: true });
         await cfsTab.click({ timeout: 30000 });

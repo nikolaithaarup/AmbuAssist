@@ -85,3 +85,25 @@ describe("age and weight wheels auto-select the landed tick", () => {
     expect(reading.current.weight).toBe("27");
   });
 });
+
+test("burn weight-only wheel updates the weight on web scroll without drag or tick press", () => {
+  const changes = jest.fn();
+  let renderer;
+  function Harness() {
+    const [weight,setWeight]=React.useState("");
+    return <AgeWeightRuler language="da" ageYears="" weightKg={weight} onAgeChange={jest.fn()} onWeightChange={v=>{changes(v);setWeight(v);}} weightOnly/>;
+  }
+  jest.useFakeTimers();
+  try {
+    act(()=>{renderer=TestRenderer.create(<Harness/>);});
+    const scroll=()=>renderer.root.findAllByProps({testID:"wjd-ruler-track-weight"}).find(n=>typeof n.props.onScroll==="function").props.onScroll;
+    act(()=>scroll()(event(69*tick)));
+    expect(changes).not.toHaveBeenCalled();
+    act(()=>scroll()(event(79*tick)));
+    expect(changes).toHaveBeenLastCalledWith("80");
+    act(()=>scroll()(event(89*tick)));
+    expect(changes).toHaveBeenLastCalledWith("90");
+    act(()=>jest.advanceTimersByTime(200));
+    expect(changes).toHaveBeenLastCalledWith("90");
+  } finally { if(renderer)act(()=>renderer.unmount());jest.clearAllTimers();jest.useRealTimers(); }
+});

@@ -117,6 +117,8 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
       listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         const x = event.nativeEvent.contentOffset.x;
         if (!Number.isFinite(x)) return;
+        // Never replace a typed burn weight when merely opening or repositioning the ruler.
+        if (weightOnly && !userScrolling.current) return;
         // Don't turn the initial programmatic scroll into an unsolicited selection.
         if (!userScrolling.current && settleTimer.current === null && Math.abs(x - indexFromText * TICK) < 0.5) return;
         scheduleSettle(x);

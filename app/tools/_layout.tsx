@@ -7,6 +7,7 @@ import { useT } from "../../src/i18n/useT";
 import { FAVOURITABLE_TOOLS } from "../../src/features/tools/catalog";
 import { useFavourites } from "../../src/state/favourites";
 import { Background } from "../../src/ui/Background";
+import { HomeBottomBar, type HomeTab } from "../../src/ui/HomeNavigation";
 import { hapticFavourite } from "../../src/ui/haptics";
 import { theme } from "../../src/ui/theme";
 import { recordToolOpen, usageToolForPath } from "../../src/analytics/usage";
@@ -54,9 +55,18 @@ const TITLE_KEYS: Record<string, any> = {
 export default function ToolsLayout() {
   const router = useRouter();
   const pathname = usePathname();
-  const { t } = useT();
+  const { t, lang } = useT();
   const { isFavourite, toggleFavourite } = useFavourites();
   const showBack = pathname !== "/tools" && pathname !== "/tools/contact";
+  // Avoid an accidental exit from active resuscitation and keep its timer controls full-height.
+  const showFooter = pathname !== "/tools/assessment-tools/cardiac-resus/session";
+  const selectTab = (tab: HomeTab) => {
+    if (tab === "contact") {
+      if (pathname !== "/tools/contact") router.push("/tools/contact");
+    } else {
+      router.replace({ pathname: "/home", params: { tab } });
+    }
+  };
   const insets = useSafeAreaInsets();
   const { isCompact, isExpanded } = useResponsiveLayout();
   const showExpandedRail = Platform.OS === "web" && isExpanded;
@@ -301,6 +311,7 @@ export default function ToolsLayout() {
         </View>
       )}
 
+      <View style={{ flex: 1, minHeight: 0 }}>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -312,6 +323,10 @@ export default function ToolsLayout() {
           },
         }}
       />
+      </View>
+      {showFooter && <View testID="tools-navigation-footer" style={{ flexShrink: 0, paddingLeft: showExpandedRail ? EXPANDED_TOOL_RAIL_WIDTH + 12 : insets.left + 4, paddingRight: insets.right + 4, paddingBottom: insets.bottom, backgroundColor: theme.colors.backgroundBase }}>
+        <HomeBottomBar active={pathname === "/tools/contact" ? "contact" : "home"} isDa={lang === "da"} onSelect={selectTab}/>
+      </View>}
     </Background>
   );
 }

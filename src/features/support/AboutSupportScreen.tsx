@@ -48,7 +48,7 @@ function Body({ children }: { children: ReactNode }) {
   return <Text style={{ color: theme.colors.text, lineHeight: 21, fontSize: 14 }}>{children}</Text>;
 }
 
-export function AboutSupportScreen({ initialSection, footer }: { initialSection?: AboutSupportSection; footer?: ReactNode }) {
+export function AboutSupportScreen({ initialSection, footer, hideAccount = false }: { initialSection?: AboutSupportSection; footer?: ReactNode; hideAccount?: boolean }) {
   const { t, lang } = useT();
   const { state, logout } = useAuth();
   const [openSection, setOpenSection] = useState<AboutSupportSection | null>(initialSection === "limitations" ? "medical" : initialSection === "contact" ? null : initialSection ?? null);
@@ -129,7 +129,7 @@ export function AboutSupportScreen({ initialSection, footer }: { initialSection?
               <Body>AmbuAssist · {t("about_info_version")} {appVersion}</Body>
               <Body>{t("about_info_use_value")}</Body>
             </SupportSection>
-            {!footer ? <SupportSection
+            {!footer && !hideAccount ? <SupportSection
               id="account"
               title={t("account_title")}
               subtitle=""

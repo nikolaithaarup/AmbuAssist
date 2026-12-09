@@ -143,15 +143,26 @@ describe("Home responsive mobile layout", () => {
     act(() => card(root, "tool_assessment_title")[0].props.onPress());
     expect(mockPush).toHaveBeenLastCalledWith("/tools/assessment-tools");
     act(() => renderer.update(<AssessmentTools />));
-    expect(card(renderer.root, "tool_bloodgas_title")).toHaveLength(0);
-    expect(card(renderer.root, "tool_news2_title")).toHaveLength(1);
+    const menuRow = title => renderer.root.findAllByType(Text)
+      .filter(node => node.props.children === title);
+    expect(menuRow("tool_bloodgas_title")).toHaveLength(0);
+    expect(menuRow("tool_news2_title")).toHaveLength(1);
+    expect(menuRow("tool_radio_reference_title")).toHaveLength(1);
+    expect(menuRow("tool_legal_reference_title")).toHaveLength(1);
+    const buttons = renderer.root.findAll(node => node.props.accessibilityRole === "button" && typeof node.props.onPress === "function");
+    expect(new Set(buttons.map(node => node.props.accessibilityLabel)).size).toBe(9);
   });
 
   test("leaves the native Assessment Tools shortcut unchanged", () => {
     ReactNative.Platform.OS = "ios";
     act(() => { renderer = TestRenderer.create(<AssessmentTools />); });
-    expect(renderer.root.findAllByProps({ testID: "navigation-card" })
-      .filter(node => node.type === View && node.props.title === "tool_bloodgas_title")).toHaveLength(1);
+    expect(renderer.root.findAllByType(Text).filter(node => node.props.children === "tool_bloodgas_title")).toHaveLength(1);
+    const menuRows = renderer.root.findAll(node => node.props.accessibilityRole === "button" && typeof node.props.onPress === "function");
+    const vgas = menuRows.find(node => node.props.accessibilityLabel === "tool_bloodgas_title");
+    expect(vgas).toBeDefined();
+    expect(new Set(menuRows.map(node => node.props.accessibilityLabel)).size).toBe(10);
+    act(() => vgas.props.onPress());
+    expect(mockPush).toHaveBeenLastCalledWith("/tools/assessment-tools/bloodgas");
   });
 
   test("matches FlashMedic: small accent section labels and compact header controls", () => {

@@ -28,3 +28,17 @@ The parser is intentionally conservative. It may omit singleton tiles, distorted
 ## Manual test fixture (transcribed, not OCR performance evidence)
 
 pH 7.130; pCO2 2.98 kPa; pO2 8.39 kPa; HCO3 7.4 mmol/L; BE -19.9 mmol/L; sO2 84.4%; Na 125; K 4.5; Ca 1.28; Cl 105; glucose >38.5; lactate 0.92; urea 8.5 (all mmol/L); creatinine 47 µmol/L; Hct 48%; Hgb 10.2 mmol/L. CRP not supplied. The actual images are not committed.
+
+
+## Single-sample workspace follow-up (draft)
+
+Designed for a single prehospital sample and consultation with the patient's physician; no serial trends or automatic transport recommendations.
+
+- A confirmed supplementary scan merges into the current anonymised test sample. A conflicting candidate requires choosing the old reading, a new reading, a manual correction, or skipping the field. Measurement bounds remain distinct from exact values. Photos are kept in memory only during review, and revoked on confirmation/discard/unmount.
+- Review shows recognised/missing VGAS fields, separate optional CRP, candidate source photo links and thumbnail enlargement. A conservative isolated-tile fallback requires a matching explicit unit and is flagged for review. Existing manual samples cannot be silently mixed with first photo tests.
+- The combined workspace separates readings and assessment, with collapsible groups and explicit incomplete-data wording. A new sample requires confirmation and clears the previous sample and context. Scanner-originated test values remain barred from clinical assessment.
+- Consultation prompts are context-sensitive, not diagnoses or treatment/disposition recommendations. The combined view suppresses the legacy DKA label and prompts for ketones/history instead. Venous oxygenation limitations remain visible.
+- Optional CRB-65/CURB-65 are gated on clinician-confirmed adult community-acquired pneumonia; unknown/inconsistent inputs produce an incomplete score, not zero. Urea is taken only from exact verified manual values (mmol/L). Reference: NICE NG250 (2025), boxes 1 and 2, https://www.nice.org.uk/guidance/NG250/chapter/recommendations . Danish context: https://www.sundhed.dk/sundhedsfaglig/laegehaandbogen/lunger/tilstande-og-sygdomme/infektioner/lungebetaendelse/ . Review the exact boundary definitions against the applicable local instruction before release; do not infer pneumonia from CRP.
+- New calculation work (expected acid-base compensation, corrected sodium, anion gap, osmolality, delta ratio and bound-aware interpretation) is deliberately deferred until references, sample-type assumptions and clinical validation are agreed. No new clinical scanner release or validation is claimed.
+
+Remaining: real-device camera/OCR and worker/offline tests, end-to-end multi-photo conflict UI tests, de-identified image corpus, crop/rotation and multi-file batch ingestion, accessibility review, full build/test verification and local clinical governance review. The scanner remains test-only, including on production builds.

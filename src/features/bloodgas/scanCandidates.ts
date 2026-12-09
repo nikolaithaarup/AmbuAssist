@@ -3,7 +3,7 @@ import { validateBloodGasField } from "./helpers";
 import type { BloodGasFieldKey, BloodGasFormValues } from "./types";
 
 export type OcrWord = { text: string; confidence: number; bbox: { x0: number; y0: number; x1: number; y1: number } };
-export type ScanCandidate = { field: BloodGasFieldKey; raw: string; unit: string; confidence: number; };
+export type ScanCandidate = { field: BloodGasFieldKey; raw: string; unit: string; confidence: number; photo?: number; };
 export type ScanReview = Partial<Record<BloodGasFieldKey, ScanCandidate[]>>;
 
 const aliases: Record<string, BloodGasFieldKey> = {
@@ -51,12 +51,19 @@ export function extractTileCandidates(words: OcrWord[]): ScanCandidate[] {
   return out;
 }
 
+/** Compare exact readings without discarding measurement-limit operators. */
+export function sameReading(a: string, b: string): boolean {
+  const pattern = /^([<>]?)([+-]?\d+(?:\.\d+)?)$/;
+  const x = clean(a).match(pattern), y = clean(b).match(pattern);
+  return x && y ? x[1] === y[1] && Number(x[2]) === Number(y[2]) : a.trim() === b.trim();
+}
+
 /** Keep conflicting readings; never replace an earlier reading automatically. */
 export function mergeScan(previous: ScanReview, incoming: ScanCandidate[]): ScanReview {
   const next = {...previous};
   for (const candidate of incoming) {
     const existing = next[candidate.field] ?? [];
-    if (!existing.some(c=>c.raw===candidate.raw && c.unit===candidate.unit)) next[candidate.field]=[...existing,candidate];
+    if (!existing.some(c=>sameReading(c.raw,candidate.raw) && c.unit===candidate.unit)) next[candidate.field]=[...existing,candidate];
   }
   return next;
 }

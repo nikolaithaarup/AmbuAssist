@@ -369,6 +369,26 @@ async function run() {
         const electrolytes=page.getByRole("button",{name:"Elektrolytter",exact:true});
         const crp=page.getByRole("button",{name:"CRP",exact:true});
         await acid.waitFor({state:"visible"});
+        await assertDocked();
+        const vgasScroll=page.getByTestId("vgas-scroll");
+        const vgasToolbar=page.getByTestId("vgas-toolbar");
+        const assertVgasBounds=async()=>{
+          const scroll=await vgasScroll.boundingBox(), toolbar=await vgasToolbar.boundingBox(), footer=await toolFooter.boundingBox();
+          assert.ok(scroll && toolbar && footer && scroll.y>=toolbar.y+toolbar.height-1 && footer.y-(scroll.y+scroll.height)>=-1 && footer.y-(scroll.y+scroll.height)<=8,JSON.stringify({scroll,toolbar,footer}));
+        };
+        await assertVgasBounds();
+        const assessButton=page.getByRole("button",{name:"Vurdér prøvesvar",exact:true});
+        await assessButton.scrollIntoViewIfNeeded();
+        await assertVisibleInViewport(assessButton,viewport);
+        const assertInsideScroll=async locator=>{
+          const box=await locator.boundingBox(), scroll=await vgasScroll.boundingBox();
+          assert.ok(box && scroll && box.y>=scroll.y-1 && box.y+box.height<=scroll.y+scroll.height+1,JSON.stringify({box,scroll}));
+        };
+        await assertInsideScroll(assessButton);
+        await crp.scrollIntoViewIfNeeded();
+        await assertInsideScroll(crp);
+        await vgasScroll.evaluate(el=>el.scrollTop=0);
+        await assertInsideScroll(acid);
         assert.equal(await acid.getAttribute("aria-expanded"),"false");
         assert.equal(await electrolytes.getAttribute("aria-expanded"),"false");
         assert.equal(await crp.getAttribute("aria-expanded"),"false");
@@ -380,6 +400,7 @@ async function run() {
         await crp.click();
         assert.equal(await electrolytes.getAttribute("aria-expanded"),"false");
         await page.getByRole("button",{name:"Vurdering",exact:true}).click();
+        await assertVgasBounds();
         await page.getByText("Syre-base: ufuldstændig (pH, pCO₂ og HCO₃ kræves).",{exact:true}).waitFor({state:"visible"});
         const details=page.getByRole("button",{name:"Alle fund og forbehold",exact:true});
         assert.equal(await details.getAttribute("aria-expanded"),"false");

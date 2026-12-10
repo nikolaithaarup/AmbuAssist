@@ -61,7 +61,7 @@ export function Screen({
                 ? theme.layout.desktopGutter
                 : 16,
           paddingTop: isCompact ? 12 : isExpanded ? 20 : 16,
-          paddingBottom: isCompact ? 14 : isExpanded ? 20 : 18,
+          paddingBottom: footerOwnsBottom ? 4 : isCompact ? 14 : isExpanded ? 20 : 18,
           gap: isCompact ? 10 : theme.layout.contentGap,
         }
       : undefined;

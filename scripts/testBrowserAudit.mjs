@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 
 const root = resolve("dist");
 const origin = "http://127.0.0.1:4173";
@@ -98,10 +98,12 @@ async function checkWatchQr(browser) {
 
 async function run() {
   await new Promise((ok, reject) => { server.once("error", reject); server.listen(4173, "127.0.0.1", ok); });
-  const browser = await chromium.launch({ headless: true });
+  const webkitLayoutOnly = process.env.AMBU_LAYOUT_WEBKIT === "1";
+  const browser = await (webkitLayoutOnly ? webkit : chromium).launch({ headless: true });
   try {
-    await checkWatchQr(browser);
-    for (const viewport of [{ width: 320, height: 640 }, { width: 430, height: 780 }, { width: 1280, height: 800 }]) {
+    if (!webkitLayoutOnly) await checkWatchQr(browser);
+    const viewports = webkitLayoutOnly ? [{ width: 430, height: 780 }] : [{ width: 320, height: 640 }, { width: 430, height: 780 }, { width: 1280, height: 800 }];
+    for (const viewport of viewports) {
       const context = await browser.newContext({ viewport, serviceWorkers: "block" });
       let portalDown = false;
       let logoutRequests = 0;
@@ -134,12 +136,14 @@ async function run() {
       await page.goto(origin + "/home");
       const nav = page.getByTestId("ambu-bottom-navigation").filter({ visible: true });
       // Footer must hug the actual viewport bottom, leaving only the device safe area.
-      const assertDocked = async (gap = 6) => {
+      const isPhone = viewport.width < 744;
+      const assertDocked = async (gap = isPhone ? 0 : 6) => {
         await nav.waitFor({state:"visible"});
         await page.waitForFunction(expected => {
           const bar = [...document.querySelectorAll('[data-testid="ambu-bottom-navigation"]')].find(el => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().width > 0);
           if (!bar) return false;
-          const viewportBottom = window.innerHeight;
+          const vv = window.visualViewport;
+          const viewportBottom = vv && Math.abs(vv.scale - 1) < 0.01 ? vv.offsetTop + vv.height : window.innerHeight;
           const actualGap = viewportBottom - bar.getBoundingClientRect().bottom;
           return Math.abs(actualGap - expected) <= 2;
         }, gap);
@@ -148,7 +152,15 @@ async function run() {
       await assertDocked();
       // Emulate an iPhone home-indicator inset without requiring a physical iOS device.
       await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom","34px"));
-      await assertDocked(34);
+      await assertDocked(isPhone ? 0 : 34);
+      // The card is flush with the bottom on phones, but its touch targets clear the safe inset.
+      if (isPhone) {
+        const clearance = await nav.evaluate(el => {
+          const tab = el.querySelector('[role="tab"]');
+          return el.getBoundingClientRect().bottom - tab.getBoundingClientRect().bottom;
+        });
+        assert.ok(clearance >= 33, "Touch targets must clear the bottom gesture area");
+      }
       await page.evaluate(() => document.documentElement.style.removeProperty("--ambu-safe-bottom"));
       await assertDocked();
       if (viewport.width === 430) {
@@ -156,6 +168,45 @@ async function run() {
         await assertDocked();
         await page.setViewportSize(viewport);
         await assertDocked();
+        // Reproduce a visible viewport shorter than the layout viewport, with a top offset.
+        // This is the case previous innerHeight-only assertions missed.
+        await page.evaluate(() => {
+          const vv = window.visualViewport;
+          for (const [key,value] of Object.entries({height:window.innerHeight-62,offsetTop:12,scale:1})) {
+            Object.defineProperty(vv,key,{configurable:true,value});
+          }
+          document.documentElement.style.setProperty("--ambu-safe-bottom","34px");
+          vv.dispatchEvent(new Event("resize"));
+          vv.dispatchEvent(new Event("scroll"));
+        });
+        await assertDocked();
+        const rootBounds = await page.locator("#root").boundingBox();
+        assert.ok(Math.abs(rootBounds.y-12)<=2 && Math.abs(rootBounds.height-(viewport.height-62))<=2,JSON.stringify(rootBounds));
+        const navPadding=await nav.evaluate(el=>parseFloat(getComputedStyle(el).paddingBottom));
+        assert.ok(navPadding<=6,"Already excluded gesture area must not be added again");
+        await page.evaluate(()=>{
+          const vv=window.visualViewport;
+          for(const key of ["height","offsetTop","scale"]) delete vv[key];
+          document.documentElement.style.removeProperty("--ambu-safe-bottom");
+          vv.dispatchEvent(new Event("resize"));
+        });
+        await assertDocked();
+        const hero=page.getByTestId("home-hero"), homeScroll=page.getByTestId("home-scroll");
+        await homeScroll.evaluate(el=>el.scrollTop=0);
+        const heroBox=await hero.boundingBox(), scrollBox=await homeScroll.boundingBox();
+        assert.ok(heroBox.y>=scrollBox.y-1,"Hero must not be clipped at the top on a fresh scroll position");
+      }
+      if(webkitLayoutOnly){
+        await page.goto(origin+"/tools/assessment-tools/bloodgas");
+        await page.getByRole("button",{name:"Jeg forstår",exact:true}).click({timeout:30000});
+        await assertDocked();
+        const scroll=page.getByTestId("vgas-scroll");
+        const assess=page.getByRole("button",{name:"Vurdér prøvesvar",exact:true});
+        await assess.scrollIntoViewIfNeeded();
+        const sb=await scroll.boundingBox(),ab=await assess.boundingBox(),fb=await nav.boundingBox();
+        assert.ok(ab.y>=sb.y-1&&ab.y+ab.height<=sb.y+sb.height+1&&sb.y+sb.height<=fb.y+1,JSON.stringify({sb,ab,fb}));
+        await context.close();
+        continue;
       }
       await nav.getByRole("tab", { name: /Kontakt|Contact/ }).click();
       const toolFooter = page.getByTestId("tools-navigation-footer").filter({visible:true});
@@ -172,7 +223,15 @@ async function run() {
       await assertVisibleInViewport(toolFooter,viewport);
       await assertDocked();
       await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom","34px"));
-      await assertDocked(34);
+      await assertDocked(isPhone ? 0 : 34);
+      // The card is flush with the bottom on phones, but its touch targets clear the safe inset.
+      if (isPhone) {
+        const clearance = await nav.evaluate(el => {
+          const tab = el.querySelector('[role="tab"]');
+          return el.getBoundingClientRect().bottom - tab.getBoundingClientRect().bottom;
+        });
+        assert.ok(clearance >= 33, "Touch targets must clear the bottom gesture area");
+      }
       await page.evaluate(() => document.documentElement.style.removeProperty("--ambu-safe-bottom"));
       await assertDocked();
       assert.equal(await nav.count(),1,"Exactly one visible navigation bar");

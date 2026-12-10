@@ -1,5 +1,5 @@
 import { useRouter, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Image,
@@ -152,6 +152,8 @@ export default function Home() {
   const router = useRouter();
   const { tab: requestedTab } = useLocalSearchParams<{tab?:string}>();
   const [tab,setTab] = useState<HomeTab>("home");
+  const homeScroll = useRef<ScrollView>(null);
+  useEffect(() => { homeScroll.current?.scrollTo?.({ y: 0, animated: false }); }, [tab]);
   useEffect(()=>{if(requestedTab==="favourites"||requestedTab==="settings"||requestedTab==="home")setTab(requestedTab);},[requestedTab]);
   const { setLanguage, settings } = useSettings();
   const { t } = useT();
@@ -389,12 +391,13 @@ export default function Home() {
           // The bottom bar owns the bottom safe area; do not add another screen gutter.
           paddingBottom: 0,
           paddingHorizontal: pwa ? (compact ? 20 : 26) : compact ? 10 : 18,
-          gap: pwa ? (compact ? 8 : 14) : compact ? 4 : 14,
+          gap: pwa ? 2 : compact ? 4 : 14,
         }}
       >
         {pwa ? (
           <ScrollView
             testID="home-scroll"
+            ref={homeScroll}
             style={{flex:1,minHeight:0}}
             contentContainerStyle={{
               paddingBottom: compact ? 12 : 18,

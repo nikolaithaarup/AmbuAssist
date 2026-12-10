@@ -28,10 +28,42 @@ export default function Root({ children }: PropsWithChildren) {
                 background-color: #10130f;
               }
 
-              html, body, #root {
+              html, body {
+                margin: 0;
+                width: 100%;
+                height: 100%;
+                overflow: hidden;
+                overscroll-behavior: none;
+              }
+              /* Exactly one viewport owner. Safari's layout and visual viewports can differ. */
+              #root {
+                position: fixed;
+                display: flex;
+                flex-direction: column;
+                top: var(--ambu-viewport-top, 0px);
+                left: var(--ambu-viewport-left, 0px);
+                width: var(--ambu-viewport-width, 100%);
                 height: 100vh;
-                height: 100dvh;
+                height: var(--ambu-viewport-height, 100dvh);
                 min-height: 0;
+                overflow: hidden;
+              }
+              html {
+                --ambu-bottom-clearance: max(0px, calc(var(--ambu-safe-bottom, env(safe-area-inset-bottom, 0px)) - var(--ambu-viewport-bottom-cut, 0px)));
+              }
+              /* On phones, the bar itself extends into the bottom safe area.
+                 The buttons remain above the gesture zone; no second empty gutter. */
+              @media (max-width: 743px) {
+                [data-testid="ambu-bottom-bar-shell"] {
+                  padding-bottom: 0 !important;
+                  padding-top: 3px !important;
+                }
+                [data-testid="ambu-bottom-navigation"] {
+                  padding-bottom: max(5px, var(--ambu-bottom-clearance)) !important;
+                  border-bottom-left-radius: 0 !important;
+                  border-bottom-right-radius: 0 !important;
+                  border-bottom-width: 0 !important;
+                }
               }
 
               ::view-transition-group(ambuassist-route) {

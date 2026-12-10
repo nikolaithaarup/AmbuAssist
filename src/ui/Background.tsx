@@ -1,18 +1,13 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { createContext, useContext, type PropsWithChildren } from "react";
-import { Platform, StyleSheet, View } from "react-native";
-
-// Only the outer shell owns the viewport. Nested tools must fit the navigator and footer.
-const BackgroundDepth = createContext(false);
+import type { PropsWithChildren } from "react";
+import { StyleSheet, View } from "react-native";
 
 export function Background({
   children,
   variant = "default",
-  embedded = false,
 }: PropsWithChildren<{ variant?: "default" | "home"; embedded?: boolean }>) {
-  const nested = useContext(BackgroundDepth);
   return (
-    <View style={[styles.root, (embedded || nested) && { minHeight: 0 }]}>
+    <View style={styles.root}>
       <LinearGradient
         pointerEvents="none"
         colors={["#22281E", "#171B15", "#10130F"]}
@@ -27,7 +22,7 @@ export function Background({
           <View style={[styles.swirl, styles.swirlThree]} />
         </View>
       ) : null}
-      <View style={styles.content}><BackgroundDepth.Provider value={true}>{children}</BackgroundDepth.Provider></View>
+      <View style={styles.content}>{children}</View>
     </View>
   );
 }
@@ -36,7 +31,7 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: "#10130F",
-    ...(Platform.OS === "web" ? ({ minHeight: "100dvh" } as any) : null),
+    minHeight: 0,
   },
   content: { flex: 1, minHeight: 0, backgroundColor: "transparent" },
   swirlLayer: { ...StyleSheet.absoluteFillObject, overflow: "hidden" },

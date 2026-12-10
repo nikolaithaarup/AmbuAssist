@@ -389,7 +389,8 @@ export default function Home() {
           // The bottom bar owns the bottom safe area; do not add another screen gutter.
           paddingBottom: 0,
           paddingHorizontal: pwa ? (compact ? 20 : 26) : compact ? 10 : 18,
-          gap: pwa ? (compact ? 8 : 14) : compact ? 4 : 14,
+          // The footer is a flex sibling of the scroll view, with its own 1px clearance.
+          gap: pwa ? 0 : compact ? 4 : 14,
         }}
       >
         {pwa ? (

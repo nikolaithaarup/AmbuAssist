@@ -134,14 +134,21 @@ async function run() {
       await page.goto(origin + "/home");
       const nav = page.getByTestId("ambu-bottom-navigation").filter({ visible: true });
       // Footer must hug the actual viewport bottom, leaving only the device safe area.
-      const assertDocked = async (gap = 6) => {
+      const assertDocked = async (gap = 4) => {
         await nav.waitFor({state:"visible"});
         await page.waitForFunction(expected => {
           const bar = [...document.querySelectorAll('[data-testid="ambu-bottom-navigation"]')].find(el => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().width > 0);
           if (!bar) return false;
           const viewportBottom = window.innerHeight;
           const actualGap = viewportBottom - bar.getBoundingClientRect().bottom;
-          return Math.abs(actualGap - expected) <= 2;
+          const bounds = bar.getBoundingClientRect();
+          const shell = bar.closest('[data-testid="ambu-bottom-bar-shell"]');
+          const homeScroll = [...document.querySelectorAll('[data-testid="home-scroll"]')].find(el => el.getBoundingClientRect().height > 0);
+          const tabs = [...bar.querySelectorAll('[role="tab"]')];
+          return Math.abs(actualGap - expected) <= 2 && bounds.height <= 50 &&
+            !!shell && bounds.top - shell.getBoundingClientRect().top <= 2 &&
+            tabs.length === 4 && tabs.every(tab => tab.getBoundingClientRect().height >= 43.5) &&
+            (!homeScroll || bounds.top - homeScroll.getBoundingClientRect().bottom >= -1 && bounds.top - homeScroll.getBoundingClientRect().bottom <= 3);
         }, gap);
         await assertVisibleInViewport(nav, {width:page.viewportSize().width,height:page.viewportSize().height});
       };

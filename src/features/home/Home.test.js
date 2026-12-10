@@ -102,8 +102,8 @@ describe("Home responsive mobile layout", () => {
       "top",
       "left",
       "right",
-      "bottom",
     ]);
+    expect(root.findByProps({ testID: "home-screen" }).props.style.paddingBottom).toBe(0);
     expect(
       root.findAllByProps({ testID: "navigation-card" }).every(
         (card) => card.props.description === undefined,

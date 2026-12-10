@@ -1,5 +1,5 @@
 // src/ui/Ui.tsx
-import { PropsWithChildren, useState } from "react";
+import { createContext, useContext, type PropsWithChildren, useState } from "react";
 import {
   Animated,
   Platform,
@@ -20,6 +20,9 @@ import { theme } from "./theme";
 import { usePressFeedback } from "./motion";
 import { useResponsiveLayout } from "./responsive";
 
+// Shared navigation owns the bottom safe area on ordinary tool routes.
+export const ScreenFooterContext = createContext(false);
+
 export function Screen({
   children,
   style,
@@ -29,23 +32,25 @@ export function Screen({
   edges?: readonly Edge[];
 }>) {
   const { isCompact, isExpanded } = useResponsiveLayout();
+  const footerOwnsBottom = useContext(ScreenFooterContext);
+  const effectiveEdges = footerOwnsBottom ? edges.filter(edge => edge !== "bottom") : edges;
   const safeAreaEdges =
     Platform.OS === "web"
       ? {
-          top: edges.includes("top")
+          top: effectiveEdges.includes("top")
             ? ("additive" as const)
             : ("off" as const),
-          right: edges.includes("right")
+          right: effectiveEdges.includes("right")
             ? ("additive" as const)
             : ("off" as const),
-          bottom: edges.includes("bottom")
+          bottom: effectiveEdges.includes("bottom")
             ? ("additive" as const)
             : ("off" as const),
-          left: edges.includes("left")
+          left: effectiveEdges.includes("left")
             ? ("additive" as const)
             : ("off" as const),
         }
-      : edges;
+      : effectiveEdges;
   const webLayout =
     Platform.OS === "web"
       ? {

@@ -133,11 +133,35 @@ async function run() {
       const page = await context.newPage();
       await page.goto(origin + "/home");
       const nav = page.getByTestId("ambu-bottom-navigation").filter({ visible: true });
-      await assertVisibleInViewport(nav, viewport);
+      // Footer must hug the actual viewport bottom, leaving only the device safe area.
+      const assertDocked = async (gap = 6) => {
+        await nav.waitFor({state:"visible"});
+        await page.waitForFunction(expected => {
+          const bar = [...document.querySelectorAll('[data-testid="ambu-bottom-navigation"]')].find(el => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().width > 0);
+          if (!bar) return false;
+          const viewportBottom = window.innerHeight;
+          const actualGap = viewportBottom - bar.getBoundingClientRect().bottom;
+          return Math.abs(actualGap - expected) <= 2;
+        }, gap);
+        await assertVisibleInViewport(nav, {width:page.viewportSize().width,height:page.viewportSize().height});
+      };
+      await assertDocked();
+      // Emulate an iPhone home-indicator inset without requiring a physical iOS device.
+      await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom","34px"));
+      await assertDocked(34);
+      await page.evaluate(() => document.documentElement.style.removeProperty("--ambu-safe-bottom"));
+      await assertDocked();
+      if (viewport.width === 430) {
+        await page.setViewportSize({width:430,height:700});
+        await assertDocked();
+        await page.setViewportSize(viewport);
+        await assertDocked();
+      }
       await nav.getByRole("tab", { name: /Kontakt|Contact/ }).click();
       const toolFooter = page.getByTestId("tools-navigation-footer").filter({visible:true});
       const contactNav = toolFooter.getByTestId("ambu-bottom-navigation");
       await assertVisibleInViewport(contactNav, viewport);
+      await assertDocked();
       await contactNav.getByRole("tab", { name: /Indstillinger|Settings/ }).click();
       await page.waitForURL(/\/home/);
       await toolFooter.waitFor({ state: "hidden" });
@@ -146,6 +170,11 @@ async function run() {
       // Every normal tool shares the same footer; it stays outside the scrolling content.
       await page.goto(origin + "/tools/assessment-tools");
       await assertVisibleInViewport(toolFooter,viewport);
+      await assertDocked();
+      await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom","34px"));
+      await assertDocked(34);
+      await page.evaluate(() => document.documentElement.style.removeProperty("--ambu-safe-bottom"));
+      await assertDocked();
       assert.equal(await nav.count(),1,"Exactly one visible navigation bar");
       assert.equal(await page.getByText("Vurderingsværktøjer",{exact:true}).count(),1);
       const groupCounts = {trauma:2,clinical:5,reference:2};
@@ -233,6 +262,7 @@ async function run() {
         assert.equal(await page.getByText("Brandsår",{exact:true}).count(),1);
         await assertVisibleInViewport(page.getByTestId("burn-art-adult"),viewport);
         await assertVisibleInViewport(toolFooter,viewport);
+        await assertDocked();
         const bodyBox=await page.getByTestId("burn-art-adult").boundingBox();
         const navBox=await toolFooter.boundingBox();
         assert.ok(bodyBox.y + bodyBox.height <= navBox.y + 1,"Burn map must not be obscured by footer");

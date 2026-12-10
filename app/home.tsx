@@ -383,9 +383,11 @@ export default function Home() {
   return (
     <Background variant="home">
       <Screen
-        edges={["top", "left", "right", "bottom"]}
+        edges={["top", "left", "right"]}
         style={{
           paddingTop: pwa ? (compact ? 4 : 10) : compact ? 2 : 8,
+          // The bottom bar owns the bottom safe area; do not add another screen gutter.
+          paddingBottom: 0,
           paddingHorizontal: pwa ? (compact ? 20 : 26) : compact ? 10 : 18,
           gap: pwa ? (compact ? 8 : 14) : compact ? 4 : 14,
         }}

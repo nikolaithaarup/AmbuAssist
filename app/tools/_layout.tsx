@@ -8,6 +8,7 @@ import { FAVOURITABLE_TOOLS } from "../../src/features/tools/catalog";
 import { useFavourites } from "../../src/state/favourites";
 import { Background } from "../../src/ui/Background";
 import { HomeBottomBar, type HomeTab } from "../../src/ui/HomeNavigation";
+import { ScreenFooterContext } from "../../src/ui/Ui";
 import { hapticFavourite } from "../../src/ui/haptics";
 import { theme } from "../../src/ui/theme";
 import { recordToolOpen, usageToolForPath } from "../../src/analytics/usage";
@@ -312,6 +313,7 @@ export default function ToolsLayout() {
       )}
 
       <View style={{ flex: 1, minHeight: 0 }}>
+      <ScreenFooterContext.Provider value={showFooter}>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -323,8 +325,9 @@ export default function ToolsLayout() {
           },
         }}
       />
+      </ScreenFooterContext.Provider>
       </View>
-      {showFooter && <View testID="tools-navigation-footer" style={{ flexShrink: 0, paddingLeft: showExpandedRail ? EXPANDED_TOOL_RAIL_WIDTH + 12 : insets.left + 4, paddingRight: insets.right + 4, paddingBottom: insets.bottom, backgroundColor: theme.colors.backgroundBase }}>
+      {showFooter && <View testID="tools-navigation-footer" style={{ flexShrink: 0, paddingLeft: showExpandedRail ? EXPANDED_TOOL_RAIL_WIDTH + 12 : insets.left + 4, paddingRight: insets.right + 4, backgroundColor: theme.colors.backgroundBase }}>
         <HomeBottomBar active={pathname === "/tools/contact" ? "contact" : "home"} isDa={lang === "da"} onSelect={selectTab}/>
       </View>}
     </Background>

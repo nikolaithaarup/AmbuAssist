@@ -48,13 +48,13 @@ export function HomeBottomBar({active,onSelect,isDa}:{active:HomeTab;onSelect:(t
   // Use one bottom inset, not safe area + screen padding + footer padding.
   // CSS follows the live browser safe area (including installed iOS PWAs).
   const bottomPadding = Platform.OS === "web"
-    ? ({ paddingBottom: "max(6px, var(--ambu-safe-bottom, env(safe-area-inset-bottom, 0px)))" } as unknown as ViewStyle)
-    : { paddingBottom: Math.max(6, insets?.bottom ?? 0) };
+    ? ({ paddingBottom: "max(4px, var(--ambu-safe-bottom, env(safe-area-inset-bottom, 0px)))" } as unknown as ViewStyle)
+    : { paddingBottom: Math.max(4, insets?.bottom ?? 0) };
   const reducedMotion = useReducedMotionPreference();
   const narrow = availableWidth > 0 && availableWidth < 340;
-  return <View testID="ambu-bottom-bar-shell" style={[{width:"100%",alignItems:"center",flexShrink:0,paddingHorizontal:8,paddingTop:5},bottomPadding]}>
-    <View testID="ambu-bottom-navigation" onLayout={event=>{const width=event.nativeEvent.layout.width;if(width>0)setAvailableWidth(old=>Math.abs(old-width)>1?width:old);}} style={{alignSelf:"center",width:"100%",maxWidth:560,minWidth:0,flexDirection:"row",padding:5,gap:2,borderWidth:1,borderColor:theme.colors.cardBorder,borderRadius:24,backgroundColor:theme.colors.cardElevated}}>
-    {items.map(item=>{const selected=active===item.key;const color=selected?theme.colors.headingAccent:theme.colors.mutedText;return <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{selected}} accessibilityLabel={item.label} onPress={()=>onSelect(item.key)} style={({pressed})=>({flex:1,minWidth:0,minHeight:48,borderRadius:19,paddingHorizontal:2,paddingVertical:4,alignItems:"center",justifyContent:"center",gap:3,backgroundColor:selected?theme.colors.accentSurface:"transparent",opacity:pressed?0.86:1,transform:[{scale:pressed&&!reducedMotion?0.97:1}]})}><HomeIcon name={item.icon} color={color} size={narrow?19:21}/><Text numberOfLines={2} style={{fontSize:narrow?10:11,lineHeight:narrow?12:14,textAlign:"center",color,fontWeight:selected?"700":"500"}}>{item.label}</Text></Pressable>;})}
+  return <View testID="ambu-bottom-bar-shell" style={[{width:"100%",alignItems:"center",flexShrink:0,paddingHorizontal:4,paddingTop:1},bottomPadding]}>
+    <View testID="ambu-bottom-navigation" onLayout={event=>{const width=event.nativeEvent.layout.width;if(width>0)setAvailableWidth(old=>Math.abs(old-width)>1?width:old);}} style={{alignSelf:"center",width:"100%",maxWidth:560,minWidth:0,flexDirection:"row",padding:1,gap:2,borderWidth:1,borderColor:theme.colors.cardBorder,borderRadius:17,backgroundColor:theme.colors.cardElevated}}>
+    {items.map(item=>{const selected=active===item.key;const color=selected?theme.colors.headingAccent:theme.colors.mutedText;return <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{selected}} accessibilityLabel={item.label} onPress={()=>onSelect(item.key)} style={({pressed})=>({flex:1,minWidth:0,minHeight:44,borderRadius:14,paddingHorizontal:2,paddingVertical:2,alignItems:"center",justifyContent:"center",gap:1,backgroundColor:selected?theme.colors.accentSurface:"transparent",opacity:pressed?0.86:1,transform:[{scale:pressed&&!reducedMotion?0.97:1}]})}><HomeIcon name={item.icon} color={color} size={narrow?18:19}/><Text numberOfLines={2} style={{fontSize:narrow?10:11,lineHeight:narrow?12:14,textAlign:"center",color,fontWeight:selected?"700":"500"}}>{item.label}</Text></Pressable>;})}
     </View>
   </View>;
 }

@@ -28,9 +28,10 @@ export default function Root({ children }: PropsWithChildren) {
                 background-color: #10130f;
               }
 
-              body, #root {
-                min-height: 100vh;
-                min-height: 100dvh;
+              html, body, #root {
+                height: 100vh;
+                height: 100dvh;
+                min-height: 0;
               }
 
               ::view-transition-group(ambuassist-route) {

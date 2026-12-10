@@ -49,7 +49,9 @@ function AppStack() {
     <View
       style={{
         flex: 1,
-        minHeight: "100dvh" as any,
+        // The HTML root tracks the dynamic viewport; this shell must fill, not exceed it.
+        height: "100%",
+        minHeight: 0,
         backgroundColor: theme.colors.backgroundBase,
       }}
     >
@@ -58,6 +60,7 @@ function AppStack() {
         style={[
           {
             flex: 1,
+            minHeight: 0,
             width: "100%",
             viewTransitionName: "ambuassist-route",
           } as any,

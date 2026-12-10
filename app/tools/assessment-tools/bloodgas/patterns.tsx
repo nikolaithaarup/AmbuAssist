@@ -97,20 +97,17 @@ export default function PatternsPage() {
 
   const newSample = () => {
     setForm(makeEmptyBloodGasFormValues()); setScanTest(false); setNitrite(false); setLeukocytes(false);
-    setSubmitted(false); setReviewPending(false); setView("input"); setOpenResult(null); setResetPending(false); setSampleId(id=>id+1);
+    setSubmitted(false); setReviewPending(false); setView("input"); setOpenResult(null); setResetPending(false); setSampleId(id=>id+1); scrollRef.current?.scrollTo({y:0,animated:false});
   };
-  return <Background><Screen style={{gap:8}}>
-    <View style={{gap:6}}>
-      <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:8}}>
-        <Text style={{color:theme.colors.text,fontSize:24,fontWeight:"900"}}>VGAS / CRP</Text>
-        <Pressable disabled={reviewPending} accessibilityRole="button" onPress={()=>setResetPending(v=>!v)} style={{minHeight:44,justifyContent:"center",paddingHorizontal:10,opacity:reviewPending?0.4:1}}><Text style={{color:theme.colors.accentMuted,fontWeight:"800"}}>{isDa?"Ny prøve":"New sample"}</Text></Pressable>
-      </View>
+  return <Background><Screen style={{gap:6,paddingTop:6,paddingBottom:0}}>
+    <View testID="vgas-toolbar" style={{gap:6,flexShrink:0}}>
       {resetPending&&!reviewPending&&<View style={{gap:6}}><Subtle>{isDa?"Alle værdier og den kliniske kontekst slettes. Fortsæt kun ved en ny prøve.":"All values and clinical context will be cleared. Continue only for a new sample."}</Subtle><PrimaryButton label={isDa?"Ryd prøve":"Clear sample"} onPress={newSample}/><Pressable accessibilityRole="button" onPress={()=>setResetPending(false)} style={{minHeight:44,justifyContent:"center",alignItems:"center"}}><Text style={{color:theme.colors.accentMuted}}>{isDa?"Annuller":"Cancel"}</Text></Pressable></View>}
       <View style={{flexDirection:"row",gap:6}}>
         {(["input","result"] as const).map(key=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:view===key,disabled:key==="result"&&(reviewPending||scanTest)}} disabled={key==="result"&&(reviewPending||scanTest)} onPress={()=>{if(key==="result")assess();else{setView("input");setSubmitted(false);scrollRef.current?.scrollTo({y:0,animated:false});}}} style={{flex:1,minHeight:44,justifyContent:"center",alignItems:"center",borderRadius:12,borderWidth:1,borderColor:view===key?theme.colors.accentMuted:theme.colors.cardBorder,backgroundColor:view===key?theme.colors.accentSurface:theme.colors.card,opacity:key==="result"&&(reviewPending||scanTest)?0.4:1}}><Text style={{color:theme.colors.text,fontWeight:"800"}}>{key==="input"?(isDa?"Prøvesvar":"Readings"):(isDa?"Vurdering":"Assessment")}</Text></Pressable>)}
+        <Pressable disabled={reviewPending} accessibilityRole="button" onPress={()=>setResetPending(v=>!v)} style={{minHeight:44,justifyContent:"center",paddingHorizontal:8,flexShrink:0,opacity:reviewPending?0.4:1}}><Text style={{color:theme.colors.accentMuted,fontWeight:"800",fontSize:12}}>{isDa?"Ny prøve":"New sample"}</Text></Pressable>
       </View>
     </View>
-    <ScrollView ref={scrollRef} contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
+    <ScrollView testID="vgas-scroll" ref={scrollRef} style={{flex:1,minHeight:0}} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingTop: 2, paddingBottom: 8 }}>
       <ResponsiveColumns>
         {view === "input" && <ResponsiveColumn>
           <View style={{ gap: 8 }}>

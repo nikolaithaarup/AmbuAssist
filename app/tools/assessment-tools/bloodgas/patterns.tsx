@@ -8,6 +8,8 @@ import { findBloodGasPatterns } from "../../../../src/domain/bloodgas/patterns";
 import { VgasPo2Caution } from "../../../../src/features/bloodgas/BloodGasPresentation";
 import { ConsultationPanel } from "../../../../src/features/bloodgas/ConsultationPanel";
 import { VgasScanner } from "../../../../src/features/bloodgas/VgasScanner";
+import { VgasPpjQr } from "../../../../src/features/bloodgas/VgasPpjQr";
+import { formatVgasTestNote } from "../../../../src/features/bloodgas/ppjQr";
 import { applyConfirmedScan } from "../../../../src/features/bloodgas/scanCandidates";
 import { GroupedBloodGasInput } from "../../../../src/features/bloodgas/GroupedBloodGasInput";
 import { VGAS_FIELDS } from "../../../../src/features/bloodgas/fieldConfig";
@@ -40,6 +42,8 @@ export default function PatternsPage() {
 
   const values = useMemo(() => parseBloodGasFormValues(form), [form]);
   const formSummary = useMemo(() => getFormSummary(form), [form]);
+  // Scanner remains de-identified test-only; never expose a clinical journal export.
+  const ppjTestNote = useMemo(() => scanTest && !reviewPending && !resetPending ? formatVgasTestNote(form) : null, [form, scanTest, reviewPending, resetPending]);
   const patternCodes = useMemo(() => findBloodGasPatterns(values).filter(code => !["bg_pattern_hypoxemia", "bg_pattern_low_so2", "bg_pattern_hhs", "bg_pattern_dehydration", "bg_pattern_dka"].includes(code)), [values]);
   const infectionCodes = useMemo(() => findInfectionPatterns(values, nitrite, leukocytes).filter(code => code !== "bg_infection_stress_hyperglycemia"), [values, nitrite, leukocytes]);
   const acidBaseResult = useMemo(() => interpretAcidBase(values), [values]);
@@ -108,6 +112,7 @@ export default function PatternsPage() {
       {resetPending&&!reviewPending&&<View style={{gap:6}}><Subtle>{isDa?"Alle værdier og den kliniske kontekst slettes. Fortsæt kun ved en ny prøve.":"All values and clinical context will be cleared. Continue only for a new sample."}</Subtle><PrimaryButton label={isDa?"Ryd prøve":"Clear sample"} onPress={newSample}/><Pressable accessibilityRole="button" onPress={()=>setResetPending(false)} style={{minHeight:44,justifyContent:"center",alignItems:"center"}}><Text style={{color:theme.colors.accentMuted}}>{isDa?"Annuller":"Cancel"}</Text></Pressable></View>}
       <View style={{flexDirection:"row",gap:6}}>
         {(["input","result"] as const).map(key=><Pressable key={key} accessibilityRole="button" accessibilityState={{selected:view===key,disabled:key==="result"&&(reviewPending||scanTest)}} disabled={key==="result"&&(reviewPending||scanTest)} onPress={()=>{if(key==="result")assess();else{setView("input");setSubmitted(false);scrollRef.current?.scrollTo({y:0,animated:false});}}} style={{flex:1,minHeight:44,justifyContent:"center",alignItems:"center",borderRadius:12,borderWidth:1,borderColor:view===key?theme.colors.accentMuted:theme.colors.cardBorder,backgroundColor:view===key?theme.colors.accentSurface:theme.colors.card,opacity:key==="result"&&(reviewPending||scanTest)?0.4:1}}><Text style={{color:theme.colors.text,fontWeight:"800"}}>{key==="input"?(isDa?"Prøvesvar":"Readings"):(isDa?"Vurdering":"Assessment")}</Text></Pressable>)}
+        {ppjTestNote && <VgasPpjQr key={ppjTestNote} note={ppjTestNote} isDa={isDa} />}
       </View>
     </View>
     <ScrollView ref={scrollRef} contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>

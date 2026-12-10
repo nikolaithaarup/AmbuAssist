@@ -206,7 +206,8 @@ describe("Home responsive mobile layout", () => {
   test("keeps the tab bar rounded and responsive to actual safe-area width", () => {
     const root = renderHome();
     const bar = root.findByProps({testID:"ambu-bottom-navigation"});
-    expect(bar.props.style.borderRadius).toBe(24);
+    expect(bar.props.style.borderRadius).toBe(17);
+    expect(bar.props.style.padding).toBe(1);
     expect(bar.props.style.width).toBe("100%");
     expect(bar.props.style.maxWidth).toBe(560);
     for (const width of [260, 320, 390, 430, 560]) {

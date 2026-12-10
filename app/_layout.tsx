@@ -10,11 +10,13 @@ import { AuthProvider, useAuth } from "../src/auth/AuthProvider";
 import { useWebRouteTransition } from "../src/ui/motion";
 import { theme } from "../src/ui/theme";
 import PwaUpdateManager from "../src/pwa/PwaUpdateManager";
+import { useVisibleWebViewport } from "../src/ui/visibleWebViewport";
 
 function AppStack() {
   const { state } = useAuth();
   const pathname = usePathname();
   const pwa = Platform.OS === "web";
+  useVisibleWebViewport(pwa);
   const routeTransition = useWebRouteTransition(pathname, pwa);
   const authorized = state.status === "authorized";
   // The first-paint HTML splash stays until access checking is complete.

@@ -48,7 +48,7 @@ export function HomeBottomBar({active,onSelect,isDa}:{active:HomeTab;onSelect:(t
   // Use one bottom inset, not safe area + screen padding + footer padding.
   // CSS follows the live browser safe area (including installed iOS PWAs).
   const bottomPadding = Platform.OS === "web"
-    ? ({ paddingBottom: "max(6px, var(--ambu-safe-bottom, env(safe-area-inset-bottom, 0px)))" } as unknown as ViewStyle)
+    ? ({ paddingBottom: "max(6px, var(--ambu-bottom-clearance, env(safe-area-inset-bottom, 0px)))" } as unknown as ViewStyle)
     : { paddingBottom: Math.max(6, insets?.bottom ?? 0) };
   const reducedMotion = useReducedMotionPreference();
   const narrow = availableWidth > 0 && availableWidth < 340;

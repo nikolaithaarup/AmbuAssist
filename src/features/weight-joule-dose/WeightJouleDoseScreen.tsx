@@ -37,6 +37,7 @@ import { useSuccessHaptic } from "../../ui/useSuccessHaptic";
 import { DoseCalculatorCard } from "./components/DoseCalculatorCard";
 import { Header } from "./components/Header";
 import { ResultCard } from "./components/ResultCard";
+import { ZollRolloutNotice } from "./components/ZollRolloutNotice";
 import { WeightCalculatorCard } from "./components/WeightCalculatorCard";
 import { useDoseCalculation } from "./hooks/useDoseCalculation";
 import { useJouleCalculation } from "./hooks/useJouleCalculation";
@@ -843,6 +844,7 @@ export function WeightJouleDoseScreen() {
         />
 
         <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
+          <ZollRolloutNotice language={lang} />
           <ResponsiveColumns>
             <ResponsiveColumn>
               <WeightCalculatorCard

@@ -21,7 +21,7 @@ jest.mock("./visitationRemote", () => ({
 }));
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { SUPPORT_NUMBERS_FALLBACK } from "../data/supportNumbersFallback";
+import { NEW_SUPPORT_NUMBERS, SUPPORT_NUMBERS_FALLBACK } from "../data/supportNumbersFallback";
 import { getReference } from "./referenceService";
 import { getSupportNumbers } from "./supportNumbers";
 import {
@@ -187,16 +187,28 @@ describe("offline and failure behavior", () => {
       );
 
       await expect(getSupportNumbers()).resolves.toEqual([
+        ...NEW_SUPPORT_NUMBERS,
         expect.objectContaining({ id: "remote" }),
       ]);
       expect(mockSetItem).toHaveBeenCalledTimes(1);
+    });
+
+    test("remote inactive contacts and matching phone numbers override bundled additions", async () => {
+      const disabled = { ...NEW_SUPPORT_NUMBERS[0], active: false };
+      const duplicate = { ...NEW_SUPPORT_NUMBERS[1], id: "remote-trauma", phone: NEW_SUPPORT_NUMBERS[1].phone.slice(3) };
+      mockGetDocs.mockResolvedValue(supportSnapshot([disabled, duplicate].map(({ id, ...data }) => ({ id, data }))));
+      const result = await getSupportNumbers();
+      expect(result.map(item => item.id)).not.toContain(disabled.id);
+      expect(result.map(item => item.id)).not.toContain(NEW_SUPPORT_NUMBERS[1].id);
+      expect(result.map(item => item.id)).toContain(duplicate.id);
+      expect(result).toHaveLength(3);
     });
 
     test("uses validated cache when Firestore is unavailable", async () => {
       mockGetItem.mockResolvedValue(JSON.stringify(cached));
       mockGetDocs.mockRejectedValue(new Error("offline"));
 
-      await expect(getSupportNumbers()).resolves.toEqual(cached);
+      await expect(getSupportNumbers()).resolves.toEqual([...NEW_SUPPORT_NUMBERS, ...cached]);
       expect(mockSetItem).not.toHaveBeenCalled();
     });
 
@@ -220,7 +232,7 @@ describe("offline and failure behavior", () => {
         ]),
       );
 
-      await expect(getSupportNumbers()).resolves.toEqual(cached);
+      await expect(getSupportNumbers()).resolves.toEqual([...NEW_SUPPORT_NUMBERS, ...cached]);
       expect(mockSetItem).not.toHaveBeenCalled();
     });
 

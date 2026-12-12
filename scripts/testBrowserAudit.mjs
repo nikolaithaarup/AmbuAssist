@@ -414,7 +414,15 @@ async function run() {
         await details.click();
         assert.equal(await details.getAttribute("aria-expanded"),"true");
 
+        await page.goto(origin + "/tools/assessment-tools/spinal-trauma");
+        await page.getByText("NKR - Rygsøjletraume", { exact: true }).waitFor({ state: "visible" });
+        assert.equal(await page.getByText("NKR - Rygsøjletraume", { exact: true }).count(), 1);
+        assert.equal(await page.getByText("Flow: traume mod rygsøjlen", { exact: true }).count(), 0);
+        await page.getByText("Isoleret penetrerende traume?", { exact: true }).waitFor({ state: "visible" });
+
         await page.goto(origin + "/tools/assessment-tools/behavioural-geriatric");
+        await page.getByText("Adfærd & Geriatri", { exact: true }).first().waitFor({ state: "visible" });
+        assert.equal(await page.getByText("Adfærd & Geriatri", { exact: true }).count(), 1);
         const cfsTab = page.getByRole("tab", { name: "CFS", exact: true });
         await cfsTab.click({ timeout: 30000 });
         assert.equal(await page.getByTestId("cfs-selection").count(), 0);
@@ -436,6 +444,8 @@ async function run() {
         await context.setGeolocation({ latitude: 55.67, longitude: 12.52, accuracy: 10 });
         destinationAddresses = ["13", "15", "11", "9", "17"].map((n, i) => makeAddress("Valbyholm", n, "2500", "Valby", 5+i));
         await page.goto(origin + "/tools/destination");
+        await page.getByText("Visitation", { exact: true }).first().waitFor({ state: "visible" });
+        assert.equal(await page.getByText("Visitation", { exact: true }).count(), 1);
         const gpsChoices = page.getByTestId("destination-gps-confirmation");
         const destination = page.getByTestId("destination-result");
         await gpsChoices.getByRole("button", { name: "Valby", exact: true })

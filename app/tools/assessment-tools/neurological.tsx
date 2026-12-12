@@ -7,7 +7,7 @@ import {
   type ReferenceDoc,
 } from "../../../src/services/referenceService";
 import { Background } from "../../../src/ui/Background";
-import { Screen, Subtle, Title } from "../../../src/ui/Ui";
+import { Screen, Subtle } from "../../../src/ui/Ui";
 import { theme } from "../../../src/ui/theme";
 import NihssContent from "../../../src/features/assessment-tools/NihssContent";
 import PressContent from "../../../src/features/assessment-tools/PressContent";
@@ -54,7 +54,6 @@ export default function Neurological() {
     <Background>
       <Screen>
         <View style={{ gap: 3, marginTop: Platform.OS === "web" ? 0 : 8 }}>
-          <Title style={{ fontSize: 22, lineHeight: 27 }}>{t("neurological_title")}</Title>
           <Subtle>{t("neurological_sub")}</Subtle>
         </View>
 

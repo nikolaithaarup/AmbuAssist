@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useT } from "../../src/i18n/useT";
 import { Background } from "../../src/ui/Background";
-import { Screen, Subtle, Title } from "../../src/ui/Ui";
+import { Screen, Subtle } from "../../src/ui/Ui";
 import { theme } from "../../src/ui/theme";
 
 type Exam = {
@@ -224,7 +224,6 @@ export default function Exams() {
     <Background>
       <Screen>
         <View style={{ gap: 4, marginTop: Platform.OS === "web" ? 0 : 12 }}>
-          <Title>{t("exams_title")}</Title>
           <Subtle>{t("exams_sub")}</Subtle>
         </View>
         <ScrollView contentContainerStyle={{ gap: 0, width: "100%", maxWidth: 800, alignSelf: "center", paddingBottom: 30 }}>

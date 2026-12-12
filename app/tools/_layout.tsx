@@ -33,6 +33,8 @@ const TITLE_KEYS: Record<string, any> = {
   "/tools/support-numbers": "tool_supportNumbers_title",
   "/tools/exams": "tool_exams_title",
   "/tools/assessment-tools": "tool_assessment_title",
+  "/tools/assessment-tools/radio": "tool_radio_reference_title",
+  "/tools/assessment-tools/lovgivning": "tool_legal_reference_title",
   "/tools/medical-disclaimer": "tool_meddisc_title",
   "/tools/contact": "tool_contact_title",
   "/tools/about": "tool_about_title",
@@ -181,6 +183,7 @@ export default function ToolsLayout() {
             ∞ AmbuAssist
           </Text>
           <Text
+            accessibilityRole="header"
             numberOfLines={3}
             style={{
               color: theme.colors.text,
@@ -285,6 +288,7 @@ export default function ToolsLayout() {
         ) : null}
 
         <Text
+          accessibilityRole="header"
           numberOfLines={2}
           style={{
             color: theme.colors.text,

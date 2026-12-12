@@ -135,7 +135,6 @@ export function WeightJouleDoseScreen() {
     return (
       <Background>
         <Screen>
-          <Title>{t("wjd_title")}</Title>
           <Subtle>{t("loading")}</Subtle>
         </Screen>
       </Background>

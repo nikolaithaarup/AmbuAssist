@@ -27,6 +27,7 @@ export type FixedChoiceResult = {
 
 export function FixedChoiceAssessment<Answer>({
   title,
+  showTitle = true,
   intro,
   items,
   evaluate,
@@ -35,6 +36,7 @@ export function FixedChoiceAssessment<Answer>({
   footer,
 }: {
   title: string;
+  showTitle?: boolean;
   intro: string;
   items: readonly FixedChoiceItem<Answer>[];
   evaluate: (answers: Partial<Record<string, Answer>>) => FixedChoiceResult;
@@ -60,10 +62,10 @@ export function FixedChoiceAssessment<Answer>({
 
   return (
     <View style={{ width: "100%", maxWidth: 780, alignSelf: "center", gap: 9 }}>
-      <View style={{ gap: 2, paddingHorizontal: 2 }}>
-        <Title style={{ fontSize: 17, lineHeight: 22 }}>{title}</Title>
+      {showTitle || intro ? <View style={{ gap: 2, paddingHorizontal: 2 }}>
+        {showTitle ? <Title style={{ fontSize: 17, lineHeight: 22 }}>{title}</Title> : null}
         {intro ? <Subtle style={{ fontSize: 13, lineHeight: 18 }}>{intro}</Subtle> : null}
-      </View>
+      </View> : null}
       {flow.state.completed ? (
         <AssessmentResultCard
           score={result.score}

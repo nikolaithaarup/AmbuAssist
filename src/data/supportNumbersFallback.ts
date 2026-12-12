@@ -7,6 +7,42 @@ export type SupportNumberFallback = {
   active?: boolean;
 };
 
+/** Newly bundled contacts pending Firestore synchronization. */
+export const NEW_SUPPORT_NUMBERS: SupportNumberFallback[] = [
+  {
+    "id": "rh_kardiologisk_bagvagt",
+    "nameDa": "Rigshospitalet – Kardiologisk bagvagt",
+    "nameEn": "Rigshospitalet – On-call cardiology registrar",
+    "phone": "+4535451699",
+    "sortOrder": 81,
+    "active": true
+  },
+  {
+    "id": "rh_traumesekretaer",
+    "nameDa": "Rigshospitalet – Traumesekretær",
+    "nameEn": "Rigshospitalet – Trauma secretary",
+    "phone": "+4535453193",
+    "sortOrder": 82,
+    "active": true
+  },
+  {
+    "id": "rh_trombolyse_boern",
+    "nameDa": "Rigshospitalet – Trombolyse, børn",
+    "nameEn": "Rigshospitalet – Paediatric thrombolysis",
+    "phone": "+4535450688",
+    "sortOrder": 83,
+    "active": true
+  },
+  {
+    "id": "sociale_doegnvagt_kbh",
+    "nameDa": "Den Sociale Døgnvagt – København",
+    "nameEn": "Social Emergency Service – Copenhagen",
+    "phone": "+4533173333",
+    "sortOrder": 91,
+    "active": true
+  }
+];
+
 export const SUPPORT_NUMBERS_FALLBACK: SupportNumberFallback[] = [
   {
     id: "akutbilskoordinator",
@@ -120,6 +156,7 @@ export const SUPPORT_NUMBERS_FALLBACK: SupportNumberFallback[] = [
     sortOrder: 80,
     active: true,
   },
+  ...NEW_SUPPORT_NUMBERS.filter(item => item.id.startsWith("rh_")),
   {
     id: "sociolancen",
     nameDa: "Sociolancen",
@@ -128,6 +165,7 @@ export const SUPPORT_NUMBERS_FALLBACK: SupportNumberFallback[] = [
     sortOrder: 90,
     active: true,
   },
+  ...NEW_SUPPORT_NUMBERS.filter(item => !item.id.startsWith("rh_")),
   {
     id: "vagtleder_112",
     nameDa: "Vagtleder 112",

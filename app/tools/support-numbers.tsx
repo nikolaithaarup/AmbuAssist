@@ -214,7 +214,7 @@ export default function SupportNumbersPage() {
                         <ToolActionButton
                           tone="call"
                           compact
-                          label={item.phone}
+                          label={item.phone.replace(/^\+45(\d{2})(\d{2})(\d{2})(\d{2})$/, "$1 $2 $3 $4")}
                           accessibilityLabel={`${lang === "da" ? "Ring" : "Call"} ${name}: ${item.phone}`}
                           onPress={() => callNumber(item.phone)}
                         />

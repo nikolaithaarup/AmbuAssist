@@ -1,5 +1,6 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { NEW_SUPPORT_NUMBERS } from "../data/supportNumbersFallback";
 import serviceAccount from "../../secrets/firebase-service-account.json" with { type: "json" };
 
 type SeedSupportDoc = {
@@ -11,6 +12,7 @@ type SeedSupportDoc = {
 };
 
 const SUPPORT_DATA: SeedSupportDoc[] = [
+  ...NEW_SUPPORT_NUMBERS,
   {
     id: "akutbilskoordinator",
     nameDa: "Akutbilskoordinator",

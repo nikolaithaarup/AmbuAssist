@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "../lib/firebase";
-import { SUPPORT_NUMBERS_FALLBACK } from "../data/supportNumbersFallback";
+import { NEW_SUPPORT_NUMBERS, SUPPORT_NUMBERS_FALLBACK } from "../data/supportNumbersFallback";
 import {
   parseSupportNumbersPayload,
   prepareSupportNumbers,
@@ -14,6 +14,15 @@ export type { SupportNumber } from "./supportNumbersSchema";
 const CACHE_KEY = "ambuassist_support_numbers_v1";
 
 const BUNDLED_SUPPORT_NUMBERS: SupportNumber[] = SUPPORT_NUMBERS_FALLBACK;
+
+// Ship only these new contacts until the backend seed is applied. Explicit remote
+// records (including inactive ones) take precedence; do not duplicate phone numbers.
+function withNewContacts(numbers: SupportNumber[]): SupportNumber[] {
+  const canonicalPhone = (phone: string) => phone.replace(/\D/g, "").replace(/^45(?=\d{8}$)/, "");
+  const ids = new Set(numbers.map(item => item.id));
+  const phones = new Set(numbers.map(item => canonicalPhone(item.phone)));
+  return [...numbers, ...NEW_SUPPORT_NUMBERS.filter(item => !ids.has(item.id) && !phones.has(canonicalPhone(item.phone)))];
+}
 
 function safeParseCached(value: string | null): SupportNumber[] | null {
   if (!value) return null;
@@ -40,9 +49,10 @@ export async function getSupportNumbers(): Promise<SupportNumber[]> {
       id: supportDoc.id,
       ...supportDoc.data(),
     }));
+    const validatedRemote = parseSupportNumbersPayload(remotePayload);
     const update = resolveSupportNumbersUpdate(
-      remotePayload,
-      cached,
+      validatedRemote ? withNewContacts(validatedRemote) : remotePayload,
+      cached ? withNewContacts(cached) : null,
       BUNDLED_SUPPORT_NUMBERS,
     );
 
@@ -60,6 +70,6 @@ export async function getSupportNumbers(): Promise<SupportNumber[]> {
     return update.data;
   } catch (error) {
     console.log("Could not load backend support numbers:", error);
-    return prepareSupportNumbers(cached ?? BUNDLED_SUPPORT_NUMBERS);
+    return prepareSupportNumbers(cached ? withNewContacts(cached) : BUNDLED_SUPPORT_NUMBERS);
   }
 }

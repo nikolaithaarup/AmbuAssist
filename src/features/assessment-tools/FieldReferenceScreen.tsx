@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useT } from "../../i18n/useT";
 import { Background } from "../../ui/Background";
-import { ToolPageHeader } from "../../ui/ToolSurface";
 import { Screen, Subtle } from "../../ui/Ui";
 import { theme } from "../../ui/theme";
 import { fieldReferences, type FieldReference } from "./FieldReferenceContent";
@@ -15,7 +14,6 @@ export default function FieldReferenceScreen({ kind }: { kind: FieldReference["i
   return (
     <Background>
       <Screen>
-        <ToolPageHeader title={reference.title} />
         <ScrollView
           testID={`field-reference-${kind}`}
           contentContainerStyle={{ gap: 7, paddingBottom: 20 }}

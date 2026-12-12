@@ -15,7 +15,7 @@ import { ResponsiveColumn, ResponsiveColumns, Screen } from "../../../../src/ui/
 import { theme } from "../../../../src/ui/theme";
 
 import { BloodGasInputCard } from "../../../../src/features/bloodgas/BloodGasInputCard";
-import { BloodGasPageHeader, ResultSection } from "../../../../src/features/bloodgas/BloodGasPresentation";
+import { ResultSection } from "../../../../src/features/bloodgas/BloodGasPresentation";
 import {
   makeEmptyBloodGasFormValues,
   parseBloodGasFormValues,
@@ -103,7 +103,6 @@ export default function AcidBasePage() {
   return (
     <Background>
       <Screen>
-        <BloodGasPageHeader title={t("tool_bg_acidbase_title")} />
 
         <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
           <ResponsiveColumns>

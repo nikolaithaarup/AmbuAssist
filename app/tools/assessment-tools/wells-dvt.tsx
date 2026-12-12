@@ -60,6 +60,7 @@ export default function WellsDvt() {
           <View style={{ gap: 12, marginTop: Platform.OS === "web" ? 0 : 12 }}>
             <FixedChoiceAssessment
               title={t("wells_title")}
+              showTitle={false}
               intro={t("wells_sub")}
               items={flowItems}
               evaluate={(answers) => {

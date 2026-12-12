@@ -14,6 +14,7 @@ import { usePressFeedback } from "./motion";
 
 export function ToolPageHeader({
   title,
+  showTitle = false,
   subtitle,
   badge,
   actionLabel,
@@ -21,6 +22,8 @@ export function ToolPageHeader({
   onAction,
 }: {
   title: string;
+  /** Only for a distinct in-route view, e.g. tool settings. The shell owns page titles. */
+  showTitle?: boolean;
   subtitle?: string;
   badge?: string;
   actionLabel?: string;
@@ -28,15 +31,18 @@ export function ToolPageHeader({
   onAction?: () => void;
 }) {
   const pwa = Platform.OS === "web";
+  const hasText = showTitle || !!subtitle;
+  const hasAction = !!actionLabel && !!onAction;
+  if (!badge && !hasText && !hasAction) return null;
 
   return (
     <View
       style={{
         width: "100%",
         minWidth: 0,
-        gap: 8,
-        marginTop: pwa ? 0 : 10,
-        marginBottom: pwa ? 6 : 4,
+        gap: 4,
+        marginTop: 0,
+        marginBottom: 0,
       }}
     >
       {badge ? (
@@ -56,17 +62,15 @@ export function ToolPageHeader({
           </Text>
         </View>
       ) : null}
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-        <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-          <Title style={{ fontSize: pwa ? 27 : 28, lineHeight: pwa ? 33 : 34 }}>
-            {title}
-          </Title>
+      {hasText || hasAction ? <View style={{ flexDirection: "row", alignItems: "center", justifyContent: hasText ? "space-between" : "flex-end", gap: 8 }}>
+        {hasText ? <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+          {showTitle ? <Title style={{ fontSize: pwa ? 22 : 23, lineHeight: 28 }}>{title}</Title> : null}
           {subtitle ? (
             <Subtle style={{ fontSize: 14, lineHeight: 21 }}>
               {subtitle}
             </Subtle>
           ) : null}
-        </View>
+        </View> : null}
         {actionLabel && onAction ? (
           <Pressable
             accessibilityRole="button"
@@ -90,7 +94,7 @@ export function ToolPageHeader({
             </Text>
           </Pressable>
         ) : null}
-      </View>
+      </View> : null}
     </View>
   );
 }

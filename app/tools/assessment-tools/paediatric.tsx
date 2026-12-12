@@ -7,7 +7,7 @@ import {
   type ReferenceDoc,
 } from "../../../src/services/referenceService";
 import { Background } from "../../../src/ui/Background";
-import { Screen, Subtle, Title } from "../../../src/ui/Ui";
+import { Screen, Subtle } from "../../../src/ui/Ui";
 import { theme } from "../../../src/ui/theme";
 import ApgarContent from "../../../src/features/assessment-tools/ApgarContent";
 import FlaccContent from "../../../src/features/assessment-tools/FlaccContent";
@@ -49,7 +49,6 @@ export default function Paediatric() {
     <Background>
       <Screen>
         <View style={{ gap: 3, marginTop: Platform.OS === "web" ? 0 : 8 }}>
-          <Title style={{ fontSize: 22, lineHeight: 27 }}>{t("paediatric_title")}</Title>
           <Subtle>{t("paediatric_sub")}</Subtle>
         </View>
 

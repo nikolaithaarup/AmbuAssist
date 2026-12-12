@@ -16,6 +16,7 @@ export function Header({
   return (
     <ToolPageHeader
       title={title}
+      showTitle={inSettings}
       subtitle={subtitle || undefined}
       actionLabel={rightLabel}
       actionDisplayLabel={inSettings ? "✕" : "⚙"}

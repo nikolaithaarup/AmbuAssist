@@ -71,13 +71,14 @@ const lawDa: FieldReference = {
       "Forældremyndighedsindehaveren samtykker som udgangspunkt. Informér og inddrag barnet i det omfang, barnet forstår situationen, medmindre det kan skade barnet. Se § 19 ved øjeblikkeligt behandlingsbehov.",
     ], links: [{ label: "Sundhedsloven · §§ 19–21", url: health }, { label: "Styrelsen for Patientsikkerhed · Børn og unge", url: childConsent }] },
     { id: "reporting", title: "Skærpet underretningspligt · Barnets lov", paragraphs: [
-      "Som fagperson: Underret ved kendskab til eller grund til at antage, at et barn kan have behov for særlig støtte eller er udsat for overgreb. § 133 omfatter også visse forhold før fødslen og bekymrende ulovligt skolefravær. § 135 er den almindelige underretningspligt.",
+      "Som fagperson: Underret ved kendskab til eller grund til at antage, at et barn eller en ung under 18 år kan have behov for særlig støtte eller har været udsat for overgreb. § 133 omfatter også visse forhold før fødslen og bekymrende ulovligt skolefravær. § 135 er den almindelige underretningspligt.",
       "Underret barnets kommune med konkrete observationer og udsagn. Bekræft kommunen; skadestedets GPS er ikke nok. Følg lokal instruks ved akut fare. Kommunens frist på 24 timer er til at vurdere akut behov efter modtagelsen, ikke en ventefrist for dig.",
     ], links: [{ label: "Vælg kommune og find underretning · Borger.dk", url: municipality }, { label: "Barnets lov · §§ 133, 135 og 136", url: children }, { label: "Ankestyrelsen · Underretning", url: reportingGuidance }] },
     { id: "psychiatry", title: "Psykiatriloven · Gule og røde papirer", paragraphs: [
       "Søg frivillig medvirken først og vælg mindst indgribende mulighed. Tvangsindlæggelse efter § 5 forudsætter sindssygdom eller en ganske ligestillet tilstand, og at det er uforsvarligt ikke at frihedsberøve med henblik på behandling.",
       "Gule: Uden indlæggelse forringes udsigten til helbredelse eller til en betydelig og afgørende bedring væsentligt. Røde: Nærliggende og væsentlig fare for patienten selv eller andre.",
-      "Lægen undersøger og udfærdiger erklæringen. Politiet iværksætter og bistår. Modtagende overlæge afgør, om betingelserne er opfyldt. Det er ikke ambulancens afgørelse. Se særreglerne for børn under 15 i § 1.",
+      "Fra lægens undersøgelse til indlæggelse: Gule snarest muligt, senest efter 7 dage. Røde inden for 24 timer; patienten modtages straks.",
+      "Lægen undersøger og udfærdiger erklæringen. Politiet beslutter iværksættelsen og bistår. Modtagende overlæge afgør, om betingelserne er opfyldt. Det er ikke ambulancens afgørelse. Se særreglerne for børn under 15 i § 1.",
     ], links: [{ label: "Psykiatriloven · § 1 og §§ 4–9", url: psychiatry }] },
     { id: "necessity", title: "Nødret · § 14", paragraphs: [
       "Handler om at afværge truende skade på en person eller på ting, ikke om at standse et angreb.",
@@ -129,13 +130,14 @@ const lawEn: FieldReference = {
     { id: "teen", title: "Ages 15–17 · § 17", paragraphs: ["The young person normally consents personally. The holder of parental responsibility is generally informed and involved. If an individual assessment finds the young person cannot understand the consequences, that holder may consent."], links: lawDa.sections[2].links },
     { id: "under15", title: "Under 15 · Somatic care · § 20", paragraphs: ["The holder of parental responsibility generally consents. Inform and involve the child as far as they can understand, unless doing so could harm them. See § 19 for immediate treatment."], links: lawDa.sections[3].links },
     { id: "reporting", title: "Enhanced duty to report · Barnets lov", paragraphs: [
-      "Professionals must report when they know or have reason to believe a child may need special support or is being abused. Section 133 also covers certain circumstances before birth and concerning unauthorized school absence. Section 135 is the general reporting duty.",
+      "Professionals must report when they know or have reason to believe a child or young person under 18 may need special support or has experienced abuse. Section 133 also covers certain circumstances before birth and concerning unauthorized school absence. Section 135 is the general reporting duty.",
       "Report concrete observations and statements to the child’s municipality. Confirm the municipality; scene GPS is not enough. Follow local instructions for immediate danger. The municipality has 24 hours after receipt to assess urgent needs; that is not a waiting period for you.",
     ], links: [{ label: "Find the municipality and reporting form · Borger.dk", url: municipality }, ...lawDa.sections[4].links.slice(1)] },
     { id: "psychiatry", title: "Psychiatry Act · Yellow and red forms", paragraphs: [
-      "Seek voluntary cooperation first and choose the least restrictive option. Involuntary admission under § 5 requires mental illness or a strictly equivalent condition, and that it would be indefensible not to detain the person for treatment.",
+      "Seek voluntary cooperation first and choose the least restrictive option. Involuntary admission under § 5 requires psychosis or an equivalent condition, and that it would be indefensible not to detain the person for treatment.",
       "Yellow: without admission, the outlook for recovery or substantial and decisive improvement would significantly worsen. Red: imminent and substantial danger to the patient or others.",
-      "A physician examines the patient and completes the certificate. Police initiate and assist. The receiving senior physician decides whether the criteria are met; the ambulance crew does not. See § 1 for the special rules for children under 15.",
+      "From the physician’s examination to admission: yellow forms as soon as possible, within 7 days; red forms within 24 hours, with immediate reception.",
+      "A physician examines the patient and completes the certificate. Police decide on initiation and assist. The receiving senior physician decides whether the criteria are met; the ambulance crew does not. See § 1 for the special rules for children under 15.",
     ], links: lawDa.sections[5].links },
     { id: "necessity", title: "Necessity · § 14", paragraphs: [
       "This is about preventing threatened harm to people or property, not stopping an attack.",

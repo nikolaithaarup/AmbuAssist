@@ -29,6 +29,8 @@ describe("psychiatric assessment tools", () => {
       expect(text.indexOf(heading)).toBeGreaterThan(previousIndex);
       previousIndex = text.indexOf(heading);
     }
+    expect(text).toContain("vrangforestillinger eller selvmordstanker");
+    expect(text).toContain("lyd, syn, berøring eller lugt");
     expect(text).not.toContain("C · Kommunikation");
     expect(text).not.toMatch(/7\/7|8\/8/);
   });
@@ -41,6 +43,7 @@ describe("psychiatric assessment tools", () => {
     expect(visibleText(renderer.root)).toContain("kendt vanlig adfærd");
     for (let index = 0; index < 6; index += 1) {
       expect(visibleText(renderer.root)).toContain(`Trin ${index + 1} af 6`);
+      if (index === 3) expect(visibleText(renderer.root)).toContain("Hævet stemme alene tæller ikke her.");
       const label = index < present ? "Ja" : "Nej";
       act(() => renderer.root.findAllByProps({ accessibilityLabel: label }).find((node) => typeof node.props.onPress === "function").props.onPress());
     }

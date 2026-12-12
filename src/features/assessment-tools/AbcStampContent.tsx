@@ -10,13 +10,13 @@ const helpSheetUrl = "https://app-rsjdxp-cms-prod-001.azurewebsites.net/media/wq
 
 const observations = [
   { id: "appearance", letter: "A", da: ["Fremtoning", "Hvordan fremtræder personen? Se fx på påklædning, soignering og tegn på påvirkning."], en: ["Appearance", "How does the person present? Notice their dress, grooming and any signs of intoxication."] },
-  { id: "behaviour", letter: "B", da: ["Adfærd", "Hvordan opfører personen sig? Se fx efter uro, frygt eller samarbejde."], en: ["Behaviour", "How does the person behave? Notice agitation, fear or cooperation."] },
+  { id: "behaviour", letter: "B", da: ["Adfærd", "Hvordan opfører personen sig? Se fx efter uro, aggression, frygt eller manglende samarbejde."], en: ["Behaviour", "How does the person behave? Notice agitation, aggression, fear or difficulty cooperating."] },
   { id: "cognition", letter: "C", da: ["Kognition", "Er personen orienteret, og hvordan forstår vedkommende situationen?"], en: ["Cognition", "Is the person oriented, and how do they understand the situation?"] },
   { id: "speech", letter: "S", da: ["Tale", "Lyt til tempo, lydstyrke og tydelighed."], en: ["Speech", "Listen to speed, volume and clarity."] },
-  { id: "thought", letter: "T", da: ["Tanker", "Hvordan hænger tankerne sammen, og hvad giver personen udtryk for?"], en: ["Thought", "How are thoughts organised, and what does the person express?"] },
+  { id: "thought", letter: "T", da: ["Tanker", "Hvordan hænger tankerne sammen? Lyt fx efter tankemylder, vrangforestillinger eller selvmordstanker."], en: ["Thought", "How are thoughts organised? Listen for racing thoughts, delusions or thoughts of suicide."] },
   { id: "affect", letter: "A", da: ["Affekt", "Hvilke følelser kommer til udtryk, og hvordan ændrer de sig med samtalen?"], en: ["Affect", "What emotions are observable, and how do they change during the conversation?"] },
   { id: "mood", letter: "M", da: ["Stemningsleje", "Hvordan beskriver personen selv sit humør og sine følelser?"], en: ["Mood", "How does the person describe their own mood and feelings?"] },
-  { id: "perception", letter: "P", da: ["Perception", "Beskriver personen fx at høre eller se noget, som andre ikke oplever?"], en: ["Perception", "Does the person report hearing or seeing things others do not experience?"] },
+  { id: "perception", letter: "P", da: ["Perception", "Spørg til hallucinationer: fx lyd, syn, berøring eller lugt."], en: ["Perception", "Ask about hallucinations, for example sounds, sights, touch or smells."] },
 ] as const;
 
 const disclaimer = {

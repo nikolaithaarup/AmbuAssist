@@ -77,6 +77,7 @@ const lawDa: FieldReference = {
     { id: "psychiatry", title: "Psykiatriloven · Gule og røde papirer", paragraphs: [
       "Søg frivillig medvirken først og vælg mindst indgribende mulighed. Tvangsindlæggelse efter § 5 forudsætter sindssygdom eller en ganske ligestillet tilstand, og at det er uforsvarligt ikke at frihedsberøve med henblik på behandling.",
       "Gule: Uden indlæggelse forringes udsigten til helbredelse eller til en betydelig og afgørende bedring væsentligt. Røde: Nærliggende og væsentlig fare for patienten selv eller andre.",
+      "Fra lægens undersøgelse til indlæggelse: højst 7 dage ved gule papirer og 24 timer ved røde. Ved røde papirer modtages patienten straks.",
       "Lægen undersøger og udfærdiger erklæringen. Politiet iværksætter og bistår. Modtagende overlæge afgør, om betingelserne er opfyldt. Det er ikke ambulancens afgørelse. Se særreglerne for børn under 15 i § 1.",
     ], links: [{ label: "Psykiatriloven · § 1 og §§ 4–9", url: psychiatry }] },
     { id: "necessity", title: "Nødret · § 14", paragraphs: [
@@ -133,8 +134,9 @@ const lawEn: FieldReference = {
       "Report concrete observations and statements to the child’s municipality. Confirm the municipality; scene GPS is not enough. Follow local instructions for immediate danger. The municipality has 24 hours after receipt to assess urgent needs; that is not a waiting period for you.",
     ], links: [{ label: "Find the municipality and reporting form · Borger.dk", url: municipality }, ...lawDa.sections[4].links.slice(1)] },
     { id: "psychiatry", title: "Psychiatry Act · Yellow and red forms", paragraphs: [
-      "Seek voluntary cooperation first and choose the least restrictive option. Involuntary admission under § 5 requires mental illness or a strictly equivalent condition, and that it would be indefensible not to detain the person for treatment.",
+      "Seek voluntary cooperation first and choose the least restrictive option. Involuntary admission under § 5 requires psychosis or an equivalent condition, and that it would be indefensible not to detain the person for treatment.",
       "Yellow: without admission, the outlook for recovery or substantial and decisive improvement would significantly worsen. Red: imminent and substantial danger to the patient or others.",
+      "From the physician’s examination to admission: no more than 7 days for yellow forms and 24 hours for red forms. On red forms the patient must be received immediately.",
       "A physician examines the patient and completes the certificate. Police initiate and assist. The receiving senior physician decides whether the criteria are met; the ambulance crew does not. See § 1 for the special rules for children under 15.",
     ], links: lawDa.sections[5].links },
     { id: "necessity", title: "Necessity · § 14", paragraphs: [

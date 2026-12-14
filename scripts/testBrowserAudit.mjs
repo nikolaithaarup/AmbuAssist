@@ -492,6 +492,32 @@ async function run() {
         await page.goto(origin + "/tools/assessment-tools/cardiac-resus");
         await page.getByRole("button", { name: "Fortsæt", exact: true }).waitFor({ state: "visible", timeout: 30000 });
       }
+      if (viewport.width <= 430) {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        for (const [tool, labels] of [
+          ["neurological", ["NIHSS", "PreSS", "HINTS"]],
+          ["paediatric", ["APGAR", "FLACC"]],
+        ]) {
+          await page.goto(origin + "/tools/assessment-tools/" + tool);
+          const tabs = page.getByTestId("assessment-tabs");
+          await assertVisibleInViewport(tabs, viewport);
+          const controls = [];
+          for (const label of labels) {
+            const control = tabs.getByRole("tab", { name: label, exact: true });
+            await assertVisibleInViewport(control, viewport);
+            const box = await control.boundingBox();
+            assert.ok(box.width >= 44 && box.height >= 44, JSON.stringify({ label, viewport, box }));
+            controls.push(control);
+          }
+          assert.equal(await controls[0].getAttribute("aria-selected"), "true");
+          await controls[1].focus();
+          await page.keyboard.press("Enter");
+          assert.equal(await controls[1].getAttribute("aria-selected"), "true");
+          assert.equal(await controls[0].getAttribute("aria-selected"), "false");
+          await controls[0].click();
+          assert.equal(await controls[0].getAttribute("aria-selected"), "true");
+        }
+      }
       if (viewport.width === 320) {
         await nav.getByRole("tab", { name: /Indstillinger|Settings/ }).click();
         const status = page.getByTestId("account-access-status");

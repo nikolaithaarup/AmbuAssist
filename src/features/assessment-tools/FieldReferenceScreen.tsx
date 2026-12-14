@@ -16,7 +16,7 @@ export default function FieldReferenceScreen({ kind }: { kind: FieldReference["i
       <Screen>
         <ScrollView
           testID={`field-reference-${kind}`}
-          contentContainerStyle={{ gap: 7, paddingBottom: 20 }}
+          contentContainerStyle={{ paddingBottom: 20 }}
         >
           <Subtle style={{ marginHorizontal: 5, marginBottom: 4 }}>
             {reference.note}
@@ -27,10 +27,8 @@ export default function FieldReferenceScreen({ kind }: { kind: FieldReference["i
               <View
                 key={section.id}
                 style={{
-                  borderRadius: theme.radii.control,
-                  borderWidth: 1,
-                  borderColor: open ? theme.colors.accentMuted : theme.colors.cardBorder,
-                  backgroundColor: theme.colors.card,
+                  borderBottomWidth: 1,
+                  borderBottomColor: theme.colors.cardBorder,
                 }}
               >
                 <Pressable
@@ -41,13 +39,12 @@ export default function FieldReferenceScreen({ kind }: { kind: FieldReference["i
                   aria-expanded={open}
                   onPress={() => setExpanded(open ? null : section.id)}
                   style={({ pressed }) => ({
-                    minHeight: 48, paddingVertical: 9, paddingHorizontal: 12, gap: 10,
+                    minHeight: 50, paddingVertical: 9, paddingHorizontal: 10, gap: 10,
                     flexDirection: "row", alignItems: "center",
-                    borderRadius: theme.radii.control,
                     backgroundColor: pressed ? theme.colors.pressed : open ? theme.colors.accentSurface : "transparent",
                   })}
                 >
-                  <Text style={{ flex: 1, color: theme.colors.text, fontSize: 15, lineHeight: 21, fontWeight: "800" }}>
+                  <Text style={{ flex: 1, minWidth: 0, color: open ? theme.colors.headingAccent : theme.colors.text, fontSize: 15, lineHeight: 21, fontWeight: "800" }}>
                     {section.title}
                   </Text>
                   <Text accessible={false} importantForAccessibility="no" style={{ color: theme.colors.headingAccent, fontSize: 19 }}>
@@ -55,7 +52,7 @@ export default function FieldReferenceScreen({ kind }: { kind: FieldReference["i
                   </Text>
                 </Pressable>
                 {open ? (
-                  <View testID={`field-reference-panel-${section.id}`} style={{ paddingHorizontal: 12, paddingVertical: 10, gap: 8 }}>
+                  <View testID={`field-reference-panel-${section.id}`} style={{ marginLeft: 10, marginVertical: 8, paddingLeft: 10, paddingRight: 8, gap: 8, borderLeftWidth: 2, borderLeftColor: theme.colors.accentMuted }}>
                     {section.paragraphs.map((paragraph) => (
                       <Text key={paragraph} style={{ color: theme.colors.text, fontSize: 14, lineHeight: 21 }}>{paragraph}</Text>
                     ))}

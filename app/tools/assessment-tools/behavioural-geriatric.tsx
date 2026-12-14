@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView } from "react-native";
 import { useT } from "../../../src/i18n/useT";
 import { useSettings } from "../../../src/state/settings";
 import {
@@ -9,7 +9,7 @@ import {
 import { Background } from "../../../src/ui/Background";
 import { Screen } from "../../../src/ui/Ui";
 import { ToolPageHeader } from "../../../src/ui/ToolSurface";
-import { theme } from "../../../src/ui/theme";
+import { AssessmentTabs } from "../../../src/features/assessment-tools/AssessmentTabs";
 import BvcContent from "../../../src/features/assessment-tools/BvcContent";
 import CfsContent from "../../../src/features/assessment-tools/CfsContent";
 import AbcStampContent from "../../../src/features/assessment-tools/AbcStampContent";
@@ -48,42 +48,12 @@ export default function BehaviouralGeriatric() {
     <Background>
       <Screen>
         <ToolPageHeader title={t("behaviouralGeriatric_title")} subtitle={t("behaviouralGeriatric_sub")} />
-        <View accessibilityRole="tablist" style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, paddingBottom: 8 }}>
-          {tabs.map(({ value, name }) => {
-            const selected = tab === value;
-            return (
-              <Pressable
-                key={value}
-                accessibilityRole="tab"
-                accessibilityLabel={name}
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  if (!selected) {
-                    setTab(value);
-                    scroll.current?.scrollTo({ y: 0, animated: false });
-                  }
-                }}
-                style={({ pressed }) => ({
-                  flexGrow: 1,
-                  flexBasis: "28%",
-                  minWidth: 78,
-                  paddingVertical: 9,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  minHeight: theme.controlHeight,
-                  borderRadius: theme.radii.control,
-                  borderWidth: 1,
-                  borderColor: selected ? theme.colors.accentMuted : theme.colors.cardBorder,
-                  backgroundColor: pressed ? theme.colors.pressed : selected ? theme.colors.accentSurface : theme.colors.card,
-                })}
-              >
-                <Text style={{ color: selected ? theme.colors.headingAccent : theme.colors.text, fontWeight: "900", textAlign: "center" }}>
-                  {name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <AssessmentTabs options={tabs} selected={tab} onSelect={(value) => {
+          if (tab !== value) {
+            setTab(value);
+            scroll.current?.scrollTo({ y: 0, animated: false });
+          }
+        }} />
         <ScrollView ref={scroll} contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
           {tab === "bvc" ? (
             <BvcContent lang={lang} reference={references.bvc ?? null} />

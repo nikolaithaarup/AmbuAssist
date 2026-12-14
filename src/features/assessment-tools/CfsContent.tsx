@@ -82,7 +82,7 @@ export default function CfsContent({ lang, reference }: Props) {
             <ToolActionButton label={t("reset")} onPress={reset} tone="secondary" compact />
           </View>
         ) : null}
-        <View accessibilityRole="radiogroup" accessibilityLabel={t("cfs_title")} style={{ gap: 7 }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={t("cfs_title")}>
           {levels.map((level) => {
             const active = selected === level.score;
             const title = t(level.titleKey);
@@ -104,10 +104,9 @@ export default function CfsContent({ lang, reference }: Props) {
                   gap: 10,
                   paddingVertical: 9,
                   paddingHorizontal: 10,
-                  borderRadius: theme.radii.control,
-                  borderWidth: 1,
-                  borderColor: active ? theme.colors.accentMuted : theme.colors.cardBorder,
-                  backgroundColor: pressed ? theme.colors.pressed : active ? theme.colors.accentSurface : theme.colors.card,
+                  borderBottomWidth: 1,
+                  borderBottomColor: theme.colors.cardBorder,
+                  backgroundColor: pressed ? theme.colors.pressed : active ? theme.colors.accentSurface : "transparent",
                 })}
               >
                 <Text style={{ minWidth: 24, color: theme.colors.headingAccent, fontSize: 18, fontWeight: "900" }}>

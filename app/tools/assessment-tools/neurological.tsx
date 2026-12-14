@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { useT } from "../../../src/i18n/useT";
 import { useSettings } from "../../../src/state/settings";
 import {
@@ -8,12 +8,18 @@ import {
 } from "../../../src/services/referenceService";
 import { Background } from "../../../src/ui/Background";
 import { Screen, Subtle } from "../../../src/ui/Ui";
-import { theme } from "../../../src/ui/theme";
+import { AssessmentTabs } from "../../../src/features/assessment-tools/AssessmentTabs";
 import NihssContent from "../../../src/features/assessment-tools/NihssContent";
 import PressContent from "../../../src/features/assessment-tools/PressContent";
 import HintsContent from "../../../src/features/assessment-tools/HintsContent";
 
 type NeurologicalTool = "nihss" | "press" | "hints";
+
+const tabs: readonly { value: NeurologicalTool; name: string }[] = [
+  { value: "nihss", name: "NIHSS" },
+  { value: "press", name: "PreSS" },
+  { value: "hints", name: "HINTS" },
+];
 
 export default function Neurological() {
   const { t } = useT();
@@ -58,78 +64,7 @@ export default function Neurological() {
         </View>
 
         <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
-          <View style={{ paddingVertical: 2 }}>
-            <View style={{ flexDirection: "row", flexWrap: Platform.OS === "web" ? "wrap" : "nowrap", gap: 6 }}>
-              <Pressable
-                onPress={() => setTool("nihss")}
-                style={({ pressed }) => ({
-                  opacity: pressed ? 0.75 : 1,
-                  flex: 1,
-                  minWidth: Platform.OS === "web" ? 88 : undefined,
-                  minHeight: 44,
-                  paddingVertical: 7,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: theme.colors.cardBorder,
-                  backgroundColor:
-                    tool === "nihss"
-                      ? "rgba(220,220,220,0.18)"
-                      : "rgba(0,0,0,0.10)",
-                  alignItems: "center",
-                })}
-              >
-                <Text style={{ color: theme.colors.text, fontWeight: "900" }}>
-                  NIHSS
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setTool("press")}
-                style={({ pressed }) => ({
-                  opacity: pressed ? 0.75 : 1,
-                  flex: 1,
-                  minWidth: Platform.OS === "web" ? 88 : undefined,
-                  minHeight: 44,
-                  paddingVertical: 7,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: theme.colors.cardBorder,
-                  backgroundColor:
-                    tool === "press"
-                      ? "rgba(220,220,220,0.18)"
-                      : "rgba(0,0,0,0.10)",
-                  alignItems: "center",
-                })}
-              >
-                <Text style={{ color: theme.colors.text, fontWeight: "900" }}>
-                  PreSS
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setTool("hints")}
-                style={({ pressed }) => ({
-                  opacity: pressed ? 0.75 : 1,
-                  flex: 1,
-                  minWidth: Platform.OS === "web" ? 88 : undefined,
-                  minHeight: 44,
-                  paddingVertical: 7,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  borderColor: theme.colors.cardBorder,
-                  backgroundColor:
-                    tool === "hints"
-                      ? "rgba(220,220,220,0.18)"
-                      : "rgba(0,0,0,0.10)",
-                  alignItems: "center",
-                })}
-              >
-                <Text style={{ color: theme.colors.text, fontWeight: "900" }}>
-                  HINTS
-                </Text>
-              </Pressable>
-            </View>
-          </View>
+          <AssessmentTabs options={tabs} selected={tool} onSelect={setTool} />
 
           {tool === "nihss" ? (
             <NihssContent lang={lang} reference={nihssRef} />

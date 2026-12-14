@@ -26,6 +26,7 @@ export function AssessmentTabs<T extends string>({
             accessibilityRole="tab"
             accessibilityLabel={name}
             accessibilityState={{ selected: active }}
+            aria-selected={active}
             onFocus={() => setFocused(value)}
             onBlur={() => setFocused(null)}
             onPress={() => onSelect(value)}

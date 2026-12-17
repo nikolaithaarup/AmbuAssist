@@ -21,7 +21,7 @@ import { Screen, Subtle, Title } from "../../../../src/ui/Ui";
 import { ToolActionButton, ToolPageHeader, ToolSurface } from "../../../../src/ui/ToolSurface";
 import { theme } from "../../../../src/ui/theme";
 
-const SAFETY_TEXT = "Hjertestop er et tids- og hændelsesstøtteværktøj. Timere og påmindelser er baseret på dine registreringer og skal kontrolleres mod gældende lokale retningslinjer, klinisk vurdering og medicinsk ledelse.";
+const SAFETY_TEXT = "Hjertestop er et tids- og hændelsesstøtteværktøj. Sessioner bevares kun i hukommelsen. Ved lukning, genindlæsning eller logud mistes sessionen. Afsluttede oversigter slettes efter 15 minutter, ved ny session eller ved aktiv sletning. Appen er ikke en journal. Timere og påmindelser er baseret på dine registreringer og skal kontrolleres mod gældende lokale retningslinjer, klinisk vurdering og medicinsk ledelse.";
 
 export default function CardiacResusLanding() {
   const router = useRouter();
@@ -74,7 +74,7 @@ export default function CardiacResusLanding() {
       hapticSuccess();
       router.push("/tools/assessment-tools/cardiac-resus/session" as Href);
     } catch {
-      Alert.alert("Session kunne ikke startes", "Den lokale session kunne ikke gemmes.");
+      Alert.alert("Session kunne ikke startes", "Kontrollér at tidligere lokale data er ryddet, og prøv igen.");
     }
   };
 
@@ -127,10 +127,11 @@ export default function CardiacResusLanding() {
             <View style={{ gap: 10 }}>
               {activeSessionCorrupted ? (
                 <ToolSurface tone="danger">
-                  <Title style={{ fontSize: 17 }}>Aktiv session kan ikke indlæses</Title>
-                  <Subtle>Ryd den lokale session for at kunne starte igen.</Subtle>
+                  <Title style={{ fontSize: 17 }}>Tidligere lokale data kunne ikke ryddes</Title>
+                  <Subtle>Ryd tidligere data, før en ny session startes.</Subtle>
                 </ToolSurface>
               ) : null}
+              <Subtle>Kun midlertidig hukommelse. Sessionen mistes ved lukning, genindlæsning eller logud.</Subtle>
               {actionState.showPrimary ? <ToolActionButton label={actionState.primaryLabel} onPress={startSession} /> : null}
               {actionState.showClear ? (
                 <Pressable accessibilityRole="button" accessibilityLabel="Ryd aktiv session" onPress={() => { setClearError(""); setShowClearConfirmation(true); }} style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}>
@@ -150,7 +151,7 @@ export default function CardiacResusLanding() {
               <WatchQrImport />
               {hasLatestSession ? (
                 <Pressable accessibilityRole="link" onPress={() => router.push("/tools/assessment-tools/cardiac-resus/summary" as Href)} style={({ pressed }) => ({ alignSelf: "center", minHeight: 44, justifyContent: "center", opacity: pressed ? 0.65 : 1 })}>
-                  <Text style={{ color: theme.colors.accentMuted, fontWeight: "700" }}>Seneste session</Text>
+                  <Text style={{ color: theme.colors.accentMuted, fontWeight: "700" }}>Midlertidig oversigt</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -169,7 +170,7 @@ export default function CardiacResusLanding() {
           <ActionOverlay>
             <Title style={{ fontSize: 21 }}>Ryd aktiv session?</Title>
             <Text style={{ color: theme.colors.text, lineHeight: 21 }}>
-              Den aktive session slettes fra denne enhed. Seneste afsluttede oversigt bevares.
+              Den aktive session og eventuelle midlertidige oversigter slettes.
             </Text>
             {clearError ? <Text style={{ color: theme.colors.danger, fontWeight: "700" }}>{clearError}</Text> : null}
             <Pressable accessibilityRole="button" accessibilityLabel="Bekræft ryd session" disabled={clearing} onPress={() => void clearSession()} style={({ pressed }) => ({ minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,123,114,0.48)", backgroundColor: "rgba(255,123,114,0.12)", opacity: pressed || clearing ? 0.6 : 1 })}>

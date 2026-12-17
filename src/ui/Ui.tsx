@@ -205,6 +205,9 @@ export function Input({
   style,
   keyboardType = "default",
   autoCorrect = false,
+  autoComplete = "off",
+  spellCheck = false,
+  importantForAutofill = "no",
   ...props
 }: TextInputProps) {
   const [focused, setFocused] = useState(false);
@@ -214,6 +217,9 @@ export function Input({
       {...props}
       keyboardType={keyboardType}
       autoCorrect={autoCorrect}
+      autoComplete={autoComplete}
+      spellCheck={spellCheck}
+      importantForAutofill={importantForAutofill}
       onFocus={(event) => {
         setFocused(true);
         props.onFocus?.(event);

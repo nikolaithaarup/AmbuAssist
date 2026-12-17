@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "expo-router";
-import { inspectActiveArrestSession } from "../services/cardiacResusStorage";
+import { getLatestArrestSession, getLatestWatchSession, inspectActiveArrestSession } from "../services/cardiacResusStorage";
 import { useSettings } from "../state/settings";
 import { PwaUpdateBanner } from "./PwaUpdateBanner.web";
 import {
@@ -42,12 +42,12 @@ export default function PwaUpdateManager() {
         setAvailableBuildId(null);
         return;
       }
-      const { session, corrupted } = await inspectActiveArrestSession();
+      const [{ session, corrupted }, latest, watch] = await Promise.all([inspectActiveArrestSession(), getLatestArrestSession(), getLatestWatchSession()]);
       if (!mountedRef.current || !safeNow()) return;
       setAvailableBuildId(shouldApplyPwaUpdate({
         availableBuildId: buildId,
         pathname: pathnameRef.current,
-        hasActiveArrestSession: Boolean(session) || corrupted,
+        hasActiveArrestSession: Boolean(session || latest || watch) || corrupted,
       }) ? buildId : null);
     } catch {
       if (mountedRef.current) setAvailableBuildId(null);
@@ -92,13 +92,13 @@ export default function PwaUpdateManager() {
       if (!mountedRef.current || !safeNow()) return;
       if (!buildId) { setFailed(true); return; }
       if (buildId === CURRENT_PWA_BUILD_ID) { setAvailableBuildId(null); return; }
-      const { session, corrupted } = await inspectActiveArrestSession();
+      const [{ session, corrupted }, latest, watch] = await Promise.all([inspectActiveArrestSession(), getLatestArrestSession(), getLatestWatchSession()]);
       // Re-check the actual current route after asynchronous work, never a stale closure.
       if (!mountedRef.current || !safeNow()) return;
       if (!shouldApplyPwaUpdate({
         availableBuildId: buildId,
         pathname: pathnameRef.current,
-        hasActiveArrestSession: Boolean(session) || corrupted,
+        hasActiveArrestSession: Boolean(session || latest || watch) || corrupted,
       })) {
         setAvailableBuildId(null);
         return;

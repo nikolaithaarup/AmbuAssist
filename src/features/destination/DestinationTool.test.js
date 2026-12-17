@@ -108,7 +108,7 @@ async function renderTool() {
 }
 
 async function pressGps(root) {
-  // Automatic lookup runs on mount. Flush completion without duplicating it.
+  // Explicitly activate the synthetic GPS lookup.
   if (mockHasServicesEnabled.mock.calls.length === 0) {
     const container = root.findByProps({ testID: "destination-primary-gps" });
     const button = container.find(node => typeof node.props.onPress === "function");
@@ -132,6 +132,7 @@ function gpsChoiceButton(root, testID) {
 describe("DestinationTool simplified entry flow", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    process.env.EXPO_PUBLIC_DESTINATION_REMOTE_GPS_APPROVED = "true";
     jest.requireMock("../../dev/hospitalNumbers").getHospitalPhoneNumbersByCode.mockResolvedValue([]);
     mockSettings = {
       language: "da",
@@ -145,10 +146,22 @@ describe("DestinationTool simplified entry flow", () => {
   });
 
   afterEach(async () => {
+    delete process.env.EXPO_PUBLIC_DESTINATION_REMOTE_GPS_APPROVED;
     await act(async () => {
       await Promise.resolve();
       mountedRenderers.splice(0).forEach((renderer) => renderer.unmount());
     });
+  });
+
+  test("default configuration does not request GPS and preserves manual routing", async () => {
+    delete process.env.EXPO_PUBLIC_DESTINATION_REMOTE_GPS_APPROVED;
+    const renderer = await renderTool();
+    expect(mockGetPermissions).not.toHaveBeenCalled();
+    expect(mockGetCurrentPosition).not.toHaveBeenCalled();
+    expect(mockReverseGeocode).not.toHaveBeenCalled();
+    expect(renderer.root.findAllByProps({ testID: "destination-primary-gps" })).toHaveLength(0);
+    expect(renderedText(renderer.root)).toContain("Søg adresse manuelt");
+    expect(renderedText(renderer.root)).toContain("Vælg hospital manuelt");
   });
 
   test("starts with category, GPS, manual address and fallback—without area modes or an empty result", async () => {
@@ -209,8 +222,10 @@ describe("DestinationTool simplified entry flow", () => {
     expect(renderedText(renderer.root)).not.toContain("Placering kræver handling");
   });
 
-  test("starts GPS automatically once when the page mounts", async () => {
+  test("does not access location automatically; explicitly activated lookup runs once", async () => {
     const renderer = await renderTool();
+    expect(mockHasServicesEnabled).not.toHaveBeenCalled();
+    await pressGps(renderer.root);
     expect(mockHasServicesEnabled).toHaveBeenCalledTimes(1);
     expect(renderer.root.findAllByProps({ testID: "destination-primary-gps" }).length).toBeGreaterThan(0);
     expect(renderer.root.findAllByProps({ testID: "destination-department-toggle" }).length).toBeGreaterThan(0);

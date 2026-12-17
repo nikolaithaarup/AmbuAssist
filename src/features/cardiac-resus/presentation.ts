@@ -39,7 +39,6 @@ export const VISIBLE_EVENT_BUTTONS: {
   { type: "amiodarone_given", label: "Amiodaron", category: "medication" },
   { type: "rosc", label: "ROSC", category: "outcome-success" },
   { type: "mors", label: "MORS", category: "outcome-danger" },
-  { type: "free_note", label: "Note", category: "other" },
 ];
 
 export function formatArrestEventLabel(

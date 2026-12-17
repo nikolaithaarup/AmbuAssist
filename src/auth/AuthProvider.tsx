@@ -24,6 +24,7 @@ import {
 } from "./portalSession";
 import { offlineAmbuAssistSession, type AuthState } from "./types";
 import { recordAppOpen } from "../analytics/usage";
+import { clearClinicalSessionMemory, isLegacyClinicalStorageKey, purgeLegacyClinicalStorage, setClinicalSessionOwner } from "../services/cardiacResusStorage";
 import { getSessionRefreshDelay } from "./sessionRefresh";
 
 type AccessCheck = "checking" | "verified" | "unavailable" | "not-authorized" | "local";
@@ -59,6 +60,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const version = ++lookupVersion.current;
     setAccessCheck("checking");
     if (previous.status !== "authorized") setState({ status: "checking" });
+    // Migration removes legacy clinical keys without loading the old records.
+    void purgeLegacyClinicalStorage();
     const result = await loadAmbuAssistSession();
     if (version !== lookupVersion.current) return;
     if (result.status === "authorized") {
@@ -67,6 +70,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       clearResumeAttempt();
       setAccessCheck(result.session.assurance === "portal-session" ? "verified" : "local");
       setVerifiedAt(result.session.assurance === "portal-session" ? Date.now() : null);
+      setClinicalSessionOwner(result.session.assurance + ":" + result.session.identity.id);
       stateRef.current = result;
       setState(result);
       return;
@@ -76,27 +80,38 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (previous.status === "authorized") return;
       if (await hasOfflineAccess()) {
         if (version !== lookupVersion.current) return;
-        setState({ status: "authorized", session: offlineAmbuAssistSession() });
+        const offline = { status: "authorized" as const, session: offlineAmbuAssistSession() };
+        setClinicalSessionOwner("offline-cache:offline-device");
+        stateRef.current = offline;
+        setState(offline);
         return;
       }
       if (version !== lookupVersion.current) return;
       setState(result);
       return;
     }
+    setClinicalSessionOwner(null);
+    stateRef.current = result;
+    setState(result);
     setAccessCheck("not-authorized");
     setVerifiedAt(null);
     if (result.status === "unauthenticated" && tryResumeRememberedDevice()) {
-      // First-party Portal navigation is underway; keep the current screen
-      // rather than immediately showing the login form.
+      // Hide all previous clinical screens while Portal navigation is underway.
+      stateRef.current = result;
+      setState(result);
       return;
     }
     await clearOfflineAccess();
     if (version !== lookupVersion.current) return;
+    stateRef.current = result;
     setState(result);
   }, []);
 
   const logout = useCallback(async () => {
     lookupVersion.current += 1;
+    setClinicalSessionOwner(null);
+    stateRef.current = { status: "unauthenticated" };
+    setState(stateRef.current);
     await signOutCurrentDevice();
     lookupVersion.current += 1;
     await clearOfflineAccess();
@@ -125,7 +140,26 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const onOnline = () => void refresh();
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onOnline);
-    return () => { document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("online", onOnline); };
+    const onStorage = (event: StorageEvent) => {
+      // An older same-origin tab can still attempt to recreate obsolete keys.
+      // React only to the key name, never read or process clinical contents.
+      if (isLegacyClinicalStorageKey(event.key)) void purgeLegacyClinicalStorage(true);
+      if (event.key === "ambuassist:local-signout-v1" && event.newValue) {
+        setClinicalSessionOwner(null);
+        stateRef.current = { status: "unauthenticated" };
+        setState(stateRef.current);
+        void refresh();
+      }
+    };
+    // A cached page must never resurrect clinical React state on Back/Forward.
+    const onPageHide = () => clearClinicalSessionMemory();
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    return () => { document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("online", onOnline); window.removeEventListener("storage", onStorage); window.removeEventListener("pagehide", onPageHide); window.removeEventListener("pageshow", onPageShow); };
   }, [refresh]);
 
   useEffect(() => {

@@ -66,6 +66,11 @@ export default async function handler(
   request: VercelRequestLike,
   response: VercelResponseLike,
 ): Promise<void> {
+  // Require independent server authorization; credentials alone cannot enable GPS.
+  if (process.env.AMBUASSIST_DESTINATION_REMOTE_GPS_APPROVED !== "true") {
+    json(response, { error: "disabled" }, 404);
+    return;
+  }
   if (request.method !== "POST") {
     json(response, { error: "method_not_allowed" }, 405);
     return;
@@ -87,9 +92,15 @@ export default async function handler(
     return;
   }
 
-  const latitude = Number((body as Record<string, unknown>)?.latitude);
-  const longitude = Number((body as Record<string, unknown>)?.longitude);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+      Object.keys(body).some(key => key !== "latitude" && key !== "longitude")) {
+    json(response, { error: "invalid_request" }, 400);
+    return;
+  }
+  const { latitude, longitude } = body as Record<string, unknown>;
+  if (typeof latitude !== "number" || typeof longitude !== "number" ||
+      !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
     json(response, { error: "invalid_coordinates" }, 400);
     return;
   }

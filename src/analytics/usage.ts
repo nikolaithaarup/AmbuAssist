@@ -55,7 +55,7 @@ export function usageToolForPath(pathname: string): AmbuAssistToolId | null {
 async function sendUsage(
   body: { readonly type: "open" } | { readonly type: "tool"; readonly tool: AmbuAssistToolId },
 ): Promise<void> {
-  if (Platform.OS !== "web") return;
+  if (Platform.OS !== "web" || process.env.EXPO_PUBLIC_USAGE_TELEMETRY_APPROVED !== "true") return;
 
   try {
     await fetch(

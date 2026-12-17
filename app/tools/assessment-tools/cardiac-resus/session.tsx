@@ -6,7 +6,6 @@ import {
   adjustManualArrestEventMinute,
   addAdrenalineTimerResetEvent,
   addCycleTimerResetEvent,
-  addNoteEvent,
   addShockEvent,
   addNoShockEvent,
   correctLatestManualArrestEvent,
@@ -25,14 +24,12 @@ import {
 } from "../../../../src/domain/cardiac-resus/session";
 import { formatArrestClock, formatArrestEventLabel, formatArrestMinuteOffset, formatElapsed, VISIBLE_EVENT_BUTTONS, type EventButtonCategory } from "../../../../src/features/cardiac-resus/presentation";
 import { MinuteRuler } from "../../../../src/features/cardiac-resus/MinuteRuler";
-import { applyWatchCommand, type WatchCommand } from "../../../../src/domain/cardiac-resus/watchPreview";
-import { WatchPreviewPanel } from "../../../../src/features/cardiac-resus/WatchPreviewPanel";
 import { ActionOverlay } from "../../../../src/features/cardiac-resus/ActionOverlay";
-import { createSerializedArrestSessionWriter, getActiveArrestSession, saveEndedArrestSession } from "../../../../src/services/cardiacResusStorage";
+import { clinicalSessionGeneration, createSerializedArrestSessionWriter, getActiveArrestSession, saveEndedArrestSession } from "../../../../src/services/cardiacResusStorage";
 import { Background } from "../../../../src/ui/Background";
 import { hapticSuccess, hapticToolOpen } from "../../../../src/ui/haptics";
-import { Input, ResponsiveColumn, ResponsiveColumns, Screen, Subtle, Title } from "../../../../src/ui/Ui";
-import { ToolSectionLabel, ToolSurface } from "../../../../src/ui/ToolSurface";
+import { ResponsiveColumn, ResponsiveColumns, Screen, Subtle, Title } from "../../../../src/ui/Ui";
+import { ToolActionButton, ToolSectionLabel, ToolSurface } from "../../../../src/ui/ToolSurface";
 import { useResponsiveLayout } from "../../../../src/ui/responsive";
 import { theme } from "../../../../src/ui/theme";
 
@@ -45,7 +42,7 @@ const EVENT_BUTTON_COLORS: Record<EventButtonCategory, { background: string; bor
   other: { background: "#526778", border: "#526778", text: "#FFFFFF" },
 };
 
-type SessionDialog = "end" | "shock" | "noShock" | "rosc" | "mors" | "note" | "correct" | "cycleReset" | "adrenalineReset" | "eventTime" | "partial" | null;
+type SessionDialog = "end" | "shock" | "noShock" | "rosc" | "mors" | "correct" | "cycleReset" | "adrenalineReset" | "eventTime" | null;
 
 export default function ActiveCardiacResusSession() {
   const router = useRouter();
@@ -56,12 +53,11 @@ export default function ActiveCardiacResusSession() {
   const [showAllEvents, setShowAllEvents] = useState(false);
   const [ending, setEnding] = useState(false);
   const [dialog, setDialog] = useState<SessionDialog>(null);
-  const [noteText, setNoteText] = useState("");
-  const [noteError, setNoteError] = useState("");
   const [actionError, setActionError] = useState("");
   const [selectedMinutes, setSelectedMinutes] = useState(0);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const sessionRef = useRef<ArrestSession | null>(null);
+  const [sessionGeneration] = useState(clinicalSessionGeneration);
   const [saveWriter] = useState(() => createSerializedArrestSessionWriter());
 
   useEffect(() => {
@@ -70,7 +66,8 @@ export default function ActiveCardiacResusSession() {
       .then((stored) => {
         if (!mounted) return;
         if (!stored) {
-          Alert.alert("Ingen aktiv session", "Start en session fra Hjertestop.", [{ text: "OK", onPress: () => router.replace("/tools/assessment-tools/cardiac-resus" as Href) }]);
+          sessionRef.current = null;
+          setSession(null);
           return;
         }
         sessionRef.current = stored;
@@ -125,7 +122,7 @@ export default function ActiveCardiacResusSession() {
     failureMessage: string,
   ): boolean => {
     const current = sessionRef.current;
-    if (!current) return false;
+    if (!current || current.status !== "active" || ending) return false;
     const updated = update(current);
     if (updated === current) return false;
     sessionRef.current = updated;
@@ -135,26 +132,10 @@ export default function ActiveCardiacResusSession() {
     return true;
   };
 
-  const applyRemoteWatchCommand = async (command: WatchCommand): Promise<"saved" | "rejected"> => {
-    const current = sessionRef.current;
-    if (!current || current.status !== "active" || ending) return "rejected";
-    const updated = applyWatchCommand(current, command, Date.now());
-    if (updated === current) {
-      if (!current.events.some(event => event.id === "watch-" + command.id)) return "rejected";
-      // Retry the durable write before acknowledging a retried command.
-      await saveWriter.save(current);
-      return "saved";
-    }
-    sessionRef.current = updated;
-    setSession(updated);
-    await saveWriter.save(updated);
-    return "saved";
-  };
-
   const recordEvent = (type: ArrestEventType) => {
     commitSessionUpdate(
       (current) => addArrestEvent(current, type, new Date()),
-      "Hændelsen kunne ikke gemmes lokalt.",
+      "Hændelsen kunne ikke registreres.",
     );
   };
 
@@ -166,32 +147,18 @@ export default function ActiveCardiacResusSession() {
   const recordShockRhythm = (rhythm: "VF" | "pVT") => {
     if (commitSessionUpdate(
       (current) => addShockEvent(current, rhythm, new Date()),
-      "Hændelsen kunne ikke gemmes lokalt.",
+      "Hændelsen kunne ikke registreres.",
     )) setDialog(null);
   };
 
   const recordNoShock = (rhythm: "ASYS" | "PEA") => {
-    if (commitSessionUpdate((current) => addNoShockEvent(current, new Date(), rhythm), "Hændelsen kunne ikke gemmes lokalt.")) setDialog(null);
-  };
-
-  const saveNote = () => {
-    if (!noteText.trim()) {
-      setNoteError("Skriv en note før du gemmer.");
-      return;
-    }
-    commitSessionUpdate(
-      (current) => addNoteEvent(current, noteText, new Date()),
-      "Noten kunne ikke gemmes lokalt.",
-    );
-    setNoteText("");
-    setNoteError("");
-    setDialog(null);
+    if (commitSessionUpdate((current) => addNoShockEvent(current, new Date(), rhythm), "Hændelsen kunne ikke registreres.")) setDialog(null);
   };
 
   const resetCycleTimer = () => {
     commitSessionUpdate(
       (current) => addCycleTimerResetEvent(current, new Date(), selectedMinutes),
-      "Cyklustimeren kunne ikke gemmes lokalt.",
+      "Cyklustimeren kunne ikke registreres.",
     );
     setDialog(null);
   };
@@ -199,7 +166,7 @@ export default function ActiveCardiacResusSession() {
   const resetAdrenalineTimer = () => {
     commitSessionUpdate(
       (current) => addAdrenalineTimerResetEvent(current, new Date(), selectedMinutes),
-      "Adrenalin-timeren kunne ikke gemmes lokalt.",
+      "Adrenalin-timeren kunne ikke registreres.",
     );
     setDialog(null);
   };
@@ -207,14 +174,14 @@ export default function ActiveCardiacResusSession() {
   const correctLatestEvent = () => {
     commitSessionUpdate(
       (current) => correctLatestManualArrestEvent(current, new Date()),
-      "Rettelsen kunne ikke gemmes lokalt.",
+      "Rettelsen kunne ikke registreres.",
     );
     setDialog(null);
   };
 
   const finishSession = async (outcome?: "rosc" | "mors") => {
     const current = sessionRef.current;
-    if (!current || ending) return;
+    if (!current || current.status !== "active" || ending) return;
     setEnding(true);
     const ended = outcome
       ? endArrestSessionWithOutcome(current, outcome, new Date())
@@ -223,19 +190,14 @@ export default function ActiveCardiacResusSession() {
     setSession(ended);
     try {
       await saveWriter.flush();
-      const result = await saveEndedArrestSession(ended);
+      await saveEndedArrestSession(ended, sessionGeneration);
       hapticSuccess();
-      if (!result.activeDraftRemoved) {
-        setEnding(false);
-        setDialog("partial");
-        return;
-      }
       router.replace("/tools/assessment-tools/cardiac-resus/summary" as Href);
     } catch {
       sessionRef.current = current;
       setSession(current);
       setEnding(false);
-      setActionError("Sessionen kunne ikke afsluttes. Den aktive session er bevaret. Prøv igen.");
+      setActionError("Sessionen kunne ikke afsluttes. Kontrollér sessionen. Prøv igen.");
     }
   };
 
@@ -261,7 +223,7 @@ export default function ActiveCardiacResusSession() {
     if (!editingEventId) return;
     if (commitSessionUpdate(
       (current) => adjustManualArrestEventMinute(current, editingEventId, selectedMinutes, new Date()),
-      "Hændelsestiden kunne ikke gemmes lokalt.",
+      "Hændelsestiden kunne ikke registreres.",
     )) {
       setEditingEventId(null);
       setDialog(null);
@@ -280,13 +242,19 @@ export default function ActiveCardiacResusSession() {
     setDialog("end");
   };
 
-  if (loading || !session) return <Background><Screen style={{ justifyContent: "center" }}><ActivityIndicator color={theme.colors.accent} /></Screen></Background>;
+  if (loading) return <Background><Screen style={{ justifyContent: "center" }}><ActivityIndicator color={theme.colors.accent} /></Screen></Background>;
+  if (!session) return <Background><Screen style={{ justifyContent: "center" }}>
+    <ToolSurface>
+      <Title style={{ fontSize: 20 }}>Ingen aktiv session</Title>
+      <Subtle>En tidligere session kan ikke gendannes efter lukning, genindlæsning eller logud. Anvend regionens godkendte dokumentation.</Subtle>
+      <ToolActionButton label="Tilbage til Hjertestop" onPress={() => router.replace("/tools/assessment-tools/cardiac-resus" as Href)} />
+    </ToolSurface>
+  </Screen></Background>;
 
   return (
     <Background>
       <Screen>
         <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 28 }}>
-          {!ending && session.status === "active" ? <WatchPreviewPanel session={session} apply={applyRemoteWatchCommand} /> : null}
           <ResponsiveColumns>
             <ResponsiveColumn>
               <Pressable accessibilityRole="button" accessibilityLabel="Justér HLR-cyklustimer" onPress={() => openTimerAdjustment("cycleReset")} style={({ pressed }) => ({ opacity: pressed ? 0.78 : 1 })}>
@@ -333,7 +301,7 @@ export default function ActiveCardiacResusSession() {
                       accessibilityRole="button"
                       accessibilityLabel={`Registrér ${item.label}`}
                       disabled={ending}
-                      onPress={() => item.type === "shock_delivered" ? recordShock() : item.type === "rosc" || item.type === "mors" ? confirmOutcome(item.type) : item.type === "free_note" ? (setNoteText(""), setNoteError(""), setDialog("note")) : recordEvent(item.type)}
+                      onPress={() => item.type === "shock_delivered" ? recordShock() : item.type === "rosc" || item.type === "mors" ? confirmOutcome(item.type) : recordEvent(item.type)}
                       style={({ pressed }) => ({ minHeight: 54, flexBasis: isExpanded ? "30%" : "47%", flexGrow: 1, justifyContent: "center", alignItems: "center", padding: 9, borderRadius: 13, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, opacity: pressed || ending ? 0.7 : 1 })}
                     ><Text style={{ color: colors.text, fontWeight: "900", textAlign: "center", fontSize: 16 }}>{item.label}</Text></Pressable>;
                   })}
@@ -412,15 +380,6 @@ export default function ActiveCardiacResusSession() {
                 {actionError ? <Text style={{ color: theme.colors.danger, fontWeight: "700" }}>{actionError}</Text> : null}
                 <Pressable onPress={() => setDialog("shock")} style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}><Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>Annuller</Text></Pressable>
               </>
-            ) : dialog === "note" ? (
-              <>
-                <Title style={{ fontSize: 21 }}>Tilføj note</Title>
-                <Input value={noteText} onChangeText={(value) => { setNoteText(value); if (noteError) setNoteError(""); }} multiline placeholder="Skriv note…" style={{ minHeight: 110, textAlignVertical: "top" }} />
-                <Subtle>Undgå patientidentificerende oplysninger.</Subtle>
-                {noteError ? <Text style={{ color: theme.colors.danger, fontWeight: "700" }}>{noteError}</Text> : null}
-                <Pressable onPress={saveNote} style={({ pressed }) => ({ minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1, borderColor: "#2679D3", backgroundColor: "#2679D3", opacity: pressed ? 0.65 : 1 })}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>Gem note</Text></Pressable>
-                <Pressable onPress={() => setDialog(null)} style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}><Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>Annuller</Text></Pressable>
-              </>
             ) : dialog === "correct" ? (
               <>
                 <Title style={{ fontSize: 21 }}>Ret seneste registrering?</Title>
@@ -483,17 +442,11 @@ export default function ActiveCardiacResusSession() {
                   <Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>Annuller</Text>
                 </Pressable>
               </>
-            ) : dialog === "partial" ? (
-              <>
-                <Title style={{ fontSize: 21 }}>Oversigten er gemt</Title>
-                <Text style={{ color: theme.colors.text, lineHeight: 21 }}>Den aktive kladde kunne ikke fjernes. Du kan fortsætte til oversigten og rydde kladden fra Hjertestop-forsiden.</Text>
-                <Pressable onPress={() => router.replace("/tools/assessment-tools/cardiac-resus/summary" as Href)} style={({ pressed }) => ({ minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1, borderColor: theme.colors.cardBorder, backgroundColor: theme.colors.accentSurface, opacity: pressed ? 0.65 : 1 })}><Text style={{ color: theme.colors.text, fontWeight: "900" }}>Gå til oversigt</Text></Pressable>
-              </>
             ) : (
               <>
                 <Title style={{ fontSize: 21 }}>{dialog === "end" ? "Afslut session?" : `Registrér ${dialog === "rosc" ? "ROSC" : "MORS"} og afslut?`}</Title>
                 <Text style={{ color: theme.colors.text, lineHeight: 21 }}>
-                  {dialog === "end" ? "Sessionen afsluttes og gemmes som den seneste lokale session." : `${dialog === "rosc" ? "ROSC" : "MORS"} registreres som udfald, og den aktive session afsluttes.`}
+                  {dialog === "end" ? "Oversigten vises midlertidigt i hukommelsen i op til 15 minutter. Den slettes ved lukning eller genindlæsning." : `${dialog === "rosc" ? "ROSC" : "MORS"} registreres som udfald, og den aktive session afsluttes.`}
                 </Text>
                 {actionError ? <Text style={{ color: theme.colors.danger, fontWeight: "700" }}>{actionError}</Text> : null}
                 <Pressable disabled={ending} onPress={() => void finishSession(dialog === "rosc" || dialog === "mors" ? dialog : undefined)} style={({ pressed }) => ({ minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1, borderColor: "#D9434D", backgroundColor: "#D9434D", opacity: pressed || ending ? 0.6 : 1 })}><Text style={{ color: "#FFFFFF", fontWeight: "900" }}>{ending ? "Gemmer…" : dialog === "end" ? "Afslut session" : `Registrér ${dialog === "rosc" ? "ROSC" : "MORS"}`}</Text></Pressable>

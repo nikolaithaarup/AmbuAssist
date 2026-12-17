@@ -27,11 +27,11 @@ const audioAssets = spawnSync(process.execPath, [resolve("scripts", "buildWatchA
 if (audioAssets.error) throw audioAssets.error;
 if (audioAssets.status !== 0) process.exit(audioAssets.status ?? 1);
 
-// Production exposes the de-identified scanner test workflow only; scanned data cannot trigger clinical assessment.
-if (process.env.VERCEL_ENV === "production") {
-  process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW = "1";
-} else if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "feat/vgas-camera-review") {
-  process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW = "1";
+// Production and general review deployments must not expose patient-image or PPJ test flows.
+// Opt-in only on the dedicated scanner review branch or a local synthetic test build.
+if (process.env.VERCEL_ENV === "production" ||
+    (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF !== "feat/vgas-camera-review")) {
+  process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW = "0";
 }
 if (process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW === "1") {
   const ocr = spawnSync(process.execPath, [resolve("scripts", "prepareVgasOcr.mjs")], { stdio: "inherit" });

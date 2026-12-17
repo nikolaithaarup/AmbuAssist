@@ -157,7 +157,7 @@ describe("CardiacResus session utilities", () => {
 
   test("default visible controls contain only the approved six actions", () => {
     const types = VISIBLE_EVENT_BUTTONS.map((button) => button.type);
-    expect(types).toEqual(["shock_delivered", "adrenaline_given", "amiodarone_given", "rosc", "mors", "free_note"]);
+    expect(types).toEqual(["shock_delivered", "adrenaline_given", "amiodarone_given", "rosc", "mors"]);
   });
 
   test.each([

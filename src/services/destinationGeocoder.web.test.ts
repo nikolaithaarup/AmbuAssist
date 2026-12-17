@@ -4,6 +4,15 @@ import {
 } from "./destinationGeocoder.web";
 
 describe("web destination geocoder", () => {
+  const prior = process.env.EXPO_PUBLIC_DESTINATION_REMOTE_GPS_APPROVED;
+  beforeEach(() => { process.env.EXPO_PUBLIC_DESTINATION_REMOTE_GPS_APPROVED = "true"; });
+  afterAll(() => { if (prior === undefined) delete process.env.EXPO_PUBLIC_DESTINATION_REMOTE_GPS_APPROVED; else process.env.EXPO_PUBLIC_DESTINATION_REMOTE_GPS_APPROVED = prior; });
+  test("does not send coordinates without explicit approval", async () => {
+    delete process.env.EXPO_PUBLIC_DESTINATION_REMOTE_GPS_APPROVED;
+    const fetcher = jest.fn();
+    await expect(reverseGeocodeDestination({ latitude: 55, longitude: 12 }, fetcher)).rejects.toThrow("ikke aktiveret");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   test("normalizes the same-origin DAR response for shared destination routing", () => {
     expect(
       normalizeDestinationAddress({
@@ -64,7 +73,7 @@ describe("web destination geocoder", () => {
     expect(fetcher).toHaveBeenCalledWith(
       "/api/destination-geocode",
       expect.objectContaining({
-        method: "POST",
+        method: "POST", cache: "no-store", credentials: "omit",
         body: JSON.stringify({ latitude: 55.93, longitude: 12.3 }),
       }),
     );

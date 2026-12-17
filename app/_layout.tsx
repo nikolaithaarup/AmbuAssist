@@ -29,6 +29,7 @@ function AppStack() {
 
   const stack = (
     <Stack
+      key={state.status === "authorized" ? state.session.assurance + ":" + state.session.identity.id : "signed-out"}
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: "transparent" },

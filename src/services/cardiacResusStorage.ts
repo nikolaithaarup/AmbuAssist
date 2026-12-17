@@ -98,84 +98,157 @@ export function parseStoredArrestSession(raw: string | null): ArrestSession | nu
   }
 }
 
-export type ActiveSessionInspection = {
-  session: ArrestSession | null;
-  corrupted: boolean;
-};
+// Clinical session state is deliberately process-memory only. Do not introduce
+// AsyncStorage, localStorage, sessionStorage, IndexedDB, filesystem or network writes here.
+const LEGACY_KEYS = [ACTIVE_SESSION_KEY, LATEST_SESSION_KEY,
+  "ambuassist.watch.last-simulation.v1", "ambuassist.watch.demo.v2", "ambuassist.watch.demo.v2.previous"];
+export const SUMMARY_RETENTION_MS = 15 * 60 * 1000;
+let active: ArrestSession | null = null;
+type TemporarySummary = { session: ArrestSession; expiresAt: number };
+let latest: TemporarySummary | null = null;
+let watch: TemporarySummary | null = null;
+let owner: string | null = null;
+let generation = 0;
+let cleanupSucceeded = false;
+let cleanupInFlight: Promise<boolean> | null = null;
+let expiryTimer: ReturnType<typeof setTimeout> | null = null;
 
-export async function inspectActiveArrestSession(): Promise<ActiveSessionInspection> {
-  const raw = await AsyncStorage.getItem(ACTIVE_SESSION_KEY);
-  if (raw === null) return { session: null, corrupted: false };
-  const session = parseStoredArrestSession(raw);
-  return session?.status === "active"
-    ? { session, corrupted: false }
-    : { session: null, corrupted: true };
+function expireSummaries() {
+  const now = Date.now();
+  if (latest && latest.expiresAt <= now) latest = null;
+  if (watch && watch.expiresAt <= now) watch = null;
+}
+function scheduleExpiry() {
+  if (expiryTimer !== null) clearTimeout(expiryTimer);
+  expiryTimer = null;
+  expireSummaries();
+  const next = Math.min(latest?.expiresAt ?? Infinity, watch?.expiresAt ?? Infinity);
+  if (Number.isFinite(next)) {
+    expiryTimer = setTimeout(scheduleExpiry, Math.max(0, next - Date.now()));
+    // Node tests should not be kept alive by this privacy timer.
+    (expiryTimer as unknown as { unref?: () => void }).unref?.();
+  }
 }
 
+/** Remove obsolete persisted keys without reading, migrating or logging the contents. */
+export function isLegacyClinicalStorageKey(key: string | null): boolean { return key !== null && LEGACY_KEYS.includes(key); }
+export function purgeLegacyClinicalStorage(force = false): Promise<boolean> {
+  if (force) cleanupSucceeded = false;
+  if (cleanupSucceeded) return Promise.resolve(true);
+  if (cleanupInFlight) return force ? cleanupInFlight.then(() => purgeLegacyClinicalStorage(true)) : cleanupInFlight;
+  cleanupInFlight = Promise.allSettled(LEGACY_KEYS.map(async key => AsyncStorage.removeItem(key)))
+    .then(results => {
+      cleanupSucceeded = results.every(result => result.status === "fulfilled");
+      return cleanupSucceeded;
+    })
+    .finally(() => { cleanupInFlight = null; });
+  return cleanupInFlight;
+}
+
+export function clearClinicalSessionMemory(): void {
+  generation += 1;
+  active = latest = watch = null;
+  if (expiryTimer !== null) clearTimeout(expiryTimer);
+  expiryTimer = null;
+}
+
+/** Called synchronously before rendering a different identity or unauthenticated screen. */
+export function setClinicalSessionOwner(next: string | null): void {
+  if (next === owner) return;
+  clearClinicalSessionMemory();
+  owner = next;
+}
+
+export function clinicalSessionGeneration(): number { return generation; }
+function assertCurrent(expected: number): void {
+  if (!owner || expected !== generation) throw new Error("Clinical session context has changed");
+}
+export type ActiveSessionInspection = { session: ArrestSession | null; corrupted: boolean };
+export async function inspectActiveArrestSession(): Promise<ActiveSessionInspection> {
+  const generationAtStart = generation;
+  const cleaned = await purgeLegacyClinicalStorage();
+  if (generationAtStart !== generation || !owner) return { session: null, corrupted: !cleaned };
+  return { session: active, corrupted: !cleaned };
+}
 export async function getActiveArrestSession(): Promise<ArrestSession | null> {
   return (await inspectActiveArrestSession()).session;
 }
 
-export async function saveActiveArrestSession(session: ArrestSession): Promise<void> {
-  if (session.status !== "active" || isWatchTestSession(session)) throw new Error("Only active clinical sessions can be saved as drafts");
-  await AsyncStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(session));
+export async function saveActiveArrestSession(session: ArrestSession, expected = generation): Promise<void> {
+  assertCurrent(expected);
+  if (session.status !== "active" || isWatchTestSession(session)) throw new Error("Only active clinical sessions can be retained");
+  if (!(await purgeLegacyClinicalStorage())) throw new Error("Legacy device cleanup failed");
+  assertCurrent(expected);
+  if (active && active.id !== session.id) throw new Error("Another session is active");
+  // A new patient/session can never expose a previous summary.
+  if (!active) {
+    latest = watch = null;
+    scheduleExpiry();
+  }
+  active = session;
 }
 
 export type SerializedArrestSessionWriter = {
   save: (session: ArrestSession) => Promise<void>;
   flush: () => Promise<void>;
 };
-
 export function createSerializedArrestSessionWriter(
-  persist: (session: ArrestSession) => Promise<void> = saveActiveArrestSession,
+  persist?: (session: ArrestSession) => Promise<void>,
 ): SerializedArrestSessionWriter {
+  const expected = generation;
+  const writeSession = persist ?? ((session: ArrestSession) => saveActiveArrestSession(session, expected));
   let pending: Promise<void> = Promise.resolve();
   return {
     save(session) {
-      const write = pending.catch(() => undefined).then(() => persist(session));
+      const write = pending.catch(() => undefined).then(() => {
+        if (!persist) assertCurrent(expected);
+        return writeSession(session);
+      });
       pending = write;
       return write;
     },
-    flush() {
-      return pending;
-    },
+    flush() { return pending; },
   };
 }
 
 export async function clearActiveArrestSession(): Promise<void> {
-  await AsyncStorage.removeItem(ACTIVE_SESSION_KEY);
+  clearClinicalSessionMemory();
+  // Retry migration if unavailable at startup. Never claim successful cleanup on failure.
+  if (!(await purgeLegacyClinicalStorage())) throw new Error("Legacy device cleanup failed");
 }
-
+export async function clearLatestArrestSession(fromWatch = false): Promise<void> {
+  if (fromWatch) watch = null;
+  else latest = null;
+  scheduleExpiry();
+}
 export type EndedSessionSaveResult = { activeDraftRemoved: boolean };
-
-export async function saveEndedArrestSession(session: ArrestSession): Promise<EndedSessionSaveResult> {
-  if (session.status !== "ended" || isWatchTestSession(session)) throw new Error("Only ended clinical sessions can be saved as latest sessions");
-  await AsyncStorage.setItem(LATEST_SESSION_KEY, JSON.stringify(session));
-  try {
-    await clearActiveArrestSession();
-    return { activeDraftRemoved: true };
-  } catch {
-    return { activeDraftRemoved: false };
-  }
+export async function saveEndedArrestSession(session: ArrestSession, expected = generation): Promise<EndedSessionSaveResult> {
+  assertCurrent(expected);
+  if (session.status !== "ended" || isWatchTestSession(session) || active?.id !== session.id) throw new Error("Only the current session can be ended");
+  active = null;
+  latest = { session, expiresAt: Date.now() + SUMMARY_RETENTION_MS };
+  scheduleExpiry();
+  return { activeDraftRemoved: true };
 }
-
 export async function getLatestArrestSession(): Promise<ArrestSession | null> {
-  const session = parseStoredArrestSession(await AsyncStorage.getItem(LATEST_SESSION_KEY));
-  return session?.status === "ended" ? session : null;
+  expireSummaries();
+  return owner ? latest?.session ?? null : null;
 }
 
-// Watch imports are deliberately separate from the active/latest clinical records.
-const WATCH_SESSION_KEY = "ambuassist.watch.last-simulation.v1";
 export function isWatchTestSession(session: ArrestSession): boolean {
   return /^watch-demo-[a-f0-9]{12}$/.test(session.id);
 }
 export async function getLatestWatchSession(): Promise<ArrestSession | null> {
-  const session = parseStoredArrestSession(await AsyncStorage.getItem(WATCH_SESSION_KEY));
-  return session && session.status === "ended" && isWatchTestSession(session) ? session : null;
+  expireSummaries();
+  return owner ? watch?.session ?? null : null;
 }
-export async function saveLatestWatchSession(session: ArrestSession): Promise<void> {
+export async function saveLatestWatchSession(session: ArrestSession, expected = generation): Promise<void> {
+  assertCurrent(expected);
   if (!isWatchTestSession(session) || session.status !== "ended") throw new Error("Only completed watch test sessions can be imported");
   const valid = parseStoredArrestSession(JSON.stringify(session));
   if (!valid) throw new Error("Invalid watch session");
-  await AsyncStorage.setItem(WATCH_SESSION_KEY, JSON.stringify(valid));
+  if (!(await purgeLegacyClinicalStorage())) throw new Error("Legacy device cleanup failed");
+  assertCurrent(expected);
+  watch = { session: valid, expiresAt: Date.now() + SUMMARY_RETENTION_MS };
+  scheduleExpiry();
 }

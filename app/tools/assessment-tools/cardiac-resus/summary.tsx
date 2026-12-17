@@ -1,9 +1,9 @@
 import { type Href, useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { getCorrectedArrestEventIds, resumeArrestSession, summarizeArrestSession, type ArrestSession } from "../../../../src/domain/cardiac-resus/session";
 import { formatArrestClock, formatArrestEventLabel, formatArrestMinuteOffset, formatElapsed, getArrestHandover } from "../../../../src/features/cardiac-resus/presentation";
-import { getLatestArrestSession, getLatestWatchSession, isWatchTestSession, saveActiveArrestSession } from "../../../../src/services/cardiacResusStorage";
+import { clinicalSessionGeneration, clearLatestArrestSession, getLatestArrestSession, getLatestWatchSession, isWatchTestSession, saveActiveArrestSession } from "../../../../src/services/cardiacResusStorage";
 import { Background } from "../../../../src/ui/Background";
 import { CollapsibleCard } from "../../../../src/ui/CollapsibleCard";
 import { Screen, Subtle, Title } from "../../../../src/ui/Ui";
@@ -17,19 +17,25 @@ export default function CardiacResusSummary() {
   const [session, setSession] = useState<ArrestSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [resuming, setResuming] = useState(false);
+  const sessionGeneration = useRef(clinicalSessionGeneration());
 
   useFocusEffect(useCallback(() => {
     let mounted = true;
     setLoading(true);
     setSession(null);
-    (fromWatch ? getLatestWatchSession() : getLatestArrestSession()).then((latest) => { if (mounted) setSession(latest); }).catch(() => { if (mounted) setSession(null); }).finally(() => { if (mounted) setLoading(false); });
-    return () => { mounted = false; };
+    const read = fromWatch ? getLatestWatchSession : getLatestArrestSession;
+    const update = () => read().then(latest => {
+      if (mounted) setSession(latest);
+    }).catch(() => { if (mounted) setSession(null); }).finally(() => { if (mounted) setLoading(false); });
+    void update();
+    const timer = setInterval(update, 1000);
+    return () => { mounted = false; clearInterval(timer); setSession(null); };
   }, [fromWatch]));
 
   if (loading) return <Background><Screen style={{ justifyContent: "center" }}><ActivityIndicator color={theme.colors.accent} /></Screen></Background>;
 
   if (!session) return (
-    <Background><Screen style={{ justifyContent: "center" }}><ToolSurface><Title style={{ fontSize: 20 }}>Ingen afsluttet session</Title><Subtle>Der er endnu ingen lokal hjertestopoversigt.</Subtle><Pressable onPress={() => router.replace("/tools/assessment-tools/cardiac-resus" as Href)}><Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>Tilbage til Hjertestop</Text></Pressable></ToolSurface></Screen></Background>
+    <Background><Screen style={{ justifyContent: "center" }}><ToolSurface><Title style={{ fontSize: 20 }}>Ingen afsluttet session</Title><Subtle>Oversigten er slettet, udløbet eller ikke oprettet.</Subtle><Pressable onPress={() => router.replace("/tools/assessment-tools/cardiac-resus" as Href)}><Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>Tilbage til Hjertestop</Text></Pressable></ToolSurface></Screen></Background>
   );
 
   const summary = summarizeArrestSession(session);
@@ -46,18 +52,21 @@ export default function CardiacResusSummary() {
     if (resuming || fromWatch || isWatchTestSession(session)) return;
     setResuming(true);
     try {
-      await saveActiveArrestSession(resumeArrestSession(session));
+      const current = await getLatestArrestSession();
+      if (!current || current.id !== session.id) throw new Error("Oversigten er udløbet");
+      await saveActiveArrestSession(resumeArrestSession(current), sessionGeneration.current);
       router.replace("/tools/assessment-tools/cardiac-resus/session" as Href);
     } catch {
       setResuming(false);
-      Alert.alert("Sessionen kunne ikke genoptages", "Den aktive session kunne ikke gemmes lokalt.");
+      Alert.alert("Sessionen kunne ikke genoptages", "Oversigten er ikke længere tilgængelig eller en anden session er aktiv.");
     }
   };
   return (
     <Background>
       <Screen>
         <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 28 }}>
-          <ToolPageHeader title="Hjertestopoversigt" subtitle={fromWatch ? "Ur · øvelse" : "Lokalt gemt på denne enhed"} />
+          <ToolPageHeader title="Hjertestopoversigt" subtitle={fromWatch ? "Ur · øvelse" : "Midlertidig oversigt"} />
+          <Subtle>Kun i hukommelsen. Oversigten slettes efter 15 minutter, ved lukning, genindlæsning eller logud. Anvend regionens godkendte journalføring.</Subtle>
           <ToolSurface tone="accent">
             <ToolSectionLabel>Forløb</ToolSectionLabel>
             <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12}}>
@@ -95,7 +104,13 @@ export default function CardiacResusSummary() {
               </View>
             );})}
           </CollapsibleCard>
-          {fromWatch || isWatchTestSession(session) ? <ToolActionButton tone="secondary" label="Tilbage til Hjertestop" onPress={() => router.replace("/tools/assessment-tools/cardiac-resus" as Href)} /> : <ToolActionButton disabled={resuming} label={resuming ? "Genoptager…" : "Genoptag hjertestop"} onPress={() => void resumeSession()} />}
+          {!fromWatch && !isWatchTestSession(session) ? <ToolActionButton disabled={resuming} label={resuming ? "Genoptager…" : "Genoptag hjertestop"} onPress={() => void resumeSession()} /> : null}
+          <ToolActionButton tone="secondary" label="Slet oversigt og afslut" onPress={() => {
+            void clearLatestArrestSession(fromWatch).then(() => {
+              setSession(null);
+              router.replace("/tools/assessment-tools/cardiac-resus" as Href);
+            });
+          }} />
         </ScrollView>
       </Screen>
     </Background>

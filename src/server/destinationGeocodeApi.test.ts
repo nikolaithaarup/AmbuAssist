@@ -6,6 +6,7 @@ jest.mock("./destinationGeocoder", () => ({
 }));
 
 const mockedReverseGeocode = jest.mocked(reverseGeocodeCandidatesWithDar);
+const originalApproval = process.env.AMBUASSIST_DESTINATION_REMOTE_GPS_APPROVED;
 const originalClientId = process.env.DATAFORDELER_CLIENT_ID;
 const originalClientSecret = process.env.DATAFORDELER_CLIENT_SECRET;
 
@@ -56,15 +57,30 @@ async function invoke(headers: Record<string, string>, body?: unknown) {
 describe("destination geocoder API boundary", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    process.env.AMBUASSIST_DESTINATION_REMOTE_GPS_APPROVED = "true";
     process.env.DATAFORDELER_CLIENT_ID = "configured-client";
     process.env.DATAFORDELER_CLIENT_SECRET = "configured-secret";
   });
 
   afterAll(() => {
+    if (originalApproval === undefined) delete process.env.AMBUASSIST_DESTINATION_REMOTE_GPS_APPROVED;
+    else process.env.AMBUASSIST_DESTINATION_REMOTE_GPS_APPROVED = originalApproval;
     process.env.DATAFORDELER_CLIENT_ID = originalClientId;
     process.env.DATAFORDELER_CLIENT_SECRET = originalClientSecret;
   });
 
+  test("rejects GPS before provider access when approval is absent, even with credentials", async () => {
+    delete process.env.AMBUASSIST_DESTINATION_REMOTE_GPS_APPROVED;
+    const result = await invoke({ "Content-Type": "application/json", Origin: "https://ambuassist.synapsestudio.dk" });
+    expect(result.statusCode).toBe(404);
+    expect(mockedReverseGeocode).not.toHaveBeenCalled();
+    expect(result.headers["Cache-Control"]).toBe("no-store");
+  });
+  test("rejects additional data rather than processing a patient-bearing payload", async () => {
+    const result = await invoke({ "Content-Type": "application/json", Origin: "https://ambuassist.synapsestudio.dk" }, { latitude: 55, longitude: 12, extra: "SYNTHETIC" });
+    expect(result.statusCode).toBe(400);
+    expect(mockedReverseGeocode).not.toHaveBeenCalled();
+  });
   test("rejects requests without a matching browser origin", async () => {
     const result = await invoke({ "Content-Type": "application/json" });
     expect(result.statusCode).toBe(403);

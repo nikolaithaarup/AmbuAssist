@@ -17,6 +17,7 @@ export function VgasPpjQr({ note, isDa }: { note: string; isDa: boolean }) {
     } catch { setError(true); }
   };
   const qrSize = Math.min(340, Math.max(100, width - 72));
+  if (process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW !== "1") return null;
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel={tr("Vis PPJ QR til test", "Show test PPJ QR")}
       onPress={() => setOpen(true)} style={({ pressed }) => ({

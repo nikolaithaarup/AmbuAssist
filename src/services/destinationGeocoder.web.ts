@@ -55,10 +55,16 @@ export async function reverseGeocodeDestination(
   { latitude, longitude }: ReverseGeocodeCoordinates,
   fetcher: typeof fetch = fetch,
 ): Promise<DestinationGeocodedAddress[]> {
+  if (process.env.EXPO_PUBLIC_DESTINATION_REMOTE_GPS_APPROVED !== "true") {
+    throw new DestinationGeocoderError("provider_error", "GPS-opslag er ikke aktiveret.");
+  }
   let response: Response;
   try {
     response = await fetcher(DESTINATION_GEOCODER_ENDPOINT, {
       method: "POST",
+      cache: "no-store",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",

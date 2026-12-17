@@ -109,6 +109,7 @@ type TranslateFn = (key: any) => string;
 type PhoneOptionValue = string;
 type ManualLocationOption = `street:${string}` | `kommune:${Kommune}`;
 type LocationStatus =
+  | "manual"
   | "initial"
   | "permission"
   | "locating"
@@ -470,6 +471,7 @@ export default function DestinationTool() {
   const { settings, setSettings } = useSettings();
   const { isCompact } = useResponsiveLayout();
   const lang = settings.language === "da" ? "da" : "en";
+  const remoteGpsEnabled = process.env.EXPO_PUBLIC_DESTINATION_REMOTE_GPS_APPROVED === "true";
 
   const [visitationData, setVisitationData] = useState<BackendVisitationData>(
     LOCAL_VISITATION_DATA,
@@ -525,7 +527,7 @@ export default function DestinationTool() {
 
   const [detectingLocation, setDetectingLocation] = useState(false);
   const [detectedArea, setDetectedArea] = useState<DetectedArea | null>(null);
-  const [locationStatus, setLocationStatus] = useState<LocationStatus>("initial");
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>("manual");
   const [locationMessage, setLocationMessage] = useState("");
   const [diagnostics, setDiagnostics] = useState<Record<string, unknown>>({});
   const locationRequestRef = useRef(0);
@@ -547,7 +549,6 @@ export default function DestinationTool() {
   const [loadingHospitalPhones, setLoadingHospitalPhones] = useState(false);
   const [loadedPhoneContext, setLoadedPhoneContext] = useState("");
   const [departmentChooserVisible, setDepartmentChooserVisible] = useState(false);
-  const automaticGpsStartedRef = useRef(false);
 
   const selectedGeographicCategory = area
     ? getCategoryForArea(regCat, area)
@@ -1420,7 +1421,7 @@ export default function DestinationTool() {
   };
 
   const detectLocation = async () => {
-    if (locationInFlightRef.current) return;
+    if (!remoteGpsEnabled || locationInFlightRef.current) return;
     locationInFlightRef.current = true;
     const requestId = ++locationRequestRef.current;
 
@@ -1865,7 +1866,7 @@ export default function DestinationTool() {
         setLocationMessage(message || t("dest_loc_error_body"));
       }
 
-      if (__DEV__) console.warn("GPS detection failed:", message);
+      // Never log provider errors that might contain location or address data.
     } finally {
       if (locationMountedRef.current && requestId === locationRequestRef.current) {
         setDetectingLocation(false);
@@ -1905,17 +1906,9 @@ export default function DestinationTool() {
     }
   };
 
-  useEffect(() => {
-    if (automaticGpsStartedRef.current) return;
-    automaticGpsStartedRef.current = true;
-    void detectLocation();
-    // One automatic lookup per mounted screen, not per state update.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const retryLocation = () => {
     lastGeocodeAtRef.current = 0;
-    void detectLocation();
+    return detectLocation();
   };
 
   const showNeurokirNote = area === "region" && regCat === "neurokirurgi";
@@ -2160,7 +2153,7 @@ export default function DestinationTool() {
                   {lang === "da" ? "Skift" : "Change"}
                 </Text>
               </Pressable>
-              <View testID="destination-primary-gps">
+              {remoteGpsEnabled && <View testID="destination-primary-gps">
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={lang === "da" ? "Opdater GPS" : "Refresh GPS"}
@@ -2172,8 +2165,9 @@ export default function DestinationTool() {
                     {lang === "da" ? "Opdater GPS" : "Refresh GPS"}
                   </Text>
                 </Pressable>
-              </View>
+              </View>}
             </View>
+            {remoteGpsEnabled ? <Subtle>{lang === "da" ? "GPS-opslag sender enhedens placering til AmbuAssist og adresseleverandøren. Brug kun efter regional godkendelse." : "GPS lookup sends the device position to AmbuAssist and the address provider. Use only after regional approval."}</Subtle> : <Subtle>{lang === "da" ? "GPS-opslag er ikke aktiveret. Søg adresse eller vælg hospital manuelt." : "GPS lookup is disabled. Search for an address or select a hospital manually."}</Subtle>}
 
             {categoryUnavailable && (
               <View

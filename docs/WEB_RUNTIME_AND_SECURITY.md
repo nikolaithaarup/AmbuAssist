@@ -65,7 +65,7 @@ point through `DAR_Husnummer.adgangspunkt` and consumes
 multiple addresses for one point, or distinct near-equal candidates are rejected
 instead of being passed to clinical routing.
 
-Coordinates are held in component memory for the active lookup and are not
+Remote GPS is disabled by default, both in the client and the server; web geolocation is also denied by Permissions-Policy. A specifically approved redesign/configuration is required before external lookup can be enabled. When enabled in a synthetic test environment, lookup is explicitly user-initiated. Coordinates are held in component memory for the active lookup and are not
 written to AsyncStorage/localStorage. Browser geolocation still requires HTTPS
 and user permission. Provider failure, offline state, timeout, permission denial,
 disabled services, and unsafe accuracy all keep manual address and hospital
@@ -76,6 +76,10 @@ Do not persist Portal tokens, GPS coordinates, clinical inputs/results, or
 patient identifiers there. If later offline clinical data is approved, use an
 explicitly threat-modelled IndexedDB design with retention, encryption/key
 management, logout purge, migration, and incident requirements.
+
+## Temporary clinical session state
+
+Cardiac arrest events are processed only in JavaScript memory and not restored after a page reload or process restart. An active session remains available while its document/process and identity are unchanged; completed summaries expire after 15 minutes or are cleared explicitly, on a new session or on identity change. Legacy keys are removed without accessing their contents. An upgrade from a previous deployed version must be coordinated when there is no active session and the required clinical documentation is safely recorded through approved systems. See [privacy hardening and review](CIMT_PRIVACY_HARDENING.md) for limitations and release gates.
 
 ## Browser bundle controls still required before production
 
@@ -105,7 +109,7 @@ approved.
 
 ## Usage statistics boundary
 
-The browser sends only one aggregate `open` marker per authorized page document
+Usage reporting is disabled by default in the privacy-hardening branch pending confirmation of the regional governance and retention requirements. If explicitly enabled in an approved configuration, the browser sends only one aggregate `open` marker per authorized page document
 and an allow-listed tool identifier when a clinical tool route is opened. The
 payload cannot contain extra fields. It never includes account identity,
 clinical values/results, medication data, free text, addresses, searches or GPS

@@ -1,3 +1,4 @@
+import CrewPerks from "../perks/CrewPerks";
 import { Redirect } from "expo-router";
 import { useState } from "react";
 import { preparePortalLogin } from "../../auth/portalSession";
@@ -11,10 +12,24 @@ import { Card, Screen, Subtle, Title } from "../../ui/Ui";
 
 export default function AuthLanding() {
   const { state, refresh, portalLoginUrl } = useAuth();
+  const [demo, setDemo] = useState(false);
   const [opening, setOpening] = useState(false);
   const [loginError, setLoginError] = useState(false);
   if (state.status === "authorized") return <Redirect href="/home" />;
   if (state.status === "checking") return <StartupSplash />;
+
+  // Preview only. Render the fictional offers in isolation, outside the protected stack.
+  if (demo) return (
+    <Background variant="home">
+      <View style={{ flex: 1, minHeight: 0 }}>
+        <Pressable accessibilityRole="button" onPress={() => setDemo(false)}
+          style={{ minHeight: 50, alignSelf: "center", justifyContent: "center", paddingHorizontal: 16 }}>
+          <Title style={{ fontSize: 16 }}>‹  Tilbage til AmbuAssist</Title>
+        </Pressable>
+        <CrewPerks />
+      </View>
+    </Background>
+  );
 
   const openPortal = async () => {
     if (opening) return;
@@ -35,6 +50,10 @@ export default function AuthLanding() {
               <Subtle>{state.status === "forbidden" ? "Fortsæt for at kontrollere din adgang. Tilbagekaldt adgang kræver hjælp fra administratoren." : state.status === "error" ? state.message : "Log ind med din arbejdsmail for at bruge AmbuAssist."}</Subtle>
               <Pressable accessibilityRole="button" accessibilityLabel={state.status === "error" ? "Prøv adgangskontrol igen" : "Log ind i AmbuAssist"} disabled={opening} accessibilityState={{ disabled: opening }} onPress={state.status === "error" ? refresh : openPortal} style={({ pressed }) => ({ minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.accentSurface, borderWidth: 1, borderColor: theme.colors.cardBorder, opacity: pressed ? 0.78 : 1 })}>
                 <Title style={{ fontSize: 16 }}>{opening ? "Kontrollerer…" : state.status === "error" ? "Prøv igen" : "Fortsæt"}</Title>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => setDemo(true)}
+                style={{ minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.accentMuted }}>
+                <Title style={{ fontSize: 16, color: theme.colors.onAccent }}>Prøv Mandskabsfordele · Demo</Title>
               </Pressable>
               {loginError ? <Subtle>Kunne ikke afslutte tidligere log ud hos SynapsePortal. Kontrollér forbindelsen og prøv igen.</Subtle> : null}
           </Card>

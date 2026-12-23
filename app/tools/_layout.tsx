@@ -79,13 +79,14 @@ export default function ToolsLayout() {
     Platform.OS === "web" ? (isCompact ? 56 : 60) : HEADER_BAR_HEIGHT;
   const topOffset = statusBarH + headerBarHeight;
   const title = useMemo(() => {
+    if (pathname === "/tools/crew-perks") return lang === "da" ? "Mandskabsfordele" : "Crew perks";
     const key = TITLE_KEYS[pathname];
     if (key) return t(key);
     const slug = pathname.split("/").filter(Boolean).at(-1) ?? "";
     return slug
       .replaceAll("-", " ")
       .replace(/\b\w/g, (letter) => letter.toUpperCase());
-  }, [pathname, t]);
+  }, [pathname, t, lang]);
   const favourite = isFavourite(pathname);
   const canFavourite = FAVOURITABLE_TOOLS.some(
     (tool) => tool.path === pathname,

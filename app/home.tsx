@@ -318,6 +318,15 @@ export default function Home() {
         </View>
       ) : null}
       {tab === "home" ? <TextInput testID="home-tool-search" accessibilityLabel={settings.language === "da" ? "Søg værktøjer" : "Search tools"} placeholder={settings.language === "da" ? "Søg værktøjer…" : "Search tools…"} placeholderTextColor={theme.colors.mutedText} value={query} onChangeText={setQuery} autoCorrect={false} style={{ minHeight: 46, borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: 12, paddingHorizontal: 12, color: theme.colors.text, backgroundColor: theme.colors.cardElevated }} /> : null}
+      {tab === "home" && !query.trim() && (
+        <NavigationCard
+          testID="crew-perks-preview"
+          leadingIcon={<Text style={{ color: theme.colors.headingAccent, fontSize: 22, fontWeight: "800" }}>%</Text>}
+          title={settings.language === "da" ? "Mandskabsfordele" : "Crew perks"}
+          description={settings.language === "da" ? "Demo · Rabat på mad og drikke" : "Demo · Food and drink discounts"}
+          onPress={() => router.push("/tools/crew-perks")}
+        />
+      )}
       {(tab === "favourites" || (tab === "home" && favouriteTools.length > 0 && !query.trim())) ? (
         <>
           <HomeSectionHeader

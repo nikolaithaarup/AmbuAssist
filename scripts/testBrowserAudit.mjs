@@ -159,6 +159,18 @@ async function run() {
       if (demo) {
         await page.getByTestId("crew-perks-preview").click();
         await page.waitForURL(/\/tools\/crew-perks$/);
+        // The navigator paints a light default screen over the outer app gradient.
+        // Check the nearest painted ancestor on each route, including direct entry.
+        const assertToolBackground = async (screen) => {
+          const color = await screen.evaluate((node) => {
+            for (let parent = node; parent; parent = parent.parentElement) {
+              const background = getComputedStyle(parent).backgroundColor;
+              if (background !== "rgba(0, 0, 0, 0)") return background;
+            }
+          });
+          assert.equal(color, "rgb(16, 19, 15)", "Expected the shared AmbuAssist background");
+        };
+        await assertToolBackground(page.getByTestId("perks-list"));
         await page.getByTestId("demo-kaffevagt").click();
         await page.getByTestId("perks-detail").getByText(/gyldige medarbejder-ID/).waitFor();
         await page.getByRole("button", { name: "Rigshospitalet", exact: true }).click();
@@ -167,6 +179,7 @@ async function run() {
         const shared = await context.newPage();
         await shared.goto(page.url());
         await shared.getByTestId("perks-detail").getByText(/Kom i uniform/).waitFor({ timeout: 10000 });
+        await assertToolBackground(shared.getByTestId("perks-detail"));
         await shared.close();
         await page.getByRole("button", { name: "Back", exact: true }).click();
         await page.waitForURL(/\/tools\/crew-perks$/);

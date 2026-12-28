@@ -11,7 +11,8 @@ import {
 } from "react-native";
 import { usePressFeedback } from "../../ui/motion";
 import { HomeIcon } from "../../ui/HomeNavigation";
-import { Input, Screen } from "../../ui/Ui";
+import { ToolSectionLabel } from "../../ui/ToolSurface";
+import { Input, Screen, Subtle } from "../../ui/Ui";
 import { theme } from "../../ui/theme";
 import { useCatalogue } from "./catalogue";
 import {
@@ -31,6 +32,7 @@ type ListProps = {
   lang: Language;
   demo: boolean;
   standalone?: boolean;
+  footer?: React.ReactNode;
   onOpen: (branchId: string) => void;
 };
 
@@ -54,8 +56,26 @@ function ShopCard({
     distance === undefined
       ? ""
       : (distance < 0.1 ? "< 0,1" : distance.toFixed(1)).replace(/[.,]/, lang === "da" ? "," : ".") + " km";
-  const places = shop.branches.length > 1 ? " +" + (shop.branches.length - 1) : "";
-  const label = [demo && "DEMO", shop.name, category, location + places, km && "· " + km, branch.offer]
+  const claim = branch.claimHint ?? branch.instructions;
+  // A different branch can have a different discount or proof requirement.
+  const other = item.matches[1];
+  const sharedOffer =
+    item.matches.length === 2 &&
+    !km &&
+    other.area !== branch.area &&
+    other.offer === branch.offer &&
+    other.instructions === branch.instructions &&
+    other.purchase === branch.purchase &&
+    other.scope === branch.scope &&
+    other.restrictions === branch.restrictions &&
+    other.startsOn === branch.startsOn &&
+    other.endsOn === branch.endsOn;
+  const places = sharedOffer
+    ? " · " + areaName(other.area, lang)
+    : item.matches.length > 1
+      ? " (+" + (item.matches.length - 1) + ")"
+      : "";
+  const label = [demo && "DEMO", shop.name, category, location + places, km && "· " + km, branch.offer, claim]
     .filter(Boolean)
     .join(" ");
   return (
@@ -72,11 +92,11 @@ function ShopCard({
         onHoverIn={() => setHover(true)}
         onHoverOut={() => setHover(false)}
         style={({ pressed }) => [
-          local.card,
-          compact && { padding: 9, gap: 9 },
+          local.shopRow,
+          compact && { gap: theme.spacing.sm },
           (focus || hover || pressed) && {
-            backgroundColor: c.interactive,
-            borderColor: focus ? c.headingAccent : c.accentMuted,
+            backgroundColor: c.pressed,
+            borderBottomColor: focus ? c.headingAccent : c.accentMuted,
           },
         ]}
       >
@@ -85,22 +105,19 @@ function ShopCard({
           shopId={shop.id}
           branchId={branch.id}
           category={shop.categories[0]}
-          size={compact ? 72 : 88}
+          size={compact ? 70 : 84}
           demo={demo}
           lang={lang}
         />
-        <View style={[s.fill, { gap: 3 }]}>
+        <View style={[s.fill, { gap: 2 }]}>
           <Text style={s.name}>{shop.name}</Text>
-          <Text style={s.small}>{category}</Text>
-          <View style={[s.row, { gap: 4, flexWrap: "wrap" }]}>
-            <HomeIcon name="pin" size={14} color={c.mutedText} />
-            <Text style={[s.small, { flexShrink: 1 }]}>
-              {location}
-              {places}
-            </Text>
-            {!!km && <Text style={[s.small, { color: c.accentMuted, fontWeight: "700" }]}>· {km}</Text>}
-          </View>
+          <Text style={s.small}>
+            {category} · {location}
+            {places}
+            {!!km && <Text style={local.distance}> · {km}</Text>}
+          </Text>
           <Text style={local.offer}>{branch.offer}</Text>
+          <Text style={s.small}>{claim}</Text>
         </View>
         <Text aria-hidden style={{ color: c.accentMuted, fontSize: 23 }}>
           ›
@@ -110,7 +127,7 @@ function ShopCard({
   );
 }
 
-export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps) {
+export default function CrewPerks({ lang, demo, standalone, onOpen, footer }: ListProps) {
   const shops = useCatalogue(lang, demo);
   const points = useMemo(
     () =>
@@ -129,6 +146,7 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
   const [width, setWidth] = useState(0);
   const { fontScale } = useWindowDimensions();
   const wide = width >= 720 * Math.max(fontScale, 1);
+  const compact = width < 330 * Math.max(fontScale, 1);
   const da = lang === "da";
   const tr = (danish: string, english: string) => (da ? danish : english);
   const places = findPlaces(shops, { query, area, category }, distances);
@@ -170,13 +188,14 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
   const filter = (kind: "category" | "area", name: string, title: string, active: boolean) => (
     <Control
       label={name + ", " + title}
-      style={s.fill}
+      plain
+      style={{ flex: 1, minWidth: 0, paddingHorizontal: 6 }}
       expanded={menu === kind}
       selected={active}
       onPress={() => setMenu(menu === kind ? null : kind)}
     >
-      <HomeIcon name={kind === "area" ? "pin" : "grid"} size={17} />
-      <Text style={[s.label, s.fill]}>{title}</Text>
+      {!compact && <HomeIcon name={kind === "area" ? "pin" : "grid"} size={17} />}
+      <Text style={[s.label, { flexShrink: 1 }]}>{title}</Text>
       <HomeIcon name={menu === kind ? "up" : "down"} size={16} />
     </Control>
   );
@@ -189,6 +208,7 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
           ["all", tr("Alle", "All")],
           ...Object.keys(categories).map((key) => [key, categoryName(key as Category, lang)]),
         ];
+  const branchCount = places.reduce((sum, item) => sum + item.matches.length, 0);
   const columns = wide ? 2 : 1;
   const rows = [];
   for (let i = 0; i < places.length; i += columns) rows.push(places.slice(i, i + columns));
@@ -203,28 +223,21 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
         contentContainerStyle={local.list}
         showsVerticalScrollIndicator={false}
       >
-        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ gap: 10 }}>
+        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ gap: theme.spacing.xs }}>
           {standalone && (
-            <Text
-              accessibilityRole="header"
-              aria-level={1}
-              style={[s.title, wide && { fontSize: 28, lineHeight: 34 }]}
-            >
+            <Text accessibilityRole="header" aria-level={1} style={s.title}>
               {tr("Mandskabsfordele", "Crew perks")}
             </Text>
           )}
           {demo && (
             <View style={s.row}>
               <Text style={s.mark}>DEMO</Text>
-              <Text style={[s.small, s.fill]}>
-                {tr(
-                  "Fiktive steder og tilbud. Kan ikke indløses.",
-                  "Fictional places and offers. Cannot be redeemed.",
-                )}
-              </Text>
+              <Subtle style={s.fill}>
+                {tr("Fiktive tilbud. Kan ikke indløses.", "Fictional offers. Cannot be redeemed.")}
+              </Subtle>
             </View>
           )}
-          <View style={wide ? s.row : { gap: 8 }}>
+          <View style={wide ? [s.row, { gap: theme.spacing.lg }] : { gap: 2 }}>
             <View style={[s.row, wide && s.fill]}>
               <View style={[s.fill, { justifyContent: "center" }]}>
                 <View pointerEvents="none" style={{ position: "absolute", left: 12, zIndex: 1 }}>
@@ -246,7 +259,7 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
                   style={{
                     paddingLeft: 38,
                     paddingRight: query ? 43 : 8,
-                    minHeight: 46,
+                    minHeight: 44,
                     paddingVertical: 10,
                   }}
                 />
@@ -262,6 +275,8 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
                 )}
               </View>
               <Control
+                plain
+                style={{ paddingHorizontal: theme.spacing.sm }}
                 label={nearLabel}
                 selected={near}
                 onPress={() => {
@@ -271,10 +286,10 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
                 }}
               >
                 <HomeIcon name="near" size={17} />
-                <Text style={s.label}>{nearLabel}</Text>
+                <Text style={s.link}>{nearLabel}</Text>
               </Control>
             </View>
-            <View style={[s.row, wide && { flex: 1.08 }]}>
+            <View style={[s.row, wide && { flex: 1 }]}>
               {filter(
                 "category",
                 tr("Kategori", "Category"),
@@ -326,11 +341,17 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
             </Text>
           )}
         </View>
-        <View style={[s.row, { minHeight: 34 }]}>
-          <Text accessibilityLiveRegion="polite" style={[s.label, s.fill, { color: c.mutedText }]}>
-            {places.length} {places.length === 1 ? tr("sted", "place") : tr("steder", "places")}
-            {status === "ready" && tr(" · Nærmest først", " · Nearest first")}
-          </Text>
+        <View style={[s.row, { minHeight: 34, marginTop: wide ? 10 : 2 }]}>
+          <HomeIcon name="tag" size={18} color={c.headingAccent} />
+          <View style={s.fill} accessibilityLiveRegion="polite">
+            <ToolSectionLabel>
+              {places.length} {places.length === 1 ? tr("sted", "place") : tr("steder", "places")}
+              {branchCount > places.length &&
+                (!demo || (!compact && status !== "ready" && !filtered)) &&
+                " · " + branchCount + tr(" afdelinger", " branches")}
+              {status === "ready" && tr(" · Nærmest først", " · Nearest first")}
+            </ToolSectionLabel>
+          </View>
           {filtered && places.length > 0 && (
             <Control plain label={resetLabel} onPress={reset}>
               <Text style={s.link}>{resetLabel}</Text>
@@ -356,14 +377,14 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
           </View>
         )}
         {rows.map((row) => (
-          <View key={row[0].shop.id} style={{ flexDirection: "row", gap: 12 }}>
+          <View key={row[0].shop.id} style={{ flexDirection: "row", gap: theme.spacing.xxl }}>
             {row.map((item) => (
               <ShopCard
                 key={item.shop.id}
                 item={item}
                 demo={demo}
                 lang={lang}
-                compact={width < 346}
+                compact={compact}
                 onOpen={onOpen}
               />
             ))}
@@ -375,24 +396,24 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
             {tr("Illustrationsbilleder", "Illustrative images")}
           </Text>
         )}
-        <Contact lang={lang} />
+        {footer ?? <Contact lang={lang} />}
       </ScrollView>
     </Screen>
   );
 }
 
 const local = StyleSheet.create({
-  list: { width: "100%", maxWidth: 980, alignSelf: "center", gap: 9, paddingBottom: 18 },
-  card: {
+  list: { width: "100%", maxWidth: 1080, alignSelf: "center", paddingBottom: theme.spacing.lg },
+  shopRow: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 13,
-    padding: 12,
-    backgroundColor: c.cardElevated,
-    borderWidth: 1,
-    borderColor: c.cardBorder,
-    borderRadius: theme.radii.card,
+    gap: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: 2,
+    borderBottomWidth: 1,
+    borderBottomColor: c.divider,
   },
-  offer: { color: c.headingAccent, fontSize: 16, lineHeight: 20, fontWeight: "700", marginTop: 1 },
+  distance: { color: c.accentMuted, fontWeight: "700" },
+  offer: { color: c.headingAccent, fontSize: 17, lineHeight: 22, fontWeight: "800", letterSpacing: -0.2 },
 });

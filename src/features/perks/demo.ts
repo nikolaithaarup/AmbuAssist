@@ -13,19 +13,25 @@ export function demoBusinesses(lang: Language): Business[] {
   });
   const counter = tr("Privat køb i butikken", "Private in-store purchase");
   const takeaway = tr("Privat køb til afhentning", "Private purchase for collection");
-  const staffId = tr(
-    "Vis dit gyldige medarbejder-ID, når du bestiller.",
-    "Show a valid employee ID when ordering.",
-  );
-  const uniform = tr(
-    "Kom i uniform, og bed om rabatten, før du betaler.",
-    "Wear your uniform and ask for the discount before paying.",
-  );
+  const staffId = {
+    claimHint: tr("Vis medarbejder-ID", "Show employee ID"),
+    instructions: tr(
+      "Vis dit gyldige medarbejder-ID, når du bestiller.",
+      "Show a valid employee ID when ordering.",
+    ),
+  };
+  const uniform = {
+    claimHint: tr("Kom i uniform", "Wear your uniform"),
+    instructions: tr(
+      "Kom i uniform, og bed om rabatten, før du betaler.",
+      "Wear your uniform and ask for the discount before paying.",
+    ),
+  };
   const coffee: Branch = {
     ...place("ballerup", "Vagtstrøget 4, 2750 Ballerup", 55.731, 12.36),
     offer: tr("20 % på varme drikke", "20% off hot drinks"),
     scope: tr("Kaffe, te og varm kakao i alle størrelser.", "Coffee, tea and hot chocolate in all sizes."),
-    instructions: staffId,
+    ...staffId,
     purchase: counter,
     restrictions: tr("Gælder ikke menuer eller andre tilbud.", "Excludes meal deals and special offers."),
     hours: tr("Man–fre 06–18 · Lør–søn 08–16", "Mon–Fri 06–18 · Sat–Sun 08–16"),
@@ -45,7 +51,7 @@ export function demoBusinesses(lang: Language): Business[] {
             "Save DKK 10 on a large filter coffee to go.",
           ),
           purchase: takeaway,
-          instructions: uniform,
+          ...uniform,
           startsOn: "2026-12-01",
           endsOn: "2027-12-31",
           hours: tr("Alle dage 07–20", "Daily 07–20"),
@@ -65,7 +71,7 @@ export function demoBusinesses(lang: Language): Business[] {
             "A kebab, chicken or falafel wrap with fries and a small soft drink.",
           ),
           purchase: takeaway,
-          instructions: uniform,
+          ...uniform,
           restrictions: tr("Kun ved bestilling i butikken.", "Order in store only."),
         },
       ],
@@ -82,7 +88,7 @@ export function demoBusinesses(lang: Language): Business[] {
             "Alle pizzaer i almindelig størrelse. Drikkevarer og ekstra fyld er undtaget.",
             "All regular pizzas. Drinks and extra toppings excluded.",
           ),
-          instructions: staffId,
+          ...staffId,
           purchase: takeaway,
           hours: tr("Tir–søn 16–02", "Tue–Sun 16–02"),
         },
@@ -100,7 +106,7 @@ export function demoBusinesses(lang: Language): Business[] {
             "Alle burgere, også vegetar. Tilbehør koster fuld pris.",
             "All burgers including vegetarian. Sides are full price.",
           ),
-          instructions: uniform,
+          ...uniform,
           purchase: counter,
         },
       ],
@@ -117,7 +123,7 @@ export function demoBusinesses(lang: Language): Business[] {
             "Få en klassisk croissant, når du køber en stor kaffe.",
             "Get a classic croissant with a large coffee.",
           ),
-          instructions: staffId,
+          ...staffId,
           purchase: counter,
           restrictions: tr("Én pr. person pr. dag.", "One per person per day."),
         },
@@ -135,7 +141,7 @@ export function demoBusinesses(lang: Language): Business[] {
             "Frokostkortet på hverdage kl. 11–14. Drikkevarer er undtaget.",
             "Lunch menu on weekdays 11–14. Drinks excluded.",
           ),
-          instructions: staffId,
+          ...staffId,
           purchase: tr("Privat køb i restauranten", "Private dine-in purchase"),
         },
       ],
@@ -149,7 +155,7 @@ export function demoBusinesses(lang: Language): Business[] {
           ...place("amager", "Skiftepassagen 5, 2300 København S", 55.652, 12.61),
           offer: tr("10 % på salater", "10% off salads"),
           scope: tr("Alle færdige salater i køledisken.", "All ready-made chilled salads."),
-          instructions: uniform,
+          ...uniform,
           purchase: takeaway,
         },
       ],
@@ -166,7 +172,7 @@ export function demoBusinesses(lang: Language): Business[] {
             "En lille vand eller sodavand med pizza- eller kebabmenu.",
             "Small water or soft drink with a pizza or kebab meal.",
           ),
-          instructions: staffId,
+          ...staffId,
           purchase: counter,
         },
       ],

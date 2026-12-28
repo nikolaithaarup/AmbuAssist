@@ -65,6 +65,12 @@ export async function checkCrewPerks(browser, origin) {
           .count(),
         8,
       );
+      assert.match(await card.innerText(), /Vis medarbejder-ID/);
+      const next = await page.getByTestId("demo-pita").boundingBox();
+      const first = await card.boundingBox();
+      assert.ok(first && next);
+      const list = await page.getByTestId("perks-list").boundingBox();
+      assert.equal(first.y === next.y, list.width >= 720, "Only wide lists should use two columns");
       await button("Kategori, Alle kategorier").click();
       await button("Dürüm & kebab").click();
       await search.fill("durum avedoere");
@@ -75,6 +81,8 @@ export async function checkCrewPerks(browser, origin) {
       await button("Område, Alle områder").click();
       await button("Rigshospitalet").click();
       assert.match(await card.innerText(), /10 kr/);
+      assert.match(await card.innerText(), /Kom i uniform/);
+      assert.doesNotMatch(await card.innerText(), /medarbejder-ID/);
       assert.equal(await page.evaluate(() => window.positionRequests), 0);
       await card.focus();
       await page.keyboard.press("Enter");
@@ -86,6 +94,12 @@ export async function checkCrewPerks(browser, origin) {
       await page.waitForURL((url) => url.searchParams.get("id") === "demo-branch-ballerup");
       assert.doesNotMatch(await detail.innerText(), /Kom i uniform/);
       assert.match(await detail.innerText(), /Kan ikke indløses/);
+      const terms = detail.getByTestId("collapsible-trigger");
+      assert.equal(await terms.getAttribute("aria-expanded"), "false");
+      await terms.click();
+      assert.equal(await terms.getAttribute("aria-expanded"), "true");
+      await detail.getByText(/Senest bekræftet/).waitFor();
+      await terms.click();
       await button("Vis området på kort").click();
       await button("Apple Maps").waitFor();
       await button("QR-eksempel · DEMO").click();

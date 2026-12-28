@@ -98,6 +98,8 @@ export function isActive(branch: z.infer<typeof record>, today: string) {
 }
 
 export type Branch = Omit<z.infer<typeof terms>, "point"> & {
+  // Optional short, explicitly worded summary. Never infer proof from the offer text.
+  claimHint?: string;
   point?: { latitude: number; longitude: number; verified: boolean };
 };
 export type Business = Omit<z.infer<typeof business>, "branches"> & { branches: Branch[] };
@@ -162,7 +164,7 @@ export function findPlaces(shops: Business[], filters: Filters, distances: Reado
       });
       const km = (branch: Branch) => distances.get(branch.id) ?? Infinity;
       const branch = matches.sort((a, b) => km(a) - km(b))[0];
-      return branch ? [{ shop, branch, distance: distances.get(branch.id) }] : [];
+      return branch ? [{ shop, branch, matches, distance: distances.get(branch.id) }] : [];
     })
     .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
 }

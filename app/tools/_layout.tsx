@@ -191,7 +191,7 @@ export default function ToolsLayout() {
             numberOfLines={3}
             style={{
               color: theme.colors.text,
-              fontSize: 17,
+              fontSize: title === "Mandskabsfordele" ? 15 : 17,
               lineHeight: 22,
               fontWeight: "800",
             }}

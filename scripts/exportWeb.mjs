@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync, copyFileSync, cpSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync, cpSync } from "node:fs";
 import { resolve } from "node:path";
 
 function resolveBuildId() {
@@ -37,6 +37,21 @@ if (process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW === "1") {
   const ocr = spawnSync(process.execPath, [resolve("scripts", "prepareVgasOcr.mjs")], { stdio: "inherit" });
   if (ocr.error) throw ocr.error;
   if (ocr.status !== 0) process.exit(ocr.status ?? 1);
+}
+
+// Never expose a signed-out presenter on production or unrelated Vercel branches.
+if (process.env.VERCEL_ENV) {
+  process.env.EXPO_PUBLIC_CREW_PERKS_DEMO =
+    process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "preview/crew-perks" ? "1" : "0";
+} else if (process.env.GITHUB_ACTIONS === "true" && process.env.GITHUB_REF_NAME === "preview/crew-perks") {
+  process.env.EXPO_PUBLIC_CREW_PERKS_DEMO = "1";
+}
+
+if (process.env.EXPO_PUBLIC_CREW_PERKS_DEMO === "1") {
+  const catalogue = JSON.parse(readFileSync(resolve("src/features/perks/published.json"), "utf8"));
+  if (!Array.isArray(catalogue) || catalogue.length) {
+    throw new Error("Keep published.json empty in a fictional crew perks preview.");
+  }
 }
 
 const buildId = resolveBuildId();

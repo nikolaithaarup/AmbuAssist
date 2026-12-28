@@ -1,123 +1,390 @@
-import { useState } from "react";
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useT } from "../../i18n/useT";
-import { Screen } from "../../ui/Ui";
+import { useMemo, useState } from "react";
+import {
+  Animated,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { usePressFeedback } from "../../ui/motion";
+import { HomeIcon } from "../../ui/HomeNavigation";
+import { Input, Screen } from "../../ui/Ui";
 import { theme } from "../../ui/theme";
+import { useCatalogue } from "./catalogue";
+import {
+  areaName,
+  areas,
+  categories,
+  categoryName,
+  findPlaces,
+  type Area,
+  type Category,
+  type Language,
+} from "./directory";
+import { Artwork, Contact, Control, c, styles as s } from "./PerkControls";
+import { useNearby } from "./nearby";
 
-// Static QR payload: "AmbuAssist DEMO - Ingen gyldig rabat".
-const qr = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAN4AAADeAQAAAAB6HIMaAAABoklEQVR4nO2Ywa3bQAxEn8wF/nHVQUrh78AlBelsVUoKMLA6GqAwOazsOMF3/r+JAUxIB2kuo8FwyNUkntZ2eo7BC3yBx4FIw7luatax7uoAJkU6tifAJHW26fs2+3Wm4PsnpGNbANbZLmid7TLDopUJP4rQl0EPvFR9DB5B6B/gNC/bTKzvWQh9UAWgihWLxUQR5YIGkI7tQyb0+wVJMwHdao8vNbu9ycl29Bd4gKkBppZS2xNgHdOPuL0ytet8KKHnJUnd1TE1qd0nWkptkRS4pKiK2tShtqhKy5YqcGqjNpOSZ0LgJpl0bzEpp7Zl3LGeWc/bRBQCyuV8FKFPtbWOqQVjXfTdwBm1RbsBXH3krayTeToMMQMPoGrMspS+3TNB3alNGrHQLDFbdY/aftsVMvuWOlYadnnz7gkPO5h094Al7jJgZAJA1VgS0mpr2rvMuo9Hak5tH8+852uhxLJNACUSzrK/weuM1OznexZCf9b9jANILfAYEZHRCSeAqgDwbeat89aX7ZviSEJP6+HMyxhkjG0ho7bT62/zC/wPwV9FroPy+S3rbAAAAABJRU5ErkJggg==";
-const c = theme.colors;
+type ListProps = {
+  lang: Language;
+  demo: boolean;
+  standalone?: boolean;
+  onOpen: (branchId: string) => void;
+};
 
-export default function CrewPerks() {
-  const { lang } = useT();
-  const tr = (da: string, en: string) => lang === "da" ? da : en;
-  const filters = [tr("Alle", "All"), tr("Mad", "Food"), tr("Drikke", "Drinks"), tr("Bageri", "Bakery")];
-  const places = [
-    {
-      name: "Kaffevagt 42", icon: "☕", tint: "#FFDAAB", category: 2,
-      location: "0,4 km · Østerbro", hours: "06–20",
-      offer: tr("20 % på alle varme drikke", "20% off all hot drinks"),
-      method: tr("QR-kode", "QR code"), kind: "qr",
-      instruction: tr("Lad personalet scanne koden inden betaling.", "Ask staff to scan the code before you pay."),
-    },
-    {
-      name: "Pitabrødristeren", icon: "🥙", tint: "#BDE2BE", category: 1,
-      location: "1,2 km · Nørrebro", hours: "11–23",
-      offer: tr("15 kr. i rabat på en pitamenu", "Save DKK 15 on a pita meal"),
-      method: tr("Uniform eller ID", "Uniform or ID"), kind: "id",
-      instruction: tr("Bed om mandskabsrabat, når du bestiller. Er du ikke i uniform, så vis dit tjeneste-ID.", "Ask for the crew discount when ordering. If out of uniform, show your staff ID."),
-    },
-    {
-      name: "Dej & Døgnvagt", icon: "🥐", tint: "#F6D0BC", category: 3,
-      location: "2,6 km · Nordhavn", hours: "05–17",
-      offer: tr("Gratis croissant ved køb af kaffe", "Free croissant with coffee"),
-      method: tr("Vis symbol", "Show symbol"), kind: "symbol",
-      instruction: tr("Vis stjernen ved kassen. Gælder én croissant pr. person.", "Show the star at checkout. One croissant per person."),
-    },
-    {
-      name: "Natbid 07", icon: "🍕", tint: "#D3D7FF", category: 1,
-      location: "3,8 km · Frederiksberg", hours: "16–02",
-      offer: tr("10 % på pizza til afhentning", "10% off takeaway pizza"),
-      method: tr("Rabatkode", "Discount code"), kind: "code",
-      instruction: tr("Oplys koden, når du bestiller telefonisk. Gælder kun ved afhentning.", "Give the code when ordering by phone. Collection only."),
-    },
-  ];
-  const [filter, setFilter] = useState(0);
-  const [selected, select] = useState<typeof places[number] | null>(null);
-  const close = () => select(null);
+function ShopCard({
+  item,
+  demo,
+  lang,
+  onOpen,
+  compact,
+}: ListProps & {
+  item: ReturnType<typeof findPlaces>[number];
+  compact: boolean;
+}) {
+  const { shop, branch, distance } = item;
+  const [focus, setFocus] = useState(false);
+  const [hover, setHover] = useState(false);
+  const feedback = usePressFeedback(0.985);
+  const location = areaName(branch.area, lang);
+  const category = categoryName(shop.categories[0], lang);
+  const km =
+    distance === undefined
+      ? ""
+      : (distance < 0.1 ? "< 0,1" : distance.toFixed(1)).replace(/[.,]/, lang === "da" ? "," : ".") + " km";
+  const places = shop.branches.length > 1 ? " +" + (shop.branches.length - 1) : "";
+  const label = [demo && "DEMO", shop.name, category, location + places, km && "· " + km, branch.offer]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <Screen>
-      <ScrollView contentContainerStyle={s.list}>
-        <Text style={s.label}>{tr("MAD OG DRIKKE", "FOOD & DRINK")}</Text>
-        <Text accessibilityRole="header" style={s.heading}>{tr("I nærheden", "Nearby")}</Text>
-        <Text style={s.meta}>{tr("Demo · Alle steder, afstande og tilbud er fiktive.", "Demo · All venues, distances and offers are fictional.")}</Text>
-        <View style={s.filters}>
-          {filters.map((name, i) => (
-            <Pressable key={name} accessibilityRole="button" accessibilityState={{ selected: filter === i }}
-              onPress={() => setFilter(i)} style={[s.chip, filter === i && s.active]}>
-              <Text style={[s.bold, filter === i && s.dark]}>{name}</Text>
-            </Pressable>
-          ))}
+    <Animated.View style={[{ flex: 1 }, feedback.animatedStyle]}>
+      <Pressable
+        onPress={() => onOpen(branch.id)}
+        testID={shop.id}
+        accessibilityLabel={Platform.OS === "web" ? undefined : label}
+        accessibilityRole="button"
+        onPressIn={feedback.onPressIn}
+        onPressOut={feedback.onPressOut}
+        onFocus={() => setFocus(true)}
+        onBlur={() => setFocus(false)}
+        onHoverIn={() => setHover(true)}
+        onHoverOut={() => setHover(false)}
+        style={({ pressed }) => [
+          local.card,
+          compact && { padding: 9, gap: 9 },
+          (focus || hover || pressed) && {
+            backgroundColor: c.interactive,
+            borderColor: focus ? c.headingAccent : c.accentMuted,
+          },
+        ]}
+      >
+        <Artwork category={shop.categories[0]} size={compact ? 72 : 88} demo={demo} />
+        <View style={[s.fill, { gap: 3 }]}>
+          <Text style={s.name}>{shop.name}</Text>
+          <Text style={s.small}>{category}</Text>
+          <View style={[s.row, { gap: 4, flexWrap: "wrap" }]}>
+            <HomeIcon name="pin" size={14} color={c.mutedText} />
+            <Text style={[s.small, { flexShrink: 1 }]}>
+              {location}
+              {places}
+            </Text>
+            {!!km && <Text style={[s.small, { color: c.accentMuted, fontWeight: "700" }]}>· {km}</Text>}
+          </View>
+          <Text style={local.offer}>{branch.offer}</Text>
         </View>
-        {places.filter(p => !filter || p.category === filter).map(p => (
-          <Pressable key={p.kind} accessibilityRole="button" onPress={() => select(p)}
-            style={({ pressed }) => [s.card, pressed && { backgroundColor: c.interactive }]}>
+        <Text aria-hidden style={{ color: c.accentMuted, fontSize: 23 }}>
+          ›
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps) {
+  const shops = useCatalogue(lang, demo);
+  const points = useMemo(
+    () =>
+      shops.flatMap((shop) =>
+        shop.branches.flatMap((b) =>
+          b.point && (demo || b.point.verified) ? [{ id: b.id, ...b.point }] : [],
+        ),
+      ),
+    [demo, shops],
+  );
+  const { status, distances, locate, clear } = useNearby(points);
+  const [query, setQuery] = useState("");
+  const [area, setArea] = useState<Area | "all">("all");
+  const [category, setCategory] = useState<Category | "all">("all");
+  const [menu, setMenu] = useState<"area" | "category" | null>(null);
+  const [width, setWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
+  const wide = width >= 720 * Math.max(fontScale, 1);
+  const da = lang === "da";
+  const tr = (danish: string, english: string) => (da ? danish : english);
+  const places = findPlaces(shops, { query, area, category }, distances);
+  const filtered = !!query || area !== "all" || category !== "all";
+  const near = status === "ready" || status === "locating";
+  const nearLabel = status === "locating" ? tr("Annuller", "Cancel") : tr("Nær mig", "Near me");
+  const notice = {
+    idle: "",
+    locating: tr("Finder din position én gang…", "Checking your location once…"),
+    ready: demo
+      ? tr(
+          "Ca. luftlinje til fiktive steder. Beregnet på din enhed.",
+          "Approximate straight-line distances to fictional places. Calculated on your device.",
+        )
+      : tr(
+          "Ca. afstand i luftlinje. Beregnet på din enhed.",
+          "Approximate straight-line distance. Calculated on your device.",
+        ),
+    denied: tr(
+      "Ingen adgang til position. Vælg et område i stedet.",
+      "Location permission denied. Choose an area instead.",
+    ),
+    inaccurate: tr(
+      "Positionen er for upræcis. Vælg et område, eller prøv igen.",
+      "Location is too imprecise. Choose an area or try again.",
+    ),
+    unavailable: tr(
+      "Afstand er ikke tilgængelig. Du kan stadig vælge et område.",
+      "Distance unavailable. You can still choose an area.",
+    ),
+  }[status];
+  const reset = () => {
+    setQuery("");
+    setArea("all");
+    setCategory("all");
+    setMenu(null);
+    clear();
+  };
+  const filter = (kind: "category" | "area", name: string, title: string, active: boolean) => (
+    <Control
+      label={name + ", " + title}
+      style={s.fill}
+      expanded={menu === kind}
+      selected={active}
+      onPress={() => setMenu(menu === kind ? null : kind)}
+    >
+      <HomeIcon name={kind === "area" ? "pin" : "grid"} size={17} />
+      <Text style={[s.label, s.fill]}>{title}</Text>
+      <HomeIcon name={menu === kind ? "up" : "down"} size={16} />
+    </Control>
+  );
+  const allCategories = tr("Alle kategorier", "All categories");
+  const allAreas = tr("Alle områder", "All areas");
+  const choices =
+    menu === "area"
+      ? [["all", allAreas], ...Object.keys(areas).map((key) => [key, areaName(key as Area, lang)])]
+      : [
+          ["all", tr("Alle", "All")],
+          ...Object.keys(categories).map((key) => [key, categoryName(key as Category, lang)]),
+        ];
+  const columns = wide ? 2 : 1;
+  const rows = [];
+  for (let i = 0; i < places.length; i += columns) rows.push(places.slice(i, i + columns));
+  const resetLabel = tr("Nulstil filtre", "Reset filters");
+
+  return (
+    <Screen style={{ paddingTop: standalone ? 4 : 12, paddingBottom: 0 }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        testID="perks-list"
+        contentContainerStyle={local.list}
+        showsVerticalScrollIndicator={false}
+      >
+        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ gap: 10 }}>
+          {standalone && (
+            <Text
+              accessibilityRole="header"
+              aria-level={1}
+              style={[s.title, wide && { fontSize: 28, lineHeight: 34 }]}
+            >
+              {tr("Mandskabsfordele", "Crew perks")}
+            </Text>
+          )}
+          {demo && (
             <View style={s.row}>
-              <View style={[s.icon, { backgroundColor: p.tint }]}><Text style={{ fontSize: 24 }}>{p.icon}</Text></View>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={s.name}>{p.name}</Text>
-                <Text style={s.meta}>{p.location} · {p.hours}</Text>
+              <Text style={s.mark}>DEMO</Text>
+              <Text style={[s.small, s.fill]}>
+                {tr(
+                  "Fiktive steder og tilbud. Kan ikke indløses.",
+                  "Fictional places and offers. Cannot be redeemed.",
+                )}
+              </Text>
+            </View>
+          )}
+          <View style={wide ? s.row : { gap: 8 }}>
+            <View style={[s.row, wide && s.fill]}>
+              <View style={[s.fill, { justifyContent: "center" }]}>
+                <View pointerEvents="none" style={{ position: "absolute", left: 12, zIndex: 1 }}>
+                  <HomeIcon name="search" size={19} color={c.mutedText} />
+                </View>
+                <Input
+                  value={query}
+                  onChangeText={setQuery}
+                  onFocus={() => setMenu(null)}
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  spellCheck={false}
+                  returnKeyType="search"
+                  accessibilityLabel={tr(
+                    "Søg efter sted, adresse eller kategori",
+                    "Search places, addresses or categories",
+                  )}
+                  placeholder={tr("Søg sted, vej…", "Search places…")}
+                  style={{
+                    paddingLeft: 38,
+                    paddingRight: query ? 43 : 8,
+                    minHeight: 46,
+                    paddingVertical: 10,
+                  }}
+                />
+                {!!query && (
+                  <Control
+                    plain
+                    label={tr("Ryd søgning", "Clear search")}
+                    onPress={() => setQuery("")}
+                    style={{ position: "absolute", right: 0 }}
+                  >
+                    <Text style={{ fontSize: 22, color: c.mutedText }}>×</Text>
+                  </Control>
+                )}
               </View>
+              <Control
+                label={nearLabel}
+                selected={near}
+                onPress={() => {
+                  setMenu(null);
+                  if (near) clear();
+                  else locate();
+                }}
+              >
+                <HomeIcon name="near" size={17} />
+                <Text style={s.label}>{nearLabel}</Text>
+              </Control>
             </View>
-            <Text style={[s.offer, { color: p.tint }]}>{p.offer}</Text>
-            <View style={s.footer}>
-              <Text style={s.meta}>{p.method}</Text>
-              <Text style={s.bold}>{tr("Vis rabat", "View offer")}  ›</Text>
+            <View style={[s.row, wide && { flex: 1.08 }]}>
+              {filter(
+                "category",
+                tr("Kategori", "Category"),
+                category === "all" ? allCategories : categoryName(category, lang),
+                category !== "all",
+              )}
+              {filter(
+                "area",
+                tr("Område", "Area"),
+                area === "all" ? allAreas : areaName(area, lang),
+                area !== "all",
+              )}
             </View>
-          </Pressable>
-        ))}
-      </ScrollView>
-      <Modal visible={!!selected} transparent animationType="fade" onRequestClose={close}>
-        <View style={s.overlay}>
-          {selected && <ScrollView style={s.ticket} contentContainerStyle={s.inner}>
-            <Text style={s.label}>AMBUASSIST  /  DEMO</Text>
-            <Text style={[s.heading, s.center]}>{selected.name}</Text>
-            <Text style={[s.offer, s.center, { color: selected.tint }]}>{selected.offer}</Text>
-            {selected.kind === "qr" && <Image accessibilityLabel="Demo QR" source={{ uri: qr }} style={{ width: 222, maxWidth: "100%", aspectRatio: 1 }} />}
-            {selected.kind === "symbol" && <Text style={{ fontSize: 92, color: c.headingAccent }}>★</Text>}
-            {selected.kind === "code" && <Text style={s.code}>DEMO10</Text>}
-            <Text style={s.bold}>{selected.method}</Text>
-            <Text style={[s.meta, s.center]}>{selected.instruction}</Text>
-            <Text style={[s.label, s.center]}>{tr("Kun demo · Kan ikke indløses", "Demo only · Cannot be redeemed")}</Text>
-            <Pressable accessibilityRole="button" onPress={close} style={[s.chip, s.active, { alignSelf: "stretch" }]}>
-              <Text style={[s.bold, s.dark]}>{tr("Luk", "Close")}</Text>
-            </Pressable>
-          </ScrollView>}
+          </View>
+          {menu && (
+            <View style={[s.panel, { flexDirection: "row", flexWrap: "wrap" }]}>
+              {choices.map(([id, name]) => {
+                const selected = id === (menu === "area" ? area : category);
+                return (
+                  <Control
+                    plain
+                    key={id}
+                    label={name}
+                    selected={selected}
+                    onPress={() => {
+                      if (menu === "area") setArea(id as Area | "all");
+                      else setCategory(id as Category | "all");
+                      setMenu(null);
+                    }}
+                    style={{
+                      flexBasis: wide ? "24%" : "48%",
+                      flexGrow: 1,
+                      justifyContent: "flex-start",
+                      paddingHorizontal: 9,
+                    }}
+                  >
+                    <Text style={[s.label, { flexShrink: 1 }]}>
+                      {name}
+                      {selected ? "  ✓" : ""}
+                    </Text>
+                  </Control>
+                );
+              })}
+            </View>
+          )}
+          {!!notice && (
+            <Text accessibilityLiveRegion="polite" style={s.small}>
+              {notice}
+            </Text>
+          )}
         </View>
-      </Modal>
+        <View style={[s.row, { minHeight: 34 }]}>
+          <Text accessibilityLiveRegion="polite" style={[s.label, s.fill, { color: c.mutedText }]}>
+            {places.length} {places.length === 1 ? tr("sted", "place") : tr("steder", "places")}
+            {status === "ready" && tr(" · Nærmest først", " · Nearest first")}
+          </Text>
+          {filtered && places.length > 0 && (
+            <Control plain label={resetLabel} onPress={reset}>
+              <Text style={s.link}>{resetLabel}</Text>
+            </Control>
+          )}
+          {(!filtered || wide) && (
+            <Text style={s.small}>{tr("Illustrationsbilleder", "Illustrative images")}</Text>
+          )}
+        </View>
+        {!places.length && (
+          <View style={{ alignItems: "center", gap: 12, paddingVertical: 24 }}>
+            <HomeIcon name="search" size={28} />
+            <Text style={s.name}>
+              {filtered
+                ? tr("Ingen steder matcher", "No matching places")
+                : tr("Ingen aktive tilbud endnu", "No active offers yet")}
+            </Text>
+            {filtered && (
+              <Control label={resetLabel} onPress={reset}>
+                <Text style={s.link}>{resetLabel}</Text>
+              </Control>
+            )}
+          </View>
+        )}
+        {rows.map((row) => (
+          <View key={row[0].shop.id} style={{ flexDirection: "row", gap: 12 }}>
+            {row.map((item) => (
+              <ShopCard
+                key={item.shop.id}
+                item={item}
+                demo={demo}
+                lang={lang}
+                compact={width < 346}
+                onOpen={onOpen}
+              />
+            ))}
+            {wide && row.length === 1 && <View style={s.fill} />}
+          </View>
+        ))}
+        {filtered && !wide && !!places.length && (
+          <Text style={[s.small, { textAlign: "center" }]}>
+            {tr("Illustrationsbilleder", "Illustrative images")}
+          </Text>
+        )}
+        <Contact lang={lang} />
+      </ScrollView>
     </Screen>
   );
 }
 
-const s = StyleSheet.create({
-  list: { width: "100%", maxWidth: 560, alignSelf: "center", gap: 10, paddingVertical: 16 },
-  heading: { color: c.text, fontSize: 27, fontWeight: "800" },
-  label: { color: c.headingAccent, fontWeight: "800", letterSpacing: 1, fontSize: 13 },
-  meta: { color: c.mutedText, fontSize: 14, lineHeight: 20 },
-  bold: { color: c.text, fontWeight: "700" },
-  dark: { color: c.onAccent },
-  filters: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginVertical: 4 },
-  chip: { borderRadius: 16, minHeight: 44, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", backgroundColor: c.interactive },
-  active: { backgroundColor: c.accentMuted },
-  card: { backgroundColor: c.cardElevated, padding: 16, gap: 12, borderWidth: 1, borderColor: c.cardBorder, borderRadius: 18 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  icon: { width: 46, height: 46, borderRadius: 14, justifyContent: "center", alignItems: "center" },
-  name: { color: c.text, fontWeight: "700", fontSize: 17 },
-  offer: { fontSize: 19, fontWeight: "800" },
-  footer: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8, paddingTop: 10, borderTopWidth: 1, borderColor: c.cardBorder },
-  overlay: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,0.76)", padding: 18 },
-  ticket: { flexGrow: 0, width: "100%", maxWidth: 400, maxHeight: "88%", borderRadius: 24, backgroundColor: c.topTone },
-  inner: { alignItems: "center", padding: 22, gap: 16 },
-  center: { textAlign: "center" },
-  code: { color: c.text, fontWeight: "800", fontSize: 32, letterSpacing: 4, padding: 14, backgroundColor: c.backgroundBase, borderRadius: 12 },
+const local = StyleSheet.create({
+  list: { width: "100%", maxWidth: 980, alignSelf: "center", gap: 9, paddingBottom: 18 },
+  card: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+    padding: 12,
+    backgroundColor: c.cardElevated,
+    borderWidth: 1,
+    borderColor: c.cardBorder,
+    borderRadius: theme.radii.card,
+  },
+  offer: { color: c.headingAccent, fontSize: 16, lineHeight: 20, fontWeight: "700", marginTop: 1 },
 });

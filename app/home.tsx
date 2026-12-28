@@ -1,3 +1,4 @@
+import { isDemo } from "../src/features/perks/mode";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -159,6 +160,7 @@ export default function Home() {
   const favouriteTools = orderedFavouriteTools(favourites, FAVOURITABLE_TOOLS);
   const [query, setQuery] = useState("");
   const [reordering, setReordering] = useState(false);
+  const showPerks = tab === "home" && "mandskabsfordele crew perks rabat mad kaffe food discount".includes(query.trim().toLowerCase());
   const visibleTools = query.trim() ? filterToolSearch(FAVOURITABLE_TOOLS, query, (tool) => t(tool.titleKey)) : HOME_TOOLS;
   const [labelWidths, setLabelWidths] = useState<Record<string, number>>({});
   const menuLabels = Array.from(new Set(
@@ -318,12 +320,12 @@ export default function Home() {
         </View>
       ) : null}
       {tab === "home" ? <TextInput testID="home-tool-search" accessibilityLabel={settings.language === "da" ? "Søg værktøjer" : "Search tools"} placeholder={settings.language === "da" ? "Søg værktøjer…" : "Search tools…"} placeholderTextColor={theme.colors.mutedText} value={query} onChangeText={setQuery} autoCorrect={false} style={{ minHeight: 46, borderWidth: 1, borderColor: theme.colors.cardBorder, borderRadius: 12, paddingHorizontal: 12, color: theme.colors.text, backgroundColor: theme.colors.cardElevated }} /> : null}
-      {tab === "home" && !query.trim() && (
+      {showPerks && (
         <NavigationCard
           testID="crew-perks-preview"
-          leadingIcon={<Text style={{ color: theme.colors.headingAccent, fontSize: 22, fontWeight: "800" }}>%</Text>}
-          title={settings.language === "da" ? "Mandskabsfordele" : "Crew perks"}
-          description={settings.language === "da" ? "Demo · Rabat på mad og drikke" : "Demo · Food and drink discounts"}
+          compact
+          leadingIcon={<HomeIcon name="tag" color={theme.colors.headingAccent} />}
+          title={(settings.language === "da" ? "Mandskabsfordele" : "Crew perks") + (isDemo ? " · DEMO" : "")}
           onPress={() => router.push("/tools/crew-perks")}
         />
       )}
@@ -339,7 +341,7 @@ export default function Home() {
         </>
       ) : null}
 
-      {tab === "home" && <><HomeSectionHeader
+      {tab === "home" && (!showPerks || visibleTools.length > 0) && <><HomeSectionHeader
         title={settings.language === "da" ? "Værktøjer" : "Tools"}
         count={visibleTools.length}
       />

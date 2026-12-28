@@ -9,3 +9,7 @@
 dist/
 node_modules/
 *.log
+
+# Offline crew agreement editor and private working copies
+Mandskabsfordele*.html
+Mandskabsfordele-privat*.json

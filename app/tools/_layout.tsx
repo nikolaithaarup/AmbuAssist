@@ -79,7 +79,7 @@ export default function ToolsLayout() {
     Platform.OS === "web" ? (isCompact ? 56 : 60) : HEADER_BAR_HEIGHT;
   const topOffset = statusBarH + headerBarHeight;
   const title = useMemo(() => {
-    if (pathname === "/tools/crew-perks") return lang === "da" ? "Mandskabsfordele" : "Crew perks";
+    if (pathname === "/tools/crew-perks" || pathname === "/tools/crew-perk") return lang === "da" ? "Mandskabsfordele" : "Crew perks";
     const key = TITLE_KEYS[pathname];
     if (key) return t(key);
     const slug = pathname.split("/").filter(Boolean).at(-1) ?? "";
@@ -108,7 +108,10 @@ export default function ToolsLayout() {
       Platform.OS,
       pathname,
       () =>
-        runWebRouteTransition("back", () => navigateBackOrFallback(router)),
+        runWebRouteTransition("back", () => {
+          if (pathname === "/tools/crew-perk" && !router.canGoBack()) router.replace("/tools/crew-perks");
+          else navigateBackOrFallback(router);
+        }),
     );
   };
 

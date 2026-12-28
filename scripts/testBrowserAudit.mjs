@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import { chromium } from "playwright";
+import { checkCrewPerks } from "./testCrewPerks.mjs";
 
 const root = resolve("dist");
 const origin = "http://127.0.0.1:4173";
@@ -100,6 +101,8 @@ async function run() {
   await new Promise((ok, reject) => { server.once("error", reject); server.listen(4173, "127.0.0.1", ok); });
   const browser = await chromium.launch({ headless: true });
   try {
+    const demo = (await readFile(resolve(root, "crew-demo.html"), "utf8")).includes('data-testid="perks-list"');
+    if (demo) await checkCrewPerks(browser, origin);
     await checkWatchQr(browser);
     for (const viewport of [{ width: 320, height: 640 }, { width: 430, height: 780 }, { width: 1280, height: 800 }]) {
       const context = await browser.newContext({ viewport, serviceWorkers: "block" });
@@ -153,6 +156,18 @@ async function run() {
         await assertVisibleInViewport(nav, {width:page.viewportSize().width,height:page.viewportSize().height});
       };
       await assertDocked();
+      if (demo) {
+        await page.getByTestId("crew-perks-preview").click();
+        await page.waitForURL(/\/tools\/crew-perks$/);
+        await page.getByTestId("demo-kaffevagt").click();
+        await page.getByTestId("perks-detail").getByText(/gyldige medarbejder-ID/).waitFor();
+        await page.getByRole("button", { name: "Back", exact: true }).click();
+        await page.waitForURL(/\/tools\/crew-perks$/);
+        await page.getByTestId("demo-kaffevagt").waitFor();
+        await page.getByRole("button", { name: "Back", exact: true }).click();
+        await page.waitForURL(/\/home$/);
+        await assertDocked();
+      }
       // Emulate an iPhone home-indicator inset without requiring a physical iOS device.
       await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom","34px"));
       await assertDocked(34);

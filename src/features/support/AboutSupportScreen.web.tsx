@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from "./email";
 import Constants from "expo-constants";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -30,7 +31,6 @@ export type AboutSupportSection =
   | "limitations"
   | "app";
 
-const SUPPORT_EMAIL = "nikolai_91@live.com";
 
 type PwaNavigator = Navigator & { standalone?: boolean };
 

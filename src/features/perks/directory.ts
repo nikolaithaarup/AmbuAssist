@@ -1,0 +1,173 @@
+import { z } from "zod";
+
+export const categories = {
+  coffee: ["Kaffe & bageri", "Coffee & bakery", "kaffebar bager brød bagværk morgenmad croissant"],
+  burger: ["Burger & grill", "Burger & grill", "burgere grillbar hamburger"],
+  kebab: [
+    "Dürüm & kebab",
+    "Dürüm & kebab",
+    "durum durumrulle kebab kebap kebabbar shawarma shawerma pita falafel",
+  ],
+  pizza: ["Pizza", "Pizza", "pizzeria pizzaria"],
+  cafe: ["Café & restaurant", "Café & restaurant", "cafeer restauranter frokost spisested"],
+  other: ["Øvrige", "Other", "andet"],
+} as const;
+export const areas = {
+  hvidovre: ["Avedøre/Hvidovre", "avedoere avedore hvidovre hospital"],
+  frederiksberg: ["Frederiksberg", "frb frederiksberg hospital"],
+  ballerup: ["Ballerup", ""],
+  taastrup: ["Taastrup", "tåstrup hoje taastrup høje-taastrup"],
+  bispebjerg: ["Bispebjerg", "bbh bispebjerg hospital"],
+  herlev: ["Herlev", "herlev hospital"],
+  rh: ["Rigshospitalet", "rh riget rigs hospitalet osterbro østerbro"],
+  glostrup: ["Glostrup", "glostrup hospital"],
+  amager: ["Amager", "amager hospital"],
+  other: ["Andet område", "other area"],
+} as const;
+
+export type Category = keyof typeof categories;
+export type Area = keyof typeof areas;
+export type Language = "da" | "en";
+export const areaName = (area: Area, lang: Language) =>
+  area === "other" && lang === "en" ? "Other area" : areas[area][0];
+export const categoryName = (category: Category, lang: Language) =>
+  categories[category][lang === "da" ? 0 : 1];
+
+const id = z.string().regex(/^(?!demo-)[a-z0-9][a-z0-9-]*$/);
+const text = z
+  .string()
+  .trim()
+  .min(1)
+  .max(1000)
+  .regex(/^[^@]+$/);
+const date = z.iso.date();
+const terms = z.strictObject({
+  id,
+  area: z.enum(Object.keys(areas) as Area[]),
+  address: text,
+  offer: text,
+  scope: text,
+  instructions: text,
+  purchase: text,
+  restrictions: text.optional(),
+  hours: text.optional(),
+  confirmedOn: date.optional(),
+  startsOn: date.optional(),
+  endsOn: date.optional(),
+  point: z
+    .strictObject({
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+      verified: z.literal(true),
+    })
+    .optional(),
+});
+const record = terms.extend({
+  status: z.enum(["draft", "pending", "confirmed", "expired", "withdrawn"]),
+  approved: z.boolean(),
+  listingApproved: z.boolean(),
+  verified: z.boolean(),
+});
+const business = z.strictObject({
+  id,
+  name: text,
+  categories: z.array(z.enum(Object.keys(categories) as Category[])).min(1),
+  website: z
+    .url({ protocol: /^https$/ })
+    .refine((url) => !url.includes("@"))
+    .optional(),
+  branches: z.array(record).min(1),
+});
+
+export type Branch = Omit<z.infer<typeof terms>, "point"> & {
+  point?: { latitude: number; longitude: number; verified: boolean };
+};
+export type Business = Omit<z.infer<typeof business>, "branches"> & { branches: Branch[] };
+
+const dateFormat = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Copenhagen",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+export const copenhagenDay = (now = new Date()) => dateFormat.format(now);
+
+// Private working files cannot serve as catalogues. Unknown fields, malformed dates,
+// unverified coordinates and ambiguous IDs fail closed, including on detail links.
+export function readPublished(input: unknown, today = copenhagenDay()): Business[] {
+  const result = z.array(business).safeParse(input);
+  if (!result.success) return [];
+  const ids = result.data.flatMap((shop) => [shop.id, ...shop.branches.map((b) => b.id)]);
+  if (new Set(ids).size !== ids.length) return [];
+  return result.data.flatMap((shop) => {
+    const branches = shop.branches.filter(
+      (b) =>
+        b.status === "confirmed" &&
+        b.approved &&
+        b.listingApproved &&
+        b.verified &&
+        (!b.confirmedOn || b.confirmedOn <= today) &&
+        (!b.startsOn || b.startsOn <= today) &&
+        (!b.endsOn || today <= b.endsOn),
+    );
+    return branches.length ? [{ ...shop, branches }] : [];
+  });
+}
+
+function normalize(value: string) {
+  return value
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/æ/g, "ae")
+    .replace(/ø/g, "o")
+    .replace(/å/g, "aa")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/oe/g, "o")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\bkbh\b/g, "kobenhavn");
+}
+
+export type Filters = { query: string; category: Category | "all"; area: Area | "all" };
+export function findPlaces(shops: Business[], filters: Filters, distances: ReadonlyMap<string, number>) {
+  const tokens = normalize(filters.query).split(" ").filter(Boolean);
+  const words = tokens.filter((word) => tokens.length === 1 || (word !== "og" && word !== "and"));
+  const copenhagen = words.includes("kobenhavn");
+  return shops
+    .flatMap((shop) => {
+      if (filters.category !== "all" && !shop.categories.includes(filters.category)) return [];
+      const common = [shop.name, ...shop.categories.flatMap((c) => categories[c])];
+      const matches = shop.branches.filter((branch) => {
+        if (filters.area !== "all" && branch.area !== filters.area) return false;
+        if (!words.length) return true;
+        const fields = [...common, branch.address, ...areas[branch.area]].map(normalize);
+        const terms = new Set(fields.flatMap((field) => field.split(" ")));
+        const compact = fields.map((field) => field.replace(/ /g, "")).join(" ");
+        const simplified = compact.replace(/ae/g, "e");
+        return words.every((word) => {
+          // A hospital abbreviation or postal district must stand alone, e.g. RH or Kbh Ø.
+          if (/^(rh|bbh|frb)$/.test(word) || (copenhagen && /^(k|n|nv|o|s|sv|v)$/.test(word))) {
+            return terms.has(word);
+          }
+          return compact.includes(word) || simplified.includes(word);
+        });
+      });
+      const km = (branch: Branch) => distances.get(branch.id) ?? Infinity;
+      const branch = matches.sort((a, b) => km(a) - km(b))[0];
+      return branch ? [{ shop, branch, distance: distances.get(branch.id) }] : [];
+    })
+    .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+}
+
+export function mapLinks(branch: Branch, demo: boolean) {
+  // Maps receive only the destination, never the device position or the search string.
+  const destination = encodeURIComponent(
+    demo ? areas[branch.area][0].split("/").pop() + ", Danmark" : branch.address,
+  );
+  return {
+    "Apple Maps": "https://maps.apple.com/?q=" + destination,
+    "Google Maps": "https://www.google.com/maps/search/?api=1&query=" + destination,
+    OpenStreetMap: "https://www.openstreetmap.org/search?query=" + destination,
+  };
+}

@@ -80,8 +80,10 @@ export async function checkCrewPerks(browser, origin) {
       await page.keyboard.press("Enter");
       const detail = page.getByTestId("perks-detail");
       await detail.getByText(/Kom i uniform/).waitFor();
+      await page.waitForURL((url) => url.searchParams.get("id") === "demo-branch-rh");
       await button("Ballerup").click();
       await detail.getByText(/Vis dit gyldige medarbejder-ID/).waitFor();
+      await page.waitForURL((url) => url.searchParams.get("id") === "demo-branch-ballerup");
       assert.doesNotMatch(await detail.innerText(), /Kom i uniform/);
       assert.match(await detail.innerText(), /Kan ikke indløses/);
       await button("Vis området på kort").click();
@@ -116,6 +118,21 @@ export async function checkCrewPerks(browser, origin) {
       assert.equal(await search.inputValue(), "VagtstroegEt");
       await button("English").click();
       await page.getByText("Crew perks", { exact: true }).waitFor();
+      await card.click();
+      await button("Rigshospitalet").click();
+      await page.waitForURL((url) => url.searchParams.get("id") === "demo-branch-rh");
+      const link = page.url();
+      await page.reload();
+      await detail.getByText(/Wear your uniform/).waitFor();
+      assert.match(await detail.innerText(), /DKK 10 off filter coffee/);
+      assert.doesNotMatch(await detail.innerText(), /employee ID/);
+      assert.equal(await page.evaluate(() => window.positionRequests), 0);
+      await button("All places").click();
+      await page.getByText("Crew perks", { exact: true }).waitFor();
+      const shared = await context.newPage();
+      await shared.goto(link);
+      await shared.getByTestId("perks-detail").getByText(/Wear your uniform/).waitFor({ timeout: 7500 });
+      await shared.close();
       assert.deepEqual(errors, []);
       assert.deepEqual(
         requests.filter((value) => !value.startsWith(origin + "/")),

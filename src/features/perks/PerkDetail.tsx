@@ -9,22 +9,23 @@ import { qr } from "./demoQr";
 
 export default function PerkDetail({
   branchId,
+  onSelectBranch,
   lang,
   demo,
 }: {
   branchId: string;
+  onSelectBranch: (id: string) => void;
   lang: Language;
   demo: boolean;
 }) {
   const catalogue = useCatalogue(lang, demo);
-  const [picked, pick] = useState(branchId);
   const [maps, showMaps] = useState(false);
   const [failed, setFailed] = useState(false);
   const [sample, showSample] = useState(false);
   const [wide, setWide] = useState(false);
   const tr = (da: string, en: string) => (lang === "da" ? da : en);
-  const shop = catalogue.find((place) => place.branches.some((b) => b.id === picked));
-  const branch = shop?.branches.find((b) => b.id === picked);
+  const shop = catalogue.find((place) => place.branches.some((b) => b.id === branchId));
+  const branch = shop?.branches.find((b) => b.id === branchId);
   if (!shop || !branch)
     return (
       <Screen>
@@ -74,10 +75,16 @@ export default function PerkDetail({
             </View>
           )}
           <View style={[s.row, { gap: 14 }]}>
-            <View style={{ alignItems: "center", gap: 3 }}>
-              <Artwork category={shop.categories[0]} size={wide ? 112 : 80} demo={demo} />
-              <Text style={[s.small, { fontSize: 11 }]}>Illustration</Text>
-            </View>
+            <Artwork
+              key={branch.id}
+              shopId={shop.id}
+              branchId={branch.id}
+              category={shop.categories[0]}
+              size={wide ? 112 : 80}
+              demo={demo}
+              lang={lang}
+              detail
+            />
             <View style={[s.fill, { gap: 5 }]}>
               <Text accessibilityRole="header" aria-level={1} style={s.title}>
                 {shop.name}
@@ -102,7 +109,7 @@ export default function PerkDetail({
                       label={name}
                       selected={branch.id === b.id}
                       onPress={() => {
-                        pick(b.id);
+                        onSelectBranch(b.id);
                         showMaps(false);
                         setFailed(false);
                         showSample(false);

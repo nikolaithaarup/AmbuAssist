@@ -2,18 +2,32 @@
 
 ## Når et sted svarer
 
-1. Åbn den private HTML-editor i en browser. Brug **Åbn arbejdsfil** til at hente din seneste private JSON-fil. Den oprindelige HTML-fil indeholder kun startoplysningerne.
-2. Vælg et sted eller opret et nyt. Markér alle relevante kategorier. Tilføj en filial for hver adresse. Hver filial har sit eget tilbud, købsform, krav, undtagelser og datoer.
-3. Gem en kort intern reference til dokumentationen, fx et aftalenummer. Opbevar selve aftalen separat. Undgå navne, mailadresser, citater og personoplysninger i de offentlige felter. Tjek tilladelse til visning og de præcise vilkår med stedet. Udelad åbningstider, datoer og koordinater, hvis de ikke kan bekræftes.
-4. Brug **Gem arbejdsfil**. Gem den daterede fil privat og uden for projektmappen. Editorens ændringer gemmes først, når du downloader en ny kopi. Gem hverken arbejdsfilen eller HTML-editoren i GitHub.
-5. Når udgivelse er aftalt, markér **Godkend filialen til udgivelse** for alle aktuelle filialer. Godkendelser nulstilles ved åbning af arbejdsfilen og ved ændringer. Vælg **Gennemse udgivelse**, kontrollér hele indholdet og hent `published.json`. Dette er en komplet erstatning. En tom liste fjerner alle tilbud ved næste udgivelse.
-6. Send kun denne sidste fil til gennemgang. En godkendt ændring erstatter `src/features/perks/published.json` på en separat reviewgren. Kontrollér filen før den lægges i det offentlige repository. Selve uploaden til GitHub offentliggør filens indhold, også inden en lancering. Editorens knapper uploader ingenting.
+Bed din assistent om at opdatere den private **Mandskabsfordele.html** i dit bibliotek med de seneste svar. Du kan fx skrive “Opdatér den private liste med nye svar om mandskabsfordele, og vis mig ændringerne uden at udgive noget.” Aftalerne gennemgås på anmodning. Der er ingen automatisk mailovervågning.
 
-Sæt en ophørt aftale til **Trukket tilbage** eller **Udløbet**, og gentag eksport og udgivelse. Datoer gælder til og med den angivne dag i København. Appen kontrollerer datoerne ved midnat og ved genoptagelse. En tilbagetrækning uden slutdato kræver en opdateret appversion. Der er ingen server, som straks kan ændre en installeret offlinekopi.
+### Hvis du selv vil redigere
+
+1. Åbn den seneste private HTML-fil i en browser. Vælg et sted eller opret et nyt. Behold samme id ved ændringer, og registrér hver deltagende filial for sig.
+2. Notér en kort intern reference til dokumentationen, og gem selve aftalen separat. Tjek filial, købsform, rabat, betingelser og tilladelse. Udelad åbningstider, datoer og koordinater, hvis de ikke kan bekræftes.
+3. Vælg **Gem arbejdsfil** for at gemme dine egne ændringer som privat JSON. **Flet arbejdsfil** bevarer udeladte steder og filialer. Du skal aktivt vælge, hvilke konflikter der skal overskrive eksisterende oplysninger. Send gerne den private fil til din assistent til fletning. Hold HTML og arbejdsfiler uden for projektmappen.
+
+### Når du har godkendt udgivelse
+
+Markér kun **Godkend filialen til udgivelse** på de filialer, der skal tilføjes eller rettes. Vælg **Gennemse ændringer**, kontrollér al tekst, og vælg **Hent ændringer**. Godkendelser følger ikke med en privat sikkerhedskopi. Filen `crew-perks-updates.json` kan ikke fjerne eksisterende tilbud. Den skal aldrig erstatte `published.json` direkte.
+
+En udvikler eller din assistent kan afprøve ændringer lokalt med følgende kommandoer. De viser det forventede antal steder og filialer. Tilføj først `--write` efter gennemgang for at ændre den lokale fil. Ingen af kommandoerne uploader noget.
+
+```sh
+npm run perks:update -- /sti/til/crew-perks-updates.json
+npm run perks:update -- --withdraw filial-id
+```
+
+En rettelse til fælles navn, hjemmeside eller kategorier kræver gennemgang af alle stedets filialer. Tilbagetrækning kræver en separat beslutning og det præcise filial-id. Markér også aftalen i den private liste. En tom fil, private felter, dubletter, manglende godkendelser og en ukendt filial ved tilbagetrækning afvises.
+
+Gennemgå differencen for `src/features/perks/published.json` og kør test før en godkendt udgivelse. Upload til GitHub gør indholdet offentligt, også på en reviewgren. Hold den fiktive gren fri for rigtige aftaler og fotos. Datoer gælder til og med den angivne dag i København. Appen kontrollerer datoerne ved midnat og ved genoptagelse. En tilbagetrækning uden slutdato kræver en opdateret appversion.
 
 ## Data og adgang
 
-Den private editor holder kladder, afventende svar, bekræftede, udløbne og tilbagetrukne aftaler adskilt. Kun bekræftede, kontrollerede, gyldige filialer med visningstilladelse og særskilt udgivelsesgodkendelse kan eksporteres. Et nyt sted og en ny filial får hver sit faste id. Genbrug samme post, når du ændrer et tilbud. Redigér kun den private arbejdsfil i editoren.
+Den private editor holder kladder, afventende svar, bekræftede, udløbne og tilbagetrukne aftaler adskilt. Kun bekræftede, kontrollerede, gyldige filialer med visningstilladelse og særskilt udgivelsesgodkendelse kan eksporteres. Et nyt sted og en ny filial får hver sit faste id. Genbrug samme post, når du ændrer et tilbud. Statusserne **Takket nej** og **Ikke leveret** bruges kun privat.
 
 Den offentlige fil er en liste af steder med hver sin liste af filialer. Appen og testene anvender samme skema i `src/features/perks/directory.ts`. Afviste data må heller ikke kunne åbnes via et direkte link. En ugyldig fil, ukendte felter eller dublerede id'er lukker kataloget. Interne referencer og noter udelades ved eksport. Gennemgå altid fritekst manuelt inden udgivelse.
 
@@ -21,7 +35,26 @@ Den normale visning ligger under `/tools/crew-perks` med AmbuAssists eksisterend
 
 **Nær mig** beder én gang om en position ved tryk. Afstande i luftlinje beregnes lokalt og afrundes til 0,1 km. Ved en usikkerhed over 1 km skal man prøve igen eller vælge et område. Kun bekræftede butikspunkter giver afstande i den rigtige oversigt. Adresser uden punkter vises til sidst ved afstandssortering. Ingen lokationssporing, medarbejder-ID-felt eller analyse af besøg i kataloget. Ved valg af korttjeneste sendes kun destinationen til den valgte tjeneste. Kontakt bruger appens eksisterende mailadresse.
 
-De seks billeder i `assets/perks/` er originale AI-genererede illustrationer af mad og drikke. De viser ingen faktisk forretning eller dens produkter. Ved fremtidige fotos skal brugsret og krav til kreditering dokumenteres inden tilføjelse. Hent ikke billeder fra kort, sociale medier eller bestillingssider.
+## Billeder og rettigheder
+
+De seks billeder i `assets/perks/` er originale AI-genererede illustrationer af mad og drikke. Demoen bruger altid illustrationer. Ved et rigtigt foto skal du først kontrollere, at tilladelsen dækker den offentlige kode, appen og kreditering på detaljesiden. Gem dokumentationen privat. Brug en lille, kvadratisk WebP-fil uden EXIF-data i `assets/perks/`. Hent ikke billeder fra kort, sociale medier eller bestillingssider.
+
+Tilføj fotoet i `photos` i `src/features/perks/photos.ts` med stedets og filialens faste id'er. Brug den aftalte offentlige kreditering og licens. Eksemplet bruger pladsholdere.
+
+```ts
+"sted-id": {
+  branches: {
+    "filial-id": {
+      asset: require("../../../assets/perks/filial-id.webp"),
+      rightsVerified: true,
+      credit: "Offentlig kreditering",
+      licence: "Licens eller tilladelse",
+    },
+  },
+},
+```
+
+Et fælles foto kan stå i `shared` på samme niveau som `branches`, hvis det må bruges for alle filialer. Appen prøver først filialens foto, dernæst et fælles foto, en tydeligt mærket illustration og til sidst et ikon. Fjern både posten og billedfilen ved ophør af brugsretten.
 
 ## Lokal test
 

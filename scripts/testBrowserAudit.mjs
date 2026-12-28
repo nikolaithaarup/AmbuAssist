@@ -161,6 +161,13 @@ async function run() {
         await page.waitForURL(/\/tools\/crew-perks$/);
         await page.getByTestId("demo-kaffevagt").click();
         await page.getByTestId("perks-detail").getByText(/gyldige medarbejder-ID/).waitFor();
+        await page.getByRole("button", { name: "Rigshospitalet", exact: true }).click();
+        await page.waitForURL((url) => url.pathname === "/tools/crew-perk" && url.searchParams.get("id") === "demo-branch-rh");
+        await page.getByTestId("perks-detail").getByText(/Kom i uniform/).waitFor();
+        const shared = await context.newPage();
+        await shared.goto(page.url());
+        await shared.getByTestId("perks-detail").getByText(/Kom i uniform/).waitFor({ timeout: 10000 });
+        await shared.close();
         await page.getByRole("button", { name: "Back", exact: true }).click();
         await page.waitForURL(/\/tools\/crew-perks$/);
         await page.getByTestId("demo-kaffevagt").waitFor();

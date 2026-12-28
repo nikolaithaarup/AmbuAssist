@@ -4,6 +4,7 @@ import { HomeIcon } from "../../ui/HomeNavigation";
 import { theme } from "../../ui/theme";
 import { SUPPORT_EMAIL } from "../support/email";
 import type { Category, Language } from "./directory";
+import { photosFor } from "./photos";
 
 const illustrations = {
   coffee: require("../../../assets/perks/coffee.webp"),
@@ -109,57 +110,91 @@ export function Control({
   );
 }
 
-export function Artwork({ category, size, demo }: { category: Category; size: number; demo: boolean }) {
-  const [failed, setFailed] = useState(false);
-  const source = illustrations[category];
+export function Artwork({
+  shopId,
+  branchId,
+  category,
+  size,
+  demo,
+  lang,
+  detail,
+}: {
+  shopId: string;
+  branchId: string;
+  category: Category;
+  size: number;
+  demo: boolean;
+  lang: Language;
+  detail?: boolean;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const photos = photosFor(shopId, branchId, demo);
+  const photo = photos[attempt];
+  const source = photo?.asset ?? illustrations[category];
+  const failed = attempt > photos.length;
+  const caption = photo ? (lang === "da" ? "Foto" : "Photo") : "Illustration";
+  const badge = demo ? "DEMO" : detail || failed ? null : caption;
+  const next = () => setAttempt(attempt + 1);
+
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        backgroundColor: c.backgroundBase,
-        borderRadius: 12,
-        overflow: "hidden",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {failed ? (
-        <HomeIcon name="tag" size={28} />
-      ) : Platform.OS === "web" ? (
-        <img
-          src={typeof source === "string" ? source : source.uri}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          width={size}
-          height={size}
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <Image
-          source={source}
-          accessible={false}
-          onError={() => setFailed(true)}
-          style={{ width: size, height: size }}
-        />
-      )}
-      {demo && (
-        <Text
-          style={[
-            styles.mark,
-            {
-              position: "absolute",
-              bottom: 3,
-              left: 3,
-              fontSize: 10,
-              lineHeight: 13,
-              backgroundColor: c.backgroundBase,
-              color: c.text,
-            },
-          ]}
-        >
-          DEMO
+    <View style={{ width: size, alignItems: "center", gap: 3 }}>
+      <View
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: c.backgroundBase,
+          borderRadius: 12,
+          overflow: "hidden",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        {failed ? (
+          <HomeIcon name="tag" size={28} />
+        ) : Platform.OS === "web" && typeof source !== "number" ? (
+          <img
+            key={attempt}
+            src={typeof source === "string" ? source : source.uri}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            width={size}
+            height={size}
+            style={{ objectFit: "cover" }}
+            onError={next}
+          />
+        ) : (
+          <Image
+            key={attempt}
+            source={typeof source === "string" ? { uri: source } : source}
+            accessible={false}
+            onError={next}
+            style={{ width: size, height: size }}
+          />
+        )}
+        {badge && (
+          <Text
+            style={[
+              styles.mark,
+              {
+                position: "absolute",
+                bottom: 3,
+                left: 3,
+                fontSize: 10,
+                lineHeight: 13,
+                backgroundColor: c.backgroundBase,
+                color: c.text,
+              },
+              !demo && { right: 3, paddingHorizontal: 2, letterSpacing: 0, textAlign: "center" },
+            ]}
+          >
+            {badge}
+          </Text>
+        )}
+      </View>
+      {detail && !failed && (
+        <Text style={[styles.small, { fontSize: 11, textAlign: "center" }]}>
+          {photo ? [caption, photo.credit, photo.licence].join(" · ") : caption}
         </Text>
       )}
     </View>

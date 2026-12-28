@@ -79,6 +79,24 @@ const business = z.strictObject({
   branches: z.array(record).min(1),
 });
 
+export const catalogueSchema = z.array(business).refine((shops) => {
+  const ids = shops.flatMap((shop) => [shop.id, ...shop.branches.map((b) => b.id)]);
+  return new Set(ids).size === ids.length;
+});
+
+export function isApproved(branch: z.infer<typeof record>) {
+  return branch.status === "confirmed" && branch.approved && branch.listingApproved && branch.verified;
+}
+
+export function isActive(branch: z.infer<typeof record>, today: string) {
+  return (
+    isApproved(branch) &&
+    (!branch.confirmedOn || branch.confirmedOn <= today) &&
+    (!branch.startsOn || branch.startsOn <= today) &&
+    (!branch.endsOn || today <= branch.endsOn)
+  );
+}
+
 export type Branch = Omit<z.infer<typeof terms>, "point"> & {
   point?: { latitude: number; longitude: number; verified: boolean };
 };
@@ -95,21 +113,10 @@ export const copenhagenDay = (now = new Date()) => dateFormat.format(now);
 // Private working files cannot serve as catalogues. Unknown fields, malformed dates,
 // unverified coordinates and ambiguous IDs fail closed, including on detail links.
 export function readPublished(input: unknown, today = copenhagenDay()): Business[] {
-  const result = z.array(business).safeParse(input);
+  const result = catalogueSchema.safeParse(input);
   if (!result.success) return [];
-  const ids = result.data.flatMap((shop) => [shop.id, ...shop.branches.map((b) => b.id)]);
-  if (new Set(ids).size !== ids.length) return [];
   return result.data.flatMap((shop) => {
-    const branches = shop.branches.filter(
-      (b) =>
-        b.status === "confirmed" &&
-        b.approved &&
-        b.listingApproved &&
-        b.verified &&
-        (!b.confirmedOn || b.confirmedOn <= today) &&
-        (!b.startsOn || b.startsOn <= today) &&
-        (!b.endsOn || today <= b.endsOn),
-    );
+    const branches = shop.branches.filter((b) => isActive(b, today));
     return branches.length ? [{ ...shop, branches }] : [];
   });
 }

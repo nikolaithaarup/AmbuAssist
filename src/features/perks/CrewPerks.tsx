@@ -80,7 +80,15 @@ function ShopCard({
           },
         ]}
       >
-        <Artwork category={shop.categories[0]} size={compact ? 72 : 88} demo={demo} />
+        <Artwork
+          key={branch.id}
+          shopId={shop.id}
+          branchId={branch.id}
+          category={shop.categories[0]}
+          size={compact ? 72 : 88}
+          demo={demo}
+          lang={lang}
+        />
         <View style={[s.fill, { gap: 3 }]}>
           <Text style={s.name}>{shop.name}</Text>
           <Text style={s.small}>{category}</Text>
@@ -328,7 +336,7 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
               <Text style={s.link}>{resetLabel}</Text>
             </Control>
           )}
-          {(!filtered || wide) && (
+          {demo && (!filtered || wide) && (
             <Text style={s.small}>{tr("Illustrationsbilleder", "Illustrative images")}</Text>
           )}
         </View>
@@ -362,7 +370,7 @@ export default function CrewPerks({ lang, demo, standalone, onOpen }: ListProps)
             {wide && row.length === 1 && <View style={s.fill} />}
           </View>
         ))}
-        {filtered && !wide && !!places.length && (
+        {demo && filtered && !wide && !!places.length && (
           <Text style={[s.small, { textAlign: "center" }]}>
             {tr("Illustrationsbilleder", "Illustrative images")}
           </Text>

@@ -1,10 +1,13 @@
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useT } from "../../src/i18n/useT";
 import PerkDetail from "../../src/features/perks/PerkDetail";
 import { isDemo } from "../../src/features/perks/mode";
 
 export default function DetailRoute() {
   const { lang } = useT();
+  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <PerkDetail key={id} lang={lang} demo={isDemo} branchId={id} />;
+  return (
+    <PerkDetail lang={lang} demo={isDemo} branchId={id} onSelectBranch={(id) => router.setParams({ id })} />
+  );
 }

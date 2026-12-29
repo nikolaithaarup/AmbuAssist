@@ -1,0 +1,55 @@
+rules_version = '2';
+
+// REVIEW ONLY. This is not the rules file referenced by firebase.json.
+// Current direct SDK readers have no Firebase authentication context.
+// The owner must explicitly approve the entire allowlisted document schema
+// before considering publication. Firestore grants access to whole documents,
+// not just the fields the app renders.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All client writes (including Firebase users with admin claims) remain
+    // forbidden. Trusted Admin SDK operations are governed separately by IAM.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Only the specific reference documents requested by the existing app.
+    match /references/{key} {
+      allow get: if key in [
+        'abcstamp', 'apgar', 'bg_acidbase', 'bg_infection', 'bvc', 'cfs',
+        'dest', 'flacc', 'hints', 'news2', 'nihss', 'press', 'spine',
+        'support_numbers', 'trombolysis', 'wells', 'wjd'
+      ] && resource.data.keys().hasOnly([
+        'key', 'version', 'updatedAt', 'reviewDate', 'disclaimer',
+        'sourcesSub', 'sources'
+      ]);
+    }
+
+    // Existing query: where('hospitalCode', '==', hospitalCode).
+    // An unfiltered collection read cannot be proven to meet this condition.
+    match /hospital_numbers/{id} {
+      allow list: if resource.data.hospitalCode in [
+        'AMH', 'BBH', 'FRH', 'GEH', 'GLO', 'HEH', 'HVH', 'NOH', 'RH'
+      ];
+    }
+
+    // Existing service deliberately reads active AND inactive entries
+    // to prevent reintroducing a disabled contact from the bundled fallback.
+    // The full named collection must be reviewed before this can be enabled.
+    match /support_numbers/{id} {
+      allow list: if true;
+    }
+
+    // Only the legacy published region pointer, not a collection listing.
+    match /visitation_regions/regionh {
+      allow get: if resource.data.keys().hasOnly(['activeVersion', 'updatedAt']);
+
+      match /versions/{version}/areas/{id} {
+        // Existing app reads only the active version's areas. Inactive/draft
+        // versions and their metadata are not needed by the client.
+        allow list: if exists(/databases/$(database)/documents/visitation_regions/regionh)
+          && get(/databases/$(database)/documents/visitation_regions/regionh).data.get('activeVersion', 'v1') == version;
+      }
+    }
+  }
+}

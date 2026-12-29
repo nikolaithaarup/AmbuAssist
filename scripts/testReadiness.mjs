@@ -80,12 +80,19 @@ export async function checkReadiness(browser, local, host) {
       const launch = async (path) => {
         await page.goto(origin + path);
         await start.waitFor();
+        if (width === 390) {
+          await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom", "34px"));
+        }
         assert.equal(await page.getByTestId("perks-detail").count(), 0);
         assert.equal(await page.getByText(/Prøv Mandskabsfordele · DEMO/).count(), 0);
         await start.press("Enter");
       };
       await launch("/tools/crew-perk?id=demo-branch-ballerup");
       await page.getByTestId("perks-detail").waitFor();
+      if (width === 390) {
+        const nav = await page.getByTestId("ambu-bottom-navigation").boundingBox();
+        assert.ok(nav && Math.abs(height - nav.y - nav.height - 34) < 2);
+      }
       await checkDemoFeedback(page);
       await button("Ja, rabatten virkede").click();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -111,6 +118,12 @@ export async function checkReadiness(browser, local, host) {
       await start.waitFor();
       assert.equal(await page.getByTestId("destination-review-location-note").count(), 0);
       if (width === 390) {
+        await launch("/tools/crew-perks");
+        await page.getByTestId("perks-list").waitFor();
+        await context.setOffline(true);
+        await start.waitFor();
+        assert.equal(await page.getByTestId("perks-list").count(), 0);
+        await context.setOffline(false);
         await launch("/tools/support-numbers");
         await button("Tilbage til forsiden").click();
         await page.getByTestId("home-tool-search").waitFor();
@@ -131,6 +144,11 @@ export async function checkReadiness(browser, local, host) {
       assert.equal(await page.evaluate(() => localStorage.getItem("ambuassist:offline-access-v1")), null);
       assert.deepEqual(unexpected, []);
       console.log("Protected review passed at", width);
-    } finally { await context.close(); }
+    } finally {
+      // Wait for intercepted asset responses to finish before disposing of
+      // their request context, even when the last screen loaded very quickly.
+      await context.unrouteAll({ behavior: "wait" });
+      await context.close();
+    }
   }
 }

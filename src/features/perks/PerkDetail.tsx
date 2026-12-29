@@ -9,6 +9,7 @@ import { useCatalogue } from "./catalogue";
 import { areaName, categoryName, mapLinks, type Language } from "./directory";
 import { Artwork, Contact, Control, c, styles as s } from "./PerkControls";
 import { qr } from "./demoQr";
+import { DemoOfferFeedback } from "./OfferFeedback";
 
 export default function PerkDetail({
   branchId,
@@ -158,6 +159,7 @@ export default function PerkDetail({
                   </Text>
                 )}
               </ToolSurface>
+              {demo && <DemoOfferFeedback branchId={branch.id} lang={lang} />}
               <View style={{ gap: theme.spacing.xxs }}>
                 {field(tr("Hvad får jeg?", "What do I get?"), branch.scope)}
                 {!!branch.restrictions && (

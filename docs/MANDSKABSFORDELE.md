@@ -71,3 +71,66 @@ node scripts/testBrowserAudit.mjs
 ```
 
 Udelad demo-flaget for at afprøve en renset fil i den beskyttede visning. Vercels eksport slår altid demoen fra i produktion. Ingen ændring af Firestore-regler, roller eller portaltilladelser er nødvendig.
+
+## Lille feedbackskala ved tilbud (review)
+
+Detaljesiden har et kompakt eksempel på "Fik du rabatten?" med tommel op og ned.
+Det handler om, hvorvidt rabatten fungerede, **ikke** om hvor god butikken er.
+Et nyt tryk ændrer svaret; samme ikon igen fjerner svaret. Eksemplet viser kun
+antallet af positive erfaringer, aldrig et negativt antal. Det viser ét fiktivt
+svar pr. filial i den aktuelle webside. Det er tydeligt mærket DEMO; der sendes
+ingen besked, data gemmes kun i hukommelsen, og genindlæsning nulstiller dem.
+Valget er isoleret pr. fiktiv filial og ændres ikke med sproget. Der kan ikke
+stemmes på rigtige tilbud via denne demo.
+
+### Før aktivering for rigtige tilbud
+
+Den normale klient har kun Portalens adgangsstatus og kan også være offline
+eller have en lokal BAM-profil. Den har ikke et serververificerbart
+AmbuAssist-token. Portalens cookie er host-only, og Firestore-reglerne afviser
+alle direkte læse- og skriveforsøg. Den særskilte Watch-simulationsdatabase må
+ikke genbruges. Ingen Firestore-regler, produktion, Portal-roller, betalte
+tjenester eller rigtige tilbud er ændret.
+
+Implementér den virkelige funktion bag en separat, default-false
+aktiveringsgate. Den anbefalede retning er et snævert Portal-endpoint, som
+genbruger Portalens **servervaliderede** session og aktive AmbuAssist-adgang.
+Native/legacy og offline må ikke skrive stemmer. Brug Portalens eksisterende
+præcise origin-allowlist, CSRF-/sessionkontrol, HTTPS og no-store. UI-status,
+et bruger-id eller BAM-id modtaget fra klienten er aldrig bevis. En særskilt
+server-only databaseadgang til feedback må ikke åbne klientens Firestore-regler
+eller låne Watch-simulationsnøgler.
+
+- Serveren ejer en allowlist over aktive, publiceringsgodkendte filialer og en
+  uforanderlig tilbudsrevision for hver aftale. Kontroller filial/revision og
+  gyldighed ved både læsning og skrivning. Ændrede rabatvilkår får en ny
+  revision; oversættelse og åbningstider behøver ikke nulstille erfaringer.
+- Acceptér kun branchId, offerRevision og ønsket vote (worked /
+  not-worked / null). Afvis øvrige felter. Én stemme pr. autentificeret
+  Portal-bruger og revision; brugeridentiteten afledes udelukkende på
+  serveren. Brug et server-afledt pseudonym pr. revision til opslag, ikke
+  e-mail, navn eller BAM-id. Gem kun stemme og nødvendig revisions-/slettedata,
+  ingen fritekst, patientdata, position, medarbejder-ID eller profiler.
+- Beregn den gamle stemme og nye positive/negative totaler i én transaktion.
+  Genforsøg er idempotente (sæt ønsket valg; ingen inkrementering på klienten).
+  Brug den rene transition i feedback.ts; en klient må ikke kunne angive
+  totaler. Null sletter stemmen. Beskyt samtidige skrivninger og sessionens
+  udløb; serveren validerer altid roller. Undgå offline-køer og automatiske
+  genforsøg efter udlogning eller tilbudsudløb.
+- Returnér kun myVote og positiveCount til den almindelige bruger;
+  aldrig andre brugeres stemmer, identiteter eller negativ total. Den
+  administrative funktion skal være en separat rollebeskyttet gennemgangsliste
+  af filial/revision med negativ total og eventuelt status markeret til
+  kontrol. Ingen automatisk kontakt til stedet, ændret publicering eller
+  offentligt negativt tal.
+- Aftal dataminimering, sletning/retention og brugerrettigheder, herunder
+  sletning efter kontolukning eller tilbagetrækning. Begræns antal anmodninger
+  og log ikke stemmer sammen med person-/adgangsdata. Vis en neutral status
+  ved offline/fejl: intet svar er registreret, og totalen er utilgængelig
+  snarere end et konstrueret nul.
+- Afprøv først isoleret med to testkonti og fiktive revisioner: samme
+  kontos gentagne klik og samtidige anmodninger, skift, sletning, forskellige
+  konti og filialer, udløb, forkert revision, gæst/legacy/offline, udlogning,
+  CSRF, afvist rolle, fejlet transaktion samt afgrænset administrativ visning.
+  Verificer, at live-listen ikke kan få demoens stemmer. Før godkendelse af
+  den servervaliderede funktion forbliver feedbacken et lokalt demo-eksempel.

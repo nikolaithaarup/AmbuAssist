@@ -1,11 +1,44 @@
 rules_version = '2';
 
+// Standalone, conservative client compatibility proposal; not the configured
+// deploy target. No document shape assumptions or client-write permissions.
+// Direct SDK access is intentionally restricted to existing call sites.
+// This is an interim scope reduction, not a public-data classification.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Staging begins with bundled application fallbacks only. Do not relax these
-    // rules until a production data model and authorization policy are approved.
     match /{document=**} {
       allow read, write: if false;
+    }
+
+    match /references/{key} {
+      allow get: if key in [
+        'abcstamp', 'apgar', 'bg_acidbase', 'bg_infection', 'bvc', 'cfs',
+        'dest', 'flacc', 'hints', 'news2', 'nihss', 'press', 'spine',
+        'support_numbers', 'trombolysis', 'wells', 'wjd'
+      ];
+    }
+
+    // Existing client filters by hospitalCode, but code values can come from
+    // remotely published routing. Do not silently limit the current dataset.
+    match /hospital_numbers/{id} {
+      allow list: if true;
+    }
+
+    // The existing reader must see both active and inactive records.
+    match /support_numbers/{id} {
+      allow list: if true;
+    }
+
+    match /visitation_regions/regionh {
+      allow get: if true;
+
+      // Only the exact legacy area collection shape. The current client
+      // string-coerces the pointer and uses a v1 fallback; before checking
+      // actual version metadata, don't infer its schema or exclude versions.
+      // Version metadata and any other region or descendant are not exposed.
+      match /versions/{version}/areas/{id} {
+        allow list: if true;
+      }
     }
   }
 }

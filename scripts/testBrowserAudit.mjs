@@ -332,6 +332,52 @@ async function run() {
         await page.goto(origin + "/home");
         await assertVisibleInViewport(nav,viewport);
       }
+      if (viewport.width <= 430) {
+        // GPS routing geography only: synthetic candidates and mocked backend.
+        await context.grantPermissions(["geolocation"], { origin });
+        await context.setGeolocation({ latitude: 55.67, longitude: 12.52, accuracy: 10 });
+        destinationAddresses = ["1", "3", "5"].map((n, i) => makeAddress("Gammel Torv", n, "1457", "København K", i+5));
+        await page.goto(origin + "/tools/destination");
+        const candidates = page.getByTestId("destination-gps-confirmation");
+        const result = page.getByTestId("destination-result");
+        const ordinary = candidates.getByTestId("destination-gps-choice-street-0");
+        await ordinary.waitFor({ state: "visible", timeout: 30000 });
+        assert.equal(await candidates.getByTestId(/^destination-gps-choice-/).count(), 1);
+        assert.equal(await result.isVisible(), false);
+        await ordinary.click();
+        await result.waitFor({ state: "visible" });
+        await page.getByText("Gammel Torv · Indre by", { exact: true }).waitFor();
+        destinationAddresses = ["1", "3"].map(n => makeAddress("Uopfundet testgade", n, "1457", "København K"));
+        await page.reload();
+        const unknown = candidates.getByTestId("destination-gps-choice-unmapped-street-0");
+        await unknown.waitFor({ state: "visible", timeout: 30000 });
+        assert.equal(await candidates.getByTestId(/^destination-gps-choice-/).count(), 1);
+        await unknown.click();
+        assert.equal(await result.isVisible(), false);
+        await page.getByText(/Vejen findes ikke i den officielle visitationstabel/).first().waitFor();
+        destinationAddresses = [makeAddress("Jagtvej", "119", "2200", "København N"), makeAddress("Jagtvej", "120", "2200", "København N")];
+        await page.reload();
+        await candidates.getByTestId("destination-gps-choice-address-0").waitFor({state:"visible",timeout:30000});
+        assert.equal(await candidates.getByTestId(/^destination-gps-choice-address-/).count(), 2);
+        assert.equal(await result.isVisible(), false);
+        await candidates.getByTestId("destination-gps-choice-address-0").click();
+        await result.waitFor({state:"visible"});
+        destinationAddresses = [makeAddress("Jagtvej", "", "2200", "København N")];
+        await page.reload();
+        await candidates.getByTestId("destination-gps-choice-address-0").waitFor({state:"visible",timeout:30000});
+        await candidates.getByTestId("destination-gps-choice-address-0").click();
+        await page.getByTestId("destination-gps-street-details").waitFor({state:"visible"});
+        assert.equal(await result.isVisible(), false);
+        destinationAddresses = [
+          { ...makeAddress("Testvej", "1", "2630", "Taastrup"), municipalityCode: "0169" },
+          { ...makeAddress("Testvej", "3", "2650", "Hvidovre"), municipalityCode: "0167" },
+        ];
+        await page.reload();
+        await candidates.getByTestId("destination-gps-choice-municipality-0").waitFor({state:"visible",timeout:30000});
+        assert.equal(await candidates.getByTestId(/^destination-gps-choice-municipality-/).count(), 2);
+        assert.equal(await result.isVisible(), false);
+        await page.goto(origin + "/home");
+      }
       if (viewport.width === 430) {
         // Burn estimation: partial region labels and live horizontal wheel in real RN Web.
         await page.goto(origin + "/tools/brandsaar");

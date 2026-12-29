@@ -40,7 +40,7 @@ import {
   reverseGeocodeDestination,
   type DestinationGeocodedAddress,
 } from "../../src/services/destinationGeocoder";
-import { buildGpsConfirmationChoices, type GpsConfirmationChoice } from "../../src/domain/destination/gpsConfirmation";
+import { buildGpsConfirmationChoices, getUnconditionalStreet, type GpsConfirmationChoice } from "../../src/domain/destination/gpsConfirmation";
 import { useSettings } from "../../src/state/settings";
 import { Background } from "../../src/ui/Background";
 import { ClinicalDisclosure } from "../../src/ui/ClinicalDisclosure";
@@ -507,6 +507,11 @@ export default function DestinationTool() {
   );
 
   const pendingGeocodeContextRef = useRef<GeocodeResolutionContext | null>(null);
+  const currentGpsChoices = useRef(gpsConfirmationChoices);
+  useLayoutEffect(() => {
+    currentGpsChoices.current = gpsConfirmationChoices;
+    return () => { currentGpsChoices.current = []; };
+  }, [gpsConfirmationChoices]);
 
   const [bydel, setBydel] = useState<Bydel | "">("");
   const [kommune, setKommune] = useState<Kommune | "">("");
@@ -1884,7 +1889,11 @@ export default function DestinationTool() {
 
   const confirmGpsChoice = (choice: GpsConfirmationChoice) => {
     const context = pendingGeocodeContextRef.current;
-    const candidate = choice.kind === "address" ? pendingAddressCandidates[choice.candidateIndex] : null;
+    // A previous result (or a double tap) cannot confirm a newer location.
+    if (!context || !currentGpsChoices.current.includes(choice)) return;
+    currentGpsChoices.current = [];
+    const candidate = choice.kind === "address" || choice.kind === "street" || choice.kind === "unmapped-street"
+      ? pendingAddressCandidates[choice.candidateIndex] : null;
     setPendingAddressCandidates([]);
     pendingGeocodeContextRef.current = null;
     setRequiresAddressConfirmation(false);
@@ -1893,6 +1902,31 @@ export default function DestinationTool() {
 
     if (choice.kind === "municipality") {
       applyManualLocationMatch({ area: "region", kommune: choice.kommune }, choice.label);
+      return;
+    }
+    if (choice.kind === "street") {
+      const ordinary = getUnconditionalStreet(STREET_SAMPLE, choice.street, STREET_ALIASES);
+      // Revalidate the exact source at confirmation. No representative house
+      // number is stored or presented as a verified patient address.
+      if (ordinary && candidate && applyStreetRoute(choice.street, "", undefined, undefined)) {
+        setHouseNumberQ("");
+        setPostalCodeQ(choice.postcode);
+        setDetectedArea({
+          label: choice.label, street: choice.street, postcode: choice.postcode,
+          city: candidate.city ?? undefined, accuracyMeters: context.accuracy ?? undefined,
+          locationSource: context.locationSource, cachedAgeMs: context.cachedAgeMs,
+        });
+        setSearchVisible(false);
+        closeAllDropdowns();
+        return;
+      }
+      setArea(null); setBydel(""); setKommune(""); setDetectedArea(null);
+      setManualHospitalCode("");
+      setSearchVisible(true);
+      setLocationStatus("not_found");
+      setLocationMessage(lang === "da"
+        ? "Gaden kan ikke afgøres sikkert. Kontrollér adressen."
+        : "The street cannot be resolved safely. Check the address.");
       return;
     }
     if (choice.kind === "manual-municipality") {
@@ -2297,9 +2331,11 @@ export default function DestinationTool() {
                   }}
                 >
                   <Text style={{ color: theme.colors.text, fontWeight: "900", fontSize: 17 }}>
-                    {gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind !== "address")
+                    {gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind === "municipality" || c.kind === "manual-municipality")
                       ? lang === "da" ? "Vælg kommune" : "Choose municipality"
-                      : gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind === "address")
+                      : gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind === "street" || c.kind === "unmapped-street")
+                        ? lang === "da" ? "Bekræft gade" : "Confirm street"
+                        : gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind === "address")
                         ? lang === "da" ? "Bekræft adresse og husnummer" : "Confirm address and house number"
                         : lang === "da" ? "Bekræft placering" : "Confirm location"}
                   </Text>
@@ -2317,7 +2353,9 @@ export default function DestinationTool() {
                           accessibilityRole="button"
                           accessibilityLabel={choice.kind === "manual-municipality"
                             ? lang === "da" ? "Vælg kommune manuelt" : "Choose municipality manually"
-                            : choice.label}
+                            : choice.kind === "unmapped-street"
+                              ? `${choice.label} — ${lang === "da" ? "Ikke i visitationstabellen" : "Not in the routing table"}`
+                              : choice.label}
                           onPress={() => confirmGpsChoice(choice)}
                           style={({ pressed }) => ({
                             minHeight: 52,
@@ -2334,7 +2372,9 @@ export default function DestinationTool() {
                           <Text style={{ color: theme.colors.text, fontWeight: "800", fontSize: 16 }}>
                             {choice.kind === "manual-municipality"
                               ? lang === "da" ? "Vælg kommune manuelt" : "Choose municipality manually"
-                              : choice.label}
+                              : choice.kind === "unmapped-street"
+                                ? `${choice.label} — ${lang === "da" ? "Ikke i visitationstabellen" : "Not in the routing table"}`
+                                : choice.label}
                           </Text>
                         </Pressable>
                       ))}
@@ -2369,7 +2409,7 @@ export default function DestinationTool() {
                       style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 8 }}
                     >
                       <Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>
-                        {gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind !== "address")
+                        {gpsConfirmationChoices.length > 0 && gpsConfirmationChoices.every(c => c.kind === "municipality" || c.kind === "manual-municipality")
                           ? lang === "da" ? "Skift kommune" : "Change municipality"
                           : lang === "da" ? "Ret adresse" : "Correct address"}
                       </Text>

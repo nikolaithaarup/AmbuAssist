@@ -741,7 +741,7 @@ describe("DestinationTool simplified entry flow", () => {
     ).toBeGreaterThan(0);
   });
 
-  test("web requires explicit confirmation of a mapped Copenhagen address", async () => {
+  test("web requires explicit confirmation of an ordinary Copenhagen street", async () => {
     const originalOs = Object.getOwnPropertyDescriptor(Platform, "OS");
     Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
     try {
@@ -752,10 +752,10 @@ describe("DestinationTool simplified entry flow", () => {
       const renderer = await renderTool();
       await pressGps(renderer.root);
       const root = renderer.root;
-      expect(renderedText(root)).toContain("Bekræft adresse og husnummer");
+      expect(renderedText(root)).toContain("Bekræft gade");
       expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
       await act(async () => {
-        gpsChoiceButton(root, "destination-gps-choice-address-0").props.onPress();
+        gpsChoiceButton(root, "destination-gps-choice-street-0").props.onPress();
         await Promise.resolve();
       });
       expect(root.findAllByProps({ testID: "destination-result" }).length).toBeGreaterThan(0);
@@ -900,12 +900,12 @@ describe("DestinationTool simplified entry flow", () => {
     }
   });
 
-  test("web asks for the missing city house number without routing first", async () => {
+  test("web asks for the missing split-street house number without routing first", async () => {
     const originalOs = Object.getOwnPropertyDescriptor(Platform, "OS");
     Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
     try {
       mockReverseGeocode.mockResolvedValue([{
-        street: "Gammel Torv", postalCode: "1457", city: "København K", municipalityCode: "0101",
+        street: "Jagtvej", postalCode: "2200", city: "København N", municipalityCode: "0101",
       }]);
       const renderer = await renderTool();
       await pressGps(renderer.root);
@@ -915,6 +915,41 @@ describe("DestinationTool simplified entry flow", () => {
       });
       expect(renderedText(renderer.root)).toContain("Husnummer");
       expect(renderer.root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+    } finally {
+      if (originalOs) Object.defineProperty(Platform, "OS", originalOs);
+    }
+  });
+
+  test("web confirms one ordinary city street without choosing a house or requiring a missing number", async () => {
+    const originalOs = Object.getOwnPropertyDescriptor(Platform, "OS");
+    Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
+    try {
+      mockReverseGeocode.mockResolvedValue(["1", "3", undefined].map(streetNumber => ({
+        street: "Gammel Torv", streetNumber, postalCode: "1457", city: "København K", municipalityCode: "0101",
+      })));
+      const { root } = await renderTool();
+      await pressGps(root);
+      expect(renderedText(root)).toContain("Bekræft gade");
+      expect(root.findAllByProps({ testID: "destination-gps-choice-street-0" }).length).toBeGreaterThan(0);
+      expect(root.findAllByProps({ testID: "destination-gps-choice-street-1" })).toHaveLength(0);
+      expect(root.findAllByProps({ testID: "destination-gps-choice-address-0" })).toHaveLength(0);
+      expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+      const oldPress = gpsChoiceButton(root, "destination-gps-choice-street-0").props.onPress;
+      await act(async () => { oldPress(); });
+      expect(root.findAllByProps({ testID: "destination-result" }).length).toBeGreaterThan(0);
+      expect(renderedText(root)).toContain("Gammel Torv · Indre by");
+      expect(renderedText(root)).not.toContain("Gammel Torv 1");
+      // A stale captured handler cannot re-confirm the old street.
+      mockReverseGeocode.mockResolvedValue([{ street: "Uopfundet testgade", streetNumber: "1",
+        postalCode: "1457", city: "København K", municipalityCode: "0101" }]);
+      await act(async () => {
+        root.findAllByProps({ testID: "destination-primary-gps" })[0]
+          .find(node => typeof node.props.onPress === "function").props.onPress();
+        await Promise.resolve(); await Promise.resolve();
+      });
+      await act(async () => { oldPress(); });
+      expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+      expect(renderedText(root)).toContain("Ikke i visitationstabellen");
     } finally {
       if (originalOs) Object.defineProperty(Platform, "OS", originalOs);
     }

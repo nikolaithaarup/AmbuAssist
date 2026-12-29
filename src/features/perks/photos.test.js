@@ -84,6 +84,10 @@ describe("directory artwork", () => {
     const image = root.findByType(Image);
     expect(image.props.source).toBe(101);
     act(() => image.props.onError());
+    const wordmark = root.findByType(Image);
+    expect(wordmark.props.testID).toBe("perk-wordmark");
+    expect(wordmark.props.resizeMode).toBe("contain");
+    act(() => wordmark.props.onError());
     expect(root.findAllByType(Image)).toHaveLength(0);
     expect(root.findAllByProps({ testID: "perk-name-tile" }).length).toBeGreaterThan(0);
     expect(root.findAllByType(Text).some(node => node.props.children === "NIMS")).toBe(true);
@@ -104,10 +108,13 @@ describe("directory artwork", () => {
 
 
 describe("merchant identity tiles", () => {
-  test("three unlicensed merchants use simple non-logo text and McDonald's uses the sourced vector", () => {
+  test("Nims/Kenneths use local wordmarks, Siesta keeps neutral text, and McDonald's uses the sourced vector", () => {
     expect(merchantIdentity("cafe-nims").label).toBe("NIMS");
     expect(merchantIdentity("kenneths-bageri").label).toBe("KB");
+    expect(merchantIdentity("cafe-nims").wordmark).toBeDefined();
+    expect(merchantIdentity("kenneths-bageri").wordmark).toBeDefined();
     expect(merchantIdentity("restaurant-siesta").label).toBe("SIESTA");
+    expect(merchantIdentity("restaurant-siesta").wordmark).toBeUndefined();
     expect(merchantIdentity("mcdonalds-hvidovre-hospital").arches).toBe(true);
     expect(goldenArches.fill).toBe("#fc0");
     expect(merchantIdentity("demo-fake", "Fake Cafe")).toBeUndefined();

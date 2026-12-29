@@ -108,6 +108,7 @@ function ShopCard({
         <Artwork
           key={branch.id}
           shopId={shop.id}
+          shopName={shop.name}
           branchId={branch.id}
           category={shop.categories[0]}
           size={compact ? 70 : 84}

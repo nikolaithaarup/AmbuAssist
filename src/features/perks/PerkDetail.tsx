@@ -88,6 +88,7 @@ export default function PerkDetail({
             <Artwork
               key={branch.id}
               shopId={shop.id}
+              shopName={shop.name}
               branchId={branch.id}
               category={shop.categories[0]}
               size={wide ? 104 : 80}

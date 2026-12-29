@@ -8,7 +8,7 @@ Kataloget er en del af den almindelige værktøjsliste. Liste og detaljer bruger
 - Et bekræftet tilbud med en fremtidig startdato kan vises med **Kommende** og datoen på både listen og detaljesiden. Det gælder ikke før startdatoen i København. Ubekræftede og udløbne tilbud vises ikke. Siesta gælder fra 1. januar 2027 ved fremvisning af medarbejder-ID eller ved fremmøde i uniform; ingen takeaway-begrænsning er bekræftet.
 - `crew-experienced` er en særskilt redaktionelt godkendt, gentagen førstehåndserfaring. Vis altid forbeholdet på både listen og detaljesiden. Den pågældende filial må hverken have positiv forhandlerbekræftelse, bekræftelsesdato eller stemmerevision. En afventende henvendelse eller et rygte er ikke tilstrækkeligt.
 - Ved en senere skriftlig aftale skal den konkrete filial gennemgås igen. Opdatér dens eksisterende id og brug kun de vilkår, som faktisk er aftalt.
-- Billederne i `assets/perks` er de eksisterende illustrationer fra den godkendte visning. Et foto kræver dokumenterede rettigheder til offentlig distribution, kilde og licens. Der er ingen registrerede fotos.
+- Billederne i `assets/perks` er de eksisterende kategoriillustrationer. De aktuelle virksomheder bruger i stedet små navnefliser eller det dokumenterede McDonald’s-symbol. Et foto kræver dokumenterede rettigheder til offentlig distribution, kilde og licens. Der er ingen registrerede fotos.
 
 ## Opdatering
 
@@ -46,3 +46,9 @@ Adressekilderne dokumenterer placering. Rabatter og vilkår bygger på den særs
 - McDonald's Hvidovre: [officiel restaurant-side](https://www.mcdonalds.com/dk/da-dk/location/hvidovre/hvidovre/kettevej-3/55.html); intet offentliggjort telefonnummer uden officiel bekræftelse.
 
 Link og telefon er offentlige kontaktveje, ikke en bekræftelse af onlinebestilling eller rabat via hjemmeside. Vis kun filialens kontrollerede telefonnummer. Kritiske vilkår er uændrede. Korttjenesten vælges ved første tryk på adressen; appen kan huske udelukkende det valgte navn lokalt på enheden. Foretrukken kortapp på OS-niveau kan ikke aflæses sikkert i en PWA. Brugeren kan skifte korttjeneste; appen sender kun destinationsadressen til den valgte korttjeneste ved tryk.
+
+
+## Visuel identifikation kontrolleret 29. december 2026
+
+- McDonald’s: den geometriske Golden Arches-vektor fra [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:McDonald%27s_Golden_Arches.svg), filrevision 2. september 2024, erklæret public domain (PD-textlogo). [Original SVG](https://upload.wikimedia.org/wikipedia/commons/3/36/McDonald%27s_Golden_Arches.svg). Koden gengiver den samme path, viewBox og farve, uden ekstern indlæsning. Varemærket bruges kun deskriptivt til identifikation af den konkrete restaurant, ikke som sponsor- eller partnerskabslogo; se [Varemærkelovens § 10](https://vmguidelines.dkpto.dk/love-og-regler-med-tilknyttede-artikler/varemaerkeloven-%28lbk-nr-88-af-29012019%29/kapitel-1-b-begraensninger-i-et-varemaerkes-retsvirkninger/vml--10.aspx). Forbehold om rabatterfaring og manglende skriftlig bekræftelse står fortsat på kort og detaljeside. Native fallback er navnetekst, ikke en ændret kopi af logoet.
+- Café Nims, Kenneths Bageri og Restaurant Siesta: egne, enkle systemtypografiske navnefliser (NIMS / KB / SIESTA). Der er ikke fremfundet klar tilladelse til at genbruge deres officielle fotos eller grafiske logoer. Fliserne er ikke deres logoer; ingen kopierede eller fiktive butiksfotos. Efter eventuel tilladelse kan en lokal, dokumenteret fotoasset registreres i `photos.ts` som før. Den har prioritet over navneflisen. Alle foto-fejl falder sikkert tilbage til identitet.

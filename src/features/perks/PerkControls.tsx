@@ -5,6 +5,7 @@ import { theme } from "../../ui/theme";
 import { SUPPORT_EMAIL } from "../support/email";
 import type { Category, Language } from "./directory";
 import { photosFor } from "./photos";
+import { goldenArches, merchantIdentity } from "./merchantIdentity";
 
 const illustrations = {
   coffee: require("../../../assets/perks/coffee.webp"),
@@ -119,6 +120,7 @@ export function Control({
 
 export function Artwork({
   shopId,
+  shopName,
   branchId,
   category,
   size,
@@ -126,6 +128,7 @@ export function Artwork({
   detail,
 }: {
   shopId: string;
+  shopName?: string;
   branchId: string;
   category: Category;
   size: number;
@@ -136,9 +139,10 @@ export function Artwork({
   const photos = photosFor(shopId, branchId);
   const photo = photos[attempt];
   const source = photo?.asset ?? illustrations[category];
-  const failed = attempt > photos.length;
+  const identity = !photo ? merchantIdentity(shopId, shopName) : undefined;
+  const failed = !identity && attempt > photos.length;
   const caption = photo ? (lang === "da" ? "Foto" : "Photo") : "Illustration";
-  const badge = detail || failed ? null : caption;
+  const badge = detail || failed || identity ? null : caption;
   const next = () => setAttempt(attempt + 1);
 
   return (
@@ -154,7 +158,18 @@ export function Artwork({
           justifyContent: "center",
         }}
       >
-        {failed ? (
+        {identity ? (
+          <View testID="perk-identity" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
+            style={{ width: size, height: size, alignItems: "center", justifyContent: "center", backgroundColor: identity.background }}>
+            {identity.arches && Platform.OS === "web" ? (
+              <svg data-testid="perk-arches" aria-hidden="true" viewBox={goldenArches.viewBox} width={size * 0.62} height={size * 0.62}>
+                <path fill={goldenArches.fill} d={goldenArches.path} />
+              </svg>
+            ) : (
+              <Text testID="perk-name-tile" accessibilityElementsHidden style={{ color: identity.foreground, fontWeight: "800", fontSize: identity.label.length > 4 ? size * 0.16 : size * 0.25, letterSpacing: 0.5 }}>{identity.label}</Text>
+            )}
+          </View>
+        ) : failed ? (
           <HomeIcon name="tag" size={28} />
         ) : Platform.OS === "web" && typeof source !== "number" ? (
           <img
@@ -197,7 +212,7 @@ export function Artwork({
           </Text>
         )}
       </View>
-      {detail && !failed && (
+      {detail && !failed && !identity && (
         <Text style={[styles.small, { fontSize: 11, textAlign: "center" }]}>
           {photo ? [caption, photo.credit, photo.licence].join(" · ") : caption}
         </Text>

@@ -127,8 +127,7 @@ async function checkLocation(page, list) {
 export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   assert.deepEqual(catalogue.map((shop) => shop.id).sort(), Object.keys(release).sort());
   const missingImages = page.viewportSize().width === 320;
-  let blockedImages = 0;
-  const blockImage = (route) => { blockedImages++; return route.abort(); };
+  const blockImage = (route) => route.abort();
   if (missingImages) await page.route("**/*.webp*", blockImage);
   // Page-scoped mock, cleared by navigation before the clinical GPS tests.
   await page.evaluate((width) => {
@@ -160,16 +159,16 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom", "34px"));
   await assertDocked(34);
   await list.getByText(/4 steder · 6 afdelinger/i).waitFor();
-  if (missingImages) {
-    await list.getByTestId("cafe-nims").locator("img").waitFor({ state: "detached" });
-    assert.ok(blockedImages > 0, "Test must exercise the missing artwork fallback");
-  }
+  // Current merchants use local text/vector identities, not category photos.\n  // Blocking bitmap assets must leave every identity visible. Photo fallback\n  // remains covered by the dedicated native/web image error tests.\n  for (const shop of catalogue) await list.getByTestId(shop.id).getByTestId("perk-identity").waitFor();\n  assert.equal(await list.getByTestId("mcdonalds-hvidovre-hospital").getByTestId("perk-arches").count(), 1);
   await checkSurface(list);
   await checkLocation(page, list);
 
   const detail = page.getByTestId("perks-detail");
   const checkBranch = async (shop, branch) => {
     await page.waitForURL((url) => url.pathname === "/tools/crew-perk" && url.searchParams.get("id") === branch.id);
+    await detail.getByTestId("perk-identity").waitFor();
+    assert.equal(await detail.getByTestId("perk-arches").count(), shop.id === "mcdonalds-hvidovre-hospital" ? 1 : 0);
+    if(shop.id !== "mcdonalds-hvidovre-hospital") assert.equal(await detail.getByTestId("perk-name-tile").count(), 1);
     const address = detail.getByTestId("perk-address");
     await address.waitFor();
     assert.match(await address.innerText(), /↗/);

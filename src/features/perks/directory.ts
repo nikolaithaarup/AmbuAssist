@@ -48,6 +48,7 @@ const terms = z.strictObject({
   offer: text,
   scope: text,
   instructions: text,
+  feedbackRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   purchase: text,
   restrictions: text.optional(),
   hours: text.optional(),

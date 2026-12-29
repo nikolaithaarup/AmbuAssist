@@ -6,7 +6,7 @@ import { ToolActionButton, ToolSectionLabel, ToolSurface } from "../../ui/ToolSu
 import { CollapsibleCard } from "../../ui/CollapsibleCard";
 import { theme } from "../../ui/theme";
 import { useCatalogue } from "./catalogue";
-import { areaName, categoryName, mapLinks, type Language } from "./directory";
+import { areaName, categoryName, mapLinks, type Branch, type Language } from "./directory";
 import { Artwork, Contact, Control, c, styles as s } from "./PerkControls";
 import { qr } from "./demoQr";
 import { DemoOfferFeedback } from "./OfferFeedback";
@@ -17,12 +17,14 @@ export default function PerkDetail({
   lang,
   demo,
   footer,
+  renderLiveFeedback,
 }: {
   branchId: string;
   onSelectBranch: (id: string) => void;
   lang: Language;
   demo: boolean;
   footer?: React.ReactNode;
+  renderLiveFeedback?: (branch: Branch) => React.ReactNode;
 }) {
   const catalogue = useCatalogue(lang, demo);
   const [maps, showMaps] = useState(false);
@@ -159,7 +161,7 @@ export default function PerkDetail({
                   </Text>
                 )}
               </ToolSurface>
-              {demo && <DemoOfferFeedback branchId={branch.id} lang={lang} />}
+              {demo ? <DemoOfferFeedback branchId={branch.id} lang={lang} /> : renderLiveFeedback?.(branch)}
               <View style={{ gap: theme.spacing.xxs }}>
                 {field(tr("Hvad får jeg?", "What do I get?"), branch.scope)}
                 {!!branch.restrictions && (

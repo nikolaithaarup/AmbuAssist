@@ -69,6 +69,7 @@ export function Control({
   plain,
   style,
   testID,
+  disabled = false,
 }: {
   label: string;
   children: ReactNode;
@@ -78,6 +79,7 @@ export function Control({
   plain?: boolean;
   style?: ViewStyle;
   testID?: string;
+  disabled?: boolean;
 }) {
   const [focused, focus] = useState(false);
   const [hovered, hover] = useState(false);
@@ -86,7 +88,9 @@ export function Control({
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
-      accessibilityState={Platform.OS === "web" ? undefined : { selected, expanded }}
+      disabled={disabled}
+      aria-disabled={disabled || undefined}
+      accessibilityState={Platform.OS === "web" ? undefined : { selected, expanded, disabled }}
       aria-pressed={selected}
       aria-expanded={expanded}
       onFocus={() => focus(true)}
@@ -102,6 +106,7 @@ export function Control({
         (hovered || pressed) && { backgroundColor: c.pressed },
         focused && { borderColor: c.headingAccent },
         pressed && { opacity: 0.8 },
+        disabled && { opacity: 0.65 },
       ]}
     >
       {children}

@@ -1,4 +1,5 @@
 import { mergePerks, withdrawPerk } from "./updateCrewPerks";
+import { assignFeedbackRevision } from "./crewPerksFeedbackManifest";
 import { readPublished } from "../src/features/perks/directory";
 
 const branch = {
@@ -25,7 +26,7 @@ const today = "2028-04-04";
 test("partial corrections preserve every other branch, business, and stable ID", () => {
   const update = patch({ offer: "Te" });
   const result = mergePerks(current, update, today);
-  expect(result).toEqual([{ ...shop, branches: [{ ...branch, offer: "Te" }, sibling] }, other]);
+  expect(result).toEqual([{ ...shop, branches: [assignFeedbackRevision({ ...branch, offer: "Te" } as Parameters<typeof assignFeedbackRevision>[0]), sibling] }, other]);
   expect(mergePerks(result, update, today)).toEqual(result);
   expect(current[0].branches[0].offer).toBe("Kaffe");
 });
@@ -37,8 +38,8 @@ test("inserts a branch and a shop without dropping past offers from the source",
     changes({ ...shop, branches: [sibling] }, other),
     today,
   );
-  expect(result[0].branches).toEqual([old, sibling]);
-  expect(readPublished(result, today)).toEqual([{ ...shop, branches: [sibling] }, other]);
+  expect(result[0].branches).toEqual([old, assignFeedbackRevision(sibling as Parameters<typeof assignFeedbackRevision>[0])]);
+  expect(readPublished(result, today)).toEqual([{ ...shop, branches: [assignFeedbackRevision(sibling as Parameters<typeof assignFeedbackRevision>[0])] }, { ...other, branches: other.branches.map((b) => assignFeedbackRevision(b as Parameters<typeof assignFeedbackRevision>[0])) }]);
 });
 
 test.each([

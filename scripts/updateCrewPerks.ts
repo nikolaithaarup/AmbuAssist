@@ -1,6 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
+import { assignFeedbackRevision } from "./crewPerksFeedbackManifest";
 import { catalogueSchema, copenhagenDay, isActive, isApproved } from "../src/features/perks/directory";
 
 const update = z.strictObject({
@@ -22,7 +23,8 @@ export function mergePerks(current: unknown, changes: unknown, today = copenhage
   const parsed = update.safeParse(changes);
   if (!parsed.success || !parsed.data.upserts.length) throw new Error("Invalid or empty update file.");
 
-  for (const next of parsed.data.upserts) {
+  for (const approved of parsed.data.upserts) {
+    const next = { ...approved, branches: approved.branches.map(assignFeedbackRevision) };
     if (!next.branches.every((b) => isActive(b, today))) {
       throw new Error("Every update must be approved, verified and active.");
     }

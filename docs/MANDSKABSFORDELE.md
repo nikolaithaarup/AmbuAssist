@@ -134,3 +134,37 @@ eller låne Watch-simulationsnøgler.
   CSRF, afvist rolle, fejlet transaktion samt afgrænset administrativ visning.
   Verificer, at live-listen ikke kan få demoens stemmer. Før godkendelse af
   den servervaliderede funktion forbliver feedbacken et lokalt demo-eksempel.
+
+### Klargjort serverintegration (særskilt review)
+
+I review/crew-perks-live-feedback-20261229 er den rigtige klient adskilt fra
+den fiktive demo. Den er slået fra, medmindre EXPO_PUBLIC_CREW_PERKS_FEEDBACK=1
+og appen viser en aktiv, godkendt filial med en feedbackRevision. Kun online
+webbrugere med en aktiv, serververificeret Portal-session kan se/afgive et
+svar. Gæster, offline-cache og legacy BAM-profiler kan ikke stemme. Den
+tilhørende Portal-reviewgren er review/ambuassist-offer-feedback-20261229.
+Begge grene er klargjort, men ingen livekonfiguration eller data er oprettet.
+
+Den lille skala henter serverens positive total og eget svar, ændrer/sletter
+med eksplicit ønsket tilstand, og viser ikke et optimistisk resultat. Ved
+mistet svar vises neutral fejl; nyt forsøg henter kun tilstanden, ikke en ny
+stemme. Et skift af konto, filial eller revision afbryder uafsluttede
+anmodninger i klienten. Ingen lokal kø eller lagring af stemmer eller
+brugeridentitet.
+
+Importer godkendte tilbud med det eksisterende perks:update-script, som nu
+udleder en stabil SHA-256 feedbackRevision af filial og væsentlige tilbudsvilkår.
+En ændring i rabat, scope, instruktioner, betingelser, adresse eller
+gyldighedsdatoer giver en ny revision. Åbningstider og seneste bekræftelse
+ændrer ikke revisionen. Ældre poster uden revision er fortsat uden feedback.
+Kør npm run --silent perks:feedback-manifest for at fremstille Portalens
+server-ejede manifest fra det **godkendte publicerede katalog**, ikke fra
+private arbejdsfiler. Uoverensstemmende revisionshash afvises ved aktiveret
+feedback-build. Ved rettelse/tilbagetrækning skal Portalens gamle revision
+deaktiveres før den nye visning frigives.
+
+Før første aktivering, gennemfør den særskilte Portal-checkliste med
+syntetiske testkonti og godkendt isoleret database, retention/sletning,
+anmodningsbegrænsning og præcis kanonisk oprindelse. Kontroller også
+genoptagelse på fysisk iPhone med en gyldig Portal-session. Den normale
+fiktive reviewgren fungerer fortsat uafhængigt uden alle disse indstillinger.

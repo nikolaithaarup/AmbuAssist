@@ -40,6 +40,17 @@ export function DemoOfferFeedback({ branchId, lang }: { branchId: string; lang: 
     : myVote === "not-worked"
       ? tr("Ved aktivering sendes negative svar til privat gennemgang.", "Once enabled, negative feedback goes to private review.")
       : "";
+  return <OfferFeedbackScale lang={lang} value={{ myVote, positiveCount }} onVote={(vote) => press(branchId, vote)} demo status={status} />;
+}
+
+export function OfferFeedbackScale({
+  lang, value, onVote, demo = false, disabled = false, status = "",
+}: {
+  lang: Language; value: { myVote: Vote | null; positiveCount: number };
+  onVote: (vote: Vote) => void; demo?: boolean; disabled?: boolean; status?: string;
+}) {
+  const { myVote, positiveCount } = value;
+  const tr = (da: string, en: string) => lang === "da" ? da : en;
   const positiveLabel = positiveCount === 1
     ? tr("1 positiv erfaring", "1 positive experience")
     : tr(positiveCount + " positive erfaringer", positiveCount + " positive experiences");
@@ -52,15 +63,16 @@ export function DemoOfferFeedback({ branchId, lang }: { branchId: string; lang: 
         <View
           role="group"
           accessibilityLabel={tr(
-            "Feedback om rabatten · " + positiveLabel + ", kun demo",
-            "Discount feedback · " + positiveLabel + ", demo only",
+            "Feedback om rabatten · " + positiveLabel + (demo ? ", kun demo" : ""),
+            "Discount feedback · " + positiveLabel + (demo ? ", demo only" : ""),
           )}
           style={local.scale}
         >
           <Control
             label={tr("Ja, rabatten virkede", "Yes, the discount worked")}
             selected={myVote === "worked"}
-            onPress={() => press(branchId, "worked")}
+            onPress={() => onVote("worked")}
+            disabled={disabled}
             plain
             style={local.button}
           >
@@ -77,7 +89,8 @@ export function DemoOfferFeedback({ branchId, lang }: { branchId: string; lang: 
           <Control
             label={tr("Nej, rabatten virkede ikke", "No, the discount did not work")}
             selected={myVote === "not-worked"}
-            onPress={() => press(branchId, "not-worked")}
+            onPress={() => onVote("not-worked")}
+            disabled={disabled}
             plain
             style={local.button}
           >
@@ -87,10 +100,10 @@ export function DemoOfferFeedback({ branchId, lang }: { branchId: string; lang: 
           </Control>
         </View>
       </View>
-      <Text accessibilityLiveRegion="polite" style={s.small}>
-        {tr("DEMO · Intet sendes.", "DEMO · Nothing is sent.")}
-        {!!status && (" " + status)}
-      </Text>
+      {(demo || !!status) && <Text accessibilityLiveRegion="polite" style={s.small}>
+        {demo && tr("DEMO · Intet sendes.", "DEMO · Nothing is sent.")}
+        {!!status && ((demo ? " " : "") + status)}
+      </Text>}
     </View>
   );
 }

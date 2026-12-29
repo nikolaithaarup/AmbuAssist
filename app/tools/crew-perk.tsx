@@ -3,6 +3,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useT } from "../../src/i18n/useT";
 import PerkDetail from "../../src/features/perks/PerkDetail";
 import { isDemo } from "../../src/features/perks/mode";
+import { LiveOfferFeedback } from "../../src/features/perks/LiveOfferFeedback";
+import { isLiveFeedbackEnabled } from "../../src/features/perks/liveFeedback";
 
 export default function DetailRoute() {
   const { lang } = useT();
@@ -10,7 +12,7 @@ export default function DetailRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <Background>
-      <PerkDetail lang={lang} demo={isDemo} branchId={id} onSelectBranch={(id) => router.setParams({ id })} />
+      <PerkDetail lang={lang} demo={isDemo} branchId={id} onSelectBranch={(id) => router.setParams({ id })} renderLiveFeedback={isLiveFeedbackEnabled ? (branch) => <LiveOfferFeedback branch={branch} lang={lang} /> : undefined} />
     </Background>
   );
 }

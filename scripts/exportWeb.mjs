@@ -54,6 +54,12 @@ if (process.env.EXPO_PUBLIC_CREW_PERKS_DEMO === "1") {
   }
 }
 
+if (process.env.EXPO_PUBLIC_CREW_PERKS_FEEDBACK === "1" && process.env.EXPO_PUBLIC_CREW_PERKS_DEMO !== "1") {
+  const checked = spawnSync(process.execPath, ["--import", "tsx", resolve("scripts", "crewPerksFeedbackManifest.ts"), "--validate"], { stdio: "inherit" });
+  if (checked.error) throw checked.error;
+  if (checked.status !== 0) process.exit(checked.status ?? 1);
+}
+
 const buildId = resolveBuildId();
 const versionPath = resolve("public", "version.json");
 const expoCliPath = resolve("node_modules", "expo", "bin", "cli");

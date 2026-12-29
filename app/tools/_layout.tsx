@@ -26,6 +26,8 @@ import {
 
 const HEADER_BAR_HEIGHT = 58;
 const TITLE_KEYS: Record<string, any> = {
+  "/tools/crew-perks": "tool_crewPerks_title",
+  "/tools/crew-perk": "tool_crewPerks_title",
   "/tools/destination": "tool_dest_title",
   "/tools/weight-joule-dose": "tool_weightDose_title",
   "/tools/trombolysis": "tool_trombolysis_title",
@@ -79,7 +81,6 @@ export default function ToolsLayout() {
     Platform.OS === "web" ? (isCompact ? 56 : 60) : HEADER_BAR_HEIGHT;
   const topOffset = statusBarH + headerBarHeight;
   const title = useMemo(() => {
-    if (pathname === "/tools/crew-perks" || pathname === "/tools/crew-perk") return lang === "da" ? "Mandskabsfordele" : "Crew perks";
     const key = TITLE_KEYS[pathname];
     if (key) return t(key);
     const slug = pathname.split("/").filter(Boolean).at(-1) ?? "";
@@ -119,7 +120,8 @@ export default function ToolsLayout() {
     <Animated.View style={favouriteFeedback.animatedStyle}>
       <Pressable
       accessibilityRole="button"
-      accessibilityLabel={favourite ? "Remove favourite" : "Add favourite"}
+      accessibilityLabel={`${t(favourite ? "removeFavourite" : "addFavourite")} · ${title}`}
+      aria-pressed={favourite}
       onPress={() => {
         hapticFavourite();
         toggleFavourite(pathname);
@@ -191,7 +193,7 @@ export default function ToolsLayout() {
             numberOfLines={3}
             style={{
               color: theme.colors.text,
-              fontSize: title === "Mandskabsfordele" ? 15 : 17,
+              fontSize: title.length >= 16 ? 15 : 17,
               lineHeight: 22,
               fontWeight: "800",
             }}

@@ -7,11 +7,13 @@ export async function checkCrewPerks(browser, origin) {
     [375, 667, "unavailable"],
     [390, 844, "granted"],
     [430, 780, "inaccurate"],
-    [1280, 800, "granted"],
+    [768, 1024, "granted"],
+    [1440, 900, "granted"],
   ]) {
     const context = await browser.newContext({
       viewport: { width, height },
       hasTouch: width < 600,
+      colorScheme: width === 390 || width === 768 ? "light" : "dark",
       serviceWorkers: "block",
       reducedMotion: "reduce",
     });
@@ -71,7 +73,12 @@ export async function checkCrewPerks(browser, origin) {
       assert.ok(first && next);
       const list = await page.getByTestId("perks-list").boundingBox();
       assert.equal(first.y === next.y, list.width >= 720, "Only wide lists should use two columns");
-      await button("Kategori, Alle kategorier").click();
+      const category = button("Kategori, Alle kategorier");
+      await category.press("Enter");
+      await page.keyboard.press("Escape");
+      assert.equal(await category.getAttribute("aria-expanded"), "false");
+      assert.ok(await category.evaluate((node) => node === document.activeElement));
+      await category.click();
       await button("Dürüm & kebab").click();
       await search.fill("durum avedoere");
       await page.getByTestId("demo-pita").waitFor();

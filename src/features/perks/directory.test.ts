@@ -59,6 +59,12 @@ describe("public catalogue", () => {
     },
   );
 
+  test("a 2026 offer expires at Copenhagen midnight, eight hours before the duty change", () => {
+    const input = catalogue({ endsOn: "2026-12-31" });
+    expect(readPublished(input, copenhagenDay(new Date("2026-12-31T22:59:59.999Z")))).toHaveLength(1);
+    expect(readPublished(input, copenhagenDay(new Date("2026-12-31T23:00:00Z")))).toHaveLength(0);
+  });
+
   test("dates are inclusive and use Copenhagen midnight in both winter and summer", () => {
     expect(copenhagenDay(new Date("2028-01-01T22:59:59Z"))).toBe("2028-01-01");
     expect(copenhagenDay(new Date("2028-01-01T23:00:00Z"))).toBe("2028-01-02");

@@ -8,6 +8,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { MEDICATION_COPIES } from "../../data/medicationSources";
+import { describeCopies } from "../../data/regionalSources";
 import { useT } from "../../i18n/useT";
 import {
   useSettings,
@@ -74,21 +76,6 @@ export function WeightJouleDoseScreen() {
 
   const MEDICINE_FOLDER_URL =
     "https://drive.google.com/drive/folders/16VfsoyO-JrI934rgZCRCebiU27lXKMTm?usp=sharing";
-
-  const ADRENALINE_URL =
-    "https://drive.google.com/file/d/16c6SlduR87W5q6HYHIeDN5YHq_66QeI1/view?usp=sharing";
-
-  const AMIODARON_URL =
-    "https://drive.google.com/file/d/1XRcxE4FfTeQi-GhOVi-AnuMfSOMeBpve/view?usp=sharing";
-
-  const FENTANYL_URL =
-    "https://drive.google.com/file/d/1nOvdom_I7opEDVIJNyBIlOFekYNTBrve/view?usp=sharing";
-
-  const HEPARIN_URL =
-    "https://drive.google.com/file/d/11oxmBDzYN_dMW1QNT2FM8Hp63pnTSH2W/view?usp=sharing";
-
-  const SKETAMIN_URL =
-    "https://drive.google.com/file/d/1qs-4YA5GqsrKTkKI2alWHGTk_4O4dH5W/view?usp=sharing";
 
   useEffect(() => {
     let active = true;
@@ -747,68 +734,9 @@ export function WeightJouleDoseScreen() {
   /** ---------- CALCULATOR VIEW ---------- */
   const lang = settings.language;
 
-  const fallbackSources = [
-    {
-      id: "wjd-fallback-1",
-      title:
-        lang === "da"
-          ? "Adrenalin – medicininstruks"
-          : "Adrenaline – medication instruction",
-      subtitle:
-        lang === "da"
-          ? "Akutberedskabet, Region Hovedstaden. Version, gældende dato og revisionsdato fremgår af dokumentet."
-          : "Emergency Medical Services, Capital Region. Version, effective date, and revision date appear in the document.",
-      url: ADRENALINE_URL,
-    },
-    {
-      id: "wjd-fallback-2",
-      title:
-        lang === "da"
-          ? "Amiodaron – medicininstruks"
-          : "Amiodarone – medication instruction",
-      subtitle:
-        lang === "da"
-          ? "Akutberedskabet, Region Hovedstaden. Version, gældende dato og revisionsdato fremgår af dokumentet."
-          : "Emergency Medical Services, Capital Region. Version, effective date, and revision date appear in the document.",
-      url: AMIODARON_URL,
-    },
-    {
-      id: "wjd-fallback-3",
-      title:
-        lang === "da"
-          ? "Fentanyl – medicininstruks"
-          : "Fentanyl – medication instruction",
-      subtitle:
-        lang === "da"
-          ? "Akutberedskabet, Region Hovedstaden. Version, gældende dato og revisionsdato fremgår af dokumentet."
-          : "Emergency Medical Services, Capital Region. Version, effective date, and revision date appear in the document.",
-      url: FENTANYL_URL,
-    },
-    {
-      id: "wjd-fallback-4",
-      title:
-        lang === "da"
-          ? "Heparin – medicininstruks"
-          : "Heparin – medication instruction",
-      subtitle:
-        lang === "da"
-          ? "Akutberedskabet, Region Hovedstaden. Version, gældende dato og revisionsdato fremgår af dokumentet."
-          : "Emergency Medical Services, Capital Region. Version, effective date, and revision date appear in the document.",
-      url: HEPARIN_URL,
-    },
-    {
-      id: "wjd-fallback-5",
-      title:
-        lang === "da"
-          ? "S-ketamin – medicininstruks"
-          : "S-ketamine – medication instruction",
-      subtitle:
-        lang === "da"
-          ? "Akutberedskabet, Region Hovedstaden. Version, gældende dato og revisionsdato fremgår af dokumentet."
-          : "Emergency Medical Services, Capital Region. Version, effective date, and revision date appear in the document.",
-      url: SKETAMIN_URL,
-    },
-    {
+  const renderedSources = describeCopies(lang, MEDICATION_COPIES, reference?.sources);
+  if (!reference?.sources.length) {
+    renderedSources.push({
       id: "wjd-fallback-6",
       title:
         lang === "da"
@@ -818,18 +746,9 @@ export function WeightJouleDoseScreen() {
         lang === "da"
           ? "Vægt- og energiberegninger i dette værktøj er vejledende referenceberegninger og skal altid verificeres mod gældende officielle retningslinjer og lokale instrukser."
           : "Weight and energy calculations in this tool are advisory reference calculations and must always be verified against current official guidance and local instructions.",
-    },
-  ];
-
-  const renderedSources =
-    reference?.sources && reference.sources.length > 0
-      ? reference.sources.map((source) => ({
-          id: source.id,
-          title: source.title[lang],
-          subtitle: source.subtitle[lang],
-          url: (source as any).url?.[lang] ?? (source as any).url ?? undefined,
-        }))
-      : fallbackSources;
+      url: undefined,
+    });
+  }
 
   return (
     <Background>
@@ -861,8 +780,8 @@ export function WeightJouleDoseScreen() {
           <DoseCalculatorCard t={t} lang={lang} rows={computed.medRows} weightKg={computed.weightKg} />
 
           <ClinicalDisclosure
-            disclaimer={reference?.disclaimer[lang] ?? t("wjd_page_disclaimer")}
-            sourcesIntro={reference?.sourcesSub[lang] ?? t("wjd_sources_sub")}
+            disclaimer={reference?.disclaimer[lang] || t("wjd_page_disclaimer")}
+            sourcesIntro={reference?.sourcesSub[lang] || t("wjd_sources_sub")}
             sources={[
               ...renderedSources,
               {

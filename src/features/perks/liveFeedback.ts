@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Branch } from "./directory";
 import type { VoteChoice } from "./feedback";
 import { hasActiveAmbuAssistEntitlement, type AuthState } from "../../auth/types";
-import { isDemo } from "./mode";
+import { isDemoCatalogue } from "./mode";
 
 const feedbackIdentitySchema = z.strictObject({
   branchId: z.string().regex(/^(?!demo-)[a-z0-9][a-z0-9-]{0,127}$/),
@@ -15,7 +15,7 @@ const responseSchema = z.strictObject({
 export type FeedbackIdentity = z.infer<typeof feedbackIdentitySchema>;
 export type LiveFeedback = z.infer<typeof responseSchema>;
 
-export const isLiveFeedbackEnabled = !isDemo && process.env.EXPO_PUBLIC_CREW_PERKS_FEEDBACK === "1";
+export const isLiveFeedbackEnabled = !isDemoCatalogue && process.env.EXPO_PUBLIC_CREW_PERKS_FEEDBACK === "1";
 
 export function feedbackIdentity(branch: Branch): FeedbackIdentity | null {
   const result = feedbackIdentitySchema.safeParse({

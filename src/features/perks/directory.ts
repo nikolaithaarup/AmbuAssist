@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { copenhagenDay } from "../../lib/copenhagen";
+
+export { copenhagenDay };
 
 export const categories = {
   coffee: ["Kaffe & bageri", "Coffee & bakery", "kaffebar bager brød bagværk morgenmad croissant"],
@@ -104,14 +107,6 @@ export type Branch = Omit<z.infer<typeof terms>, "point"> & {
   point?: { latitude: number; longitude: number; verified: boolean };
 };
 export type Business = Omit<z.infer<typeof business>, "branches"> & { branches: Branch[] };
-
-const dateFormat = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "Europe/Copenhagen",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-export const copenhagenDay = (now = new Date()) => dateFormat.format(now);
 
 // Private working files cannot serve as catalogues. Unknown fields, malformed dates,
 // unverified coordinates and ambiguous IDs fail closed, including on detail links.

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { Image, Linking, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { HomeIcon } from "../../ui/HomeNavigation";
 import { theme } from "../../ui/theme";
@@ -69,6 +69,7 @@ export function Control({
   plain,
   style,
   testID,
+  controlRef,
   disabled = false,
 }: {
   label: string;
@@ -79,12 +80,14 @@ export function Control({
   plain?: boolean;
   style?: ViewStyle;
   testID?: string;
+  controlRef?: Ref<View>;
   disabled?: boolean;
 }) {
   const [focused, focus] = useState(false);
   const [hovered, hover] = useState(false);
   return (
     <Pressable
+      ref={controlRef}
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}

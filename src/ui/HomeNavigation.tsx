@@ -38,6 +38,7 @@ export function iconForTool(path:string):HomeIconName {
   if(path.endsWith("/trombolysis"))return "drop";
   if(path.includes("/bloodgas"))return "vial";
   if(path.endsWith("/support-numbers"))return "phone";
+  if(path.endsWith("/crew-perks") || path.endsWith("/crew-perk"))return "tag";
   if(path.endsWith("/exams"))return "clipboard";
   return "grid";
 }

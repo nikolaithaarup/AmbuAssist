@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Platform,
@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { usePressFeedback } from "../../ui/motion";
 import { HomeIcon } from "../../ui/HomeNavigation";
-import { ToolSectionLabel } from "../../ui/ToolSurface";
+import { ToolActionButton, ToolSectionLabel, ToolSurface } from "../../ui/ToolSurface";
 import { Input, Screen, Subtle } from "../../ui/Ui";
 import { theme } from "../../ui/theme";
 import { useCatalogue } from "./catalogue";
@@ -143,6 +143,25 @@ export default function CrewPerks({ lang, demo, standalone, onOpen, footer }: Li
   const [area, setArea] = useState<Area | "all">("all");
   const [category, setCategory] = useState<Category | "all">("all");
   const [menu, setMenu] = useState<"area" | "category" | null>(null);
+  const areaTrigger = useRef<View>(null);
+  const categoryTrigger = useRef<View>(null);
+  const closeMenu = useCallback(() => {
+    setMenu(null);
+    if (Platform.OS === "web" && menu) {
+      const trigger = menu === "area" ? areaTrigger : categoryTrigger;
+      trigger.current?.focus();
+    }
+  }, [menu]);
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || !menu) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeMenu();
+    };
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [menu, closeMenu]);
+
   const [width, setWidth] = useState(0);
   const { fontScale } = useWindowDimensions();
   const wide = width >= 720 * Math.max(fontScale, 1);
@@ -187,6 +206,7 @@ export default function CrewPerks({ lang, demo, standalone, onOpen, footer }: Li
   };
   const filter = (kind: "category" | "area", name: string, title: string, active: boolean) => (
     <Control
+      controlRef={kind === "area" ? areaTrigger : categoryTrigger}
       label={name + ", " + title}
       plain
       style={{ flex: 1, minWidth: 0, paddingHorizontal: 6 }}
@@ -237,75 +257,86 @@ export default function CrewPerks({ lang, demo, standalone, onOpen, footer }: Li
               </Subtle>
             </View>
           )}
-          <View style={wide ? [s.row, { gap: theme.spacing.lg }] : { gap: 2 }}>
-            <View style={[s.row, wide && s.fill]}>
-              <View style={[s.fill, { justifyContent: "center" }]}>
-                <View pointerEvents="none" style={{ position: "absolute", left: 12, zIndex: 1 }}>
-                  <HomeIcon name="search" size={19} color={c.mutedText} />
-                </View>
-                <Input
-                  value={query}
-                  onChangeText={setQuery}
-                  onFocus={() => setMenu(null)}
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  spellCheck={false}
-                  returnKeyType="search"
-                  accessibilityLabel={tr(
-                    "Søg efter sted, adresse eller kategori",
-                    "Search places, addresses or categories",
+          {!!shops.length && (
+            <ToolSurface
+              style={[
+                { paddingHorizontal: 0, paddingVertical: 0 },
+                wide ? [s.row, { gap: theme.spacing.lg }] : { gap: 2 },
+              ]}
+            >
+              <View style={[s.row, wide && s.fill]}>
+                <View style={[s.fill, { justifyContent: "center" }]}>
+                  <View pointerEvents="none" style={{ position: "absolute", left: 12, zIndex: 1 }}>
+                    <HomeIcon name="search" size={19} color={c.mutedText} />
+                  </View>
+                  <Input
+                    value={query}
+                    onChangeText={setQuery}
+                    onFocus={() => setMenu(null)}
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    spellCheck={false}
+                    returnKeyType="search"
+                    accessibilityLabel={tr(
+                      "Søg efter sted, adresse eller kategori",
+                      "Search places, addresses or categories",
+                    )}
+                    placeholder={tr("Søg sted, vej…", "Search places…")}
+                    style={{
+                      paddingLeft: 38,
+                      paddingRight: query ? 43 : 8,
+                      minHeight: 44,
+                      paddingVertical: 10,
+                    }}
+                  />
+                  {!!query && (
+                    <Control
+                      plain
+                      label={tr("Ryd søgning", "Clear search")}
+                      onPress={() => setQuery("")}
+                      style={{ position: "absolute", right: 0 }}
+                    >
+                      <Text style={{ fontSize: 22, color: c.mutedText }}>×</Text>
+                    </Control>
                   )}
-                  placeholder={tr("Søg sted, vej…", "Search places…")}
-                  style={{
-                    paddingLeft: 38,
-                    paddingRight: query ? 43 : 8,
-                    minHeight: 44,
-                    paddingVertical: 10,
+                </View>
+                <Control
+                  plain
+                  style={{ paddingHorizontal: theme.spacing.sm }}
+                  label={nearLabel}
+                  selected={near}
+                  onPress={() => {
+                    setMenu(null);
+                    if (near) clear();
+                    else locate();
                   }}
-                />
-                {!!query && (
-                  <Control
-                    plain
-                    label={tr("Ryd søgning", "Clear search")}
-                    onPress={() => setQuery("")}
-                    style={{ position: "absolute", right: 0 }}
-                  >
-                    <Text style={{ fontSize: 22, color: c.mutedText }}>×</Text>
-                  </Control>
+                >
+                  <HomeIcon name="near" size={17} />
+                  <Text style={s.link}>{nearLabel}</Text>
+                </Control>
+              </View>
+              <View style={[s.row, wide && { flex: 1 }]}>
+                {filter(
+                  "category",
+                  tr("Kategori", "Category"),
+                  category === "all" ? allCategories : categoryName(category, lang),
+                  category !== "all",
+                )}
+                {filter(
+                  "area",
+                  tr("Område", "Area"),
+                  area === "all" ? allAreas : areaName(area, lang),
+                  area !== "all",
                 )}
               </View>
-              <Control
-                plain
-                style={{ paddingHorizontal: theme.spacing.sm }}
-                label={nearLabel}
-                selected={near}
-                onPress={() => {
-                  setMenu(null);
-                  if (near) clear();
-                  else locate();
-                }}
-              >
-                <HomeIcon name="near" size={17} />
-                <Text style={s.link}>{nearLabel}</Text>
-              </Control>
-            </View>
-            <View style={[s.row, wide && { flex: 1 }]}>
-              {filter(
-                "category",
-                tr("Kategori", "Category"),
-                category === "all" ? allCategories : categoryName(category, lang),
-                category !== "all",
-              )}
-              {filter(
-                "area",
-                tr("Område", "Area"),
-                area === "all" ? allAreas : areaName(area, lang),
-                area !== "all",
-              )}
-            </View>
-          </View>
-          {menu && (
-            <View style={[s.panel, { flexDirection: "row", flexWrap: "wrap" }]}>
+            </ToolSurface>
+          )}
+          {menu && !!shops.length && (
+            <View
+              role="group"
+              accessibilityLabel={menu === "area" ? tr("Område", "Area") : tr("Kategori", "Category")}
+              style={[s.panel, { flexDirection: "row", flexWrap: "wrap" }]}
+            >
               {choices.map(([id, name]) => {
                 const selected = id === (menu === "area" ? area : category);
                 return (
@@ -317,7 +348,7 @@ export default function CrewPerks({ lang, demo, standalone, onOpen, footer }: Li
                     onPress={() => {
                       if (menu === "area") setArea(id as Area | "all");
                       else setCategory(id as Category | "all");
-                      setMenu(null);
+                      closeMenu();
                     }}
                     style={{
                       flexBasis: wide ? "24%" : "48%",
@@ -335,46 +366,48 @@ export default function CrewPerks({ lang, demo, standalone, onOpen, footer }: Li
               })}
             </View>
           )}
-          {!!notice && (
+          {!!shops.length && !!notice && (
             <Text accessibilityLiveRegion="polite" style={s.small}>
               {notice}
             </Text>
           )}
         </View>
-        <View style={[s.row, { minHeight: 34, marginTop: wide ? 10 : 2 }]}>
-          <HomeIcon name="tag" size={18} color={c.headingAccent} />
-          <View style={s.fill} accessibilityLiveRegion="polite">
-            <ToolSectionLabel>
-              {places.length} {places.length === 1 ? tr("sted", "place") : tr("steder", "places")}
-              {branchCount > places.length &&
-                (!demo || (!compact && status !== "ready" && !filtered)) &&
-                " · " + branchCount + tr(" afdelinger", " branches")}
-              {status === "ready" && tr(" · Nærmest først", " · Nearest first")}
-            </ToolSectionLabel>
-          </View>
-          {filtered && places.length > 0 && (
-            <Control plain label={resetLabel} onPress={reset}>
-              <Text style={s.link}>{resetLabel}</Text>
-            </Control>
-          )}
-          {demo && (!filtered || wide) && (
-            <Text style={s.small}>{tr("Illustrationsbilleder", "Illustrative images")}</Text>
-          )}
-        </View>
-        {!places.length && (
-          <View style={{ alignItems: "center", gap: 12, paddingVertical: 24 }}>
-            <HomeIcon name="search" size={28} />
-            <Text style={s.name}>
-              {filtered
-                ? tr("Ingen steder matcher", "No matching places")
-                : tr("Ingen aktive tilbud endnu", "No active offers yet")}
-            </Text>
-            {filtered && (
-              <Control label={resetLabel} onPress={reset}>
+        {!!shops.length && (
+          <View style={[s.row, { minHeight: 34, marginTop: wide ? 10 : 2 }]}>
+            <HomeIcon name="tag" size={18} color={c.headingAccent} />
+            <View style={s.fill} accessibilityLiveRegion="polite">
+              <ToolSectionLabel>
+                {places.length} {places.length === 1 ? tr("sted", "place") : tr("steder", "places")}
+                {branchCount > places.length &&
+                  (!demo || (!compact && status !== "ready" && !filtered)) &&
+                  " · " + branchCount + tr(" afdelinger", " branches")}
+                {status === "ready" && tr(" · Nærmest først", " · Nearest first")}
+              </ToolSectionLabel>
+            </View>
+            {filtered && places.length > 0 && (
+              <Control plain label={resetLabel} onPress={reset}>
                 <Text style={s.link}>{resetLabel}</Text>
               </Control>
             )}
+            {demo && (!filtered || wide) && (
+              <Text style={s.small}>{tr("Illustrationsbilleder", "Illustrative images")}</Text>
+            )}
           </View>
+        )}
+        {!places.length && (
+          <ToolSurface
+            style={{ alignItems: "center", alignSelf: "center", paddingVertical: theme.spacing.lg }}
+          >
+            <HomeIcon name={shops.length ? "search" : "tag"} size={28} />
+            <Text accessibilityLiveRegion="polite" style={[s.name, { textAlign: "center" }]}>
+              {filtered && shops.length
+                ? tr("Ingen steder matcher", "No matching places")
+                : tr("Ingen aktive tilbud endnu", "No active offers yet")}
+            </Text>
+            {filtered && !!shops.length && (
+              <ToolActionButton label={resetLabel} onPress={reset} tone="secondary" compact />
+            )}
+          </ToolSurface>
         )}
         {rows.map((row) => (
           <View key={row[0].shop.id} style={{ flexDirection: "row", gap: theme.spacing.xxl }}>

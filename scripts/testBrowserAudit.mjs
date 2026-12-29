@@ -97,17 +97,54 @@ async function checkWatchQr(browser) {
   }
 }
 
+async function checkPerksGuard(browser) {
+  // A fresh device with no session or offline access must stay on the
+  // Portal landing screen, even for signed-in review fixtures and deep links.
+  const context = await browser.newContext({ viewport: { width: 320, height: 640 }, serviceWorkers: "block" });
+  try {
+    await context.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin) return route.continue();
+      if (url.pathname === "/auth/ambuassist/resume") {
+        // A 401 triggers one first-party remembered-device attempt. Simulate
+        // Portal returning without a session, keeping all traffic local.
+        const destination = new URL(url.searchParams.get("returnTo"));
+        assert.equal(destination.origin, origin);
+        return route.fulfill({ status: 302, headers: { location: destination.href } });
+      }
+      if (url.pathname !== "/api/auth/product-session") return route.abort();
+      const headers = {
+        "access-control-allow-origin": origin, "access-control-allow-credentials": "true",
+        "access-control-allow-headers": "accept,content-type", "access-control-allow-methods": "GET,OPTIONS",
+      };
+      return route.request().method() === "OPTIONS"
+        ? route.fulfill({ status: 204, headers })
+        : route.fulfill({ status: 401, headers, json: {} });
+    });
+    const page = await context.newPage();
+    for (const path of ["/crew-demo?id=demo-branch-rh", "/tools/crew-perks", "/tools/crew-perk?id=demo-branch-rh"]) {
+      await page.goto(origin + path);
+      await page.getByRole("button", { name: "Log ind i AmbuAssist" }).waitFor();
+      assert.equal(await page.getByText(/Prøv Mandskabsfordele/).count(), 0);
+      assert.equal(await page.getByTestId("perks-list").count(), 0);
+      assert.equal(await page.getByTestId("perks-detail").count(), 0);
+    }
+  } finally { await context.close(); }
+}
+
 async function run() {
   await new Promise((ok, reject) => { server.once("error", reject); server.listen(4173, "127.0.0.1", ok); });
   const browser = await chromium.launch({ headless: true });
   try {
     const demo = (await readFile(resolve(root, "crew-demo.html"), "utf8")).includes('data-testid="perks-list"');
     if (demo) await checkCrewPerks(browser, origin);
+    else await checkPerksGuard(browser);
     await checkWatchQr(browser);
     for (const viewport of [{ width: 320, height: 640 }, { width: 430, height: 780 }, { width: 1280, height: 800 }]) {
       const context = await browser.newContext({ viewport, serviceWorkers: "block" });
       let portalDown = false;
       let logoutRequests = 0;
+      let feedbackRequests = 0;
       // Synthetic GPS/address candidates only; never use a patient address.
       let destinationAddresses = [];
       const makeAddress = (street, streetNumber, postalCode, city, distanceMeters = 5) => ({
@@ -116,6 +153,7 @@ async function run() {
       });
       await context.route("**/*", async (route) => {
         const url = new URL(route.request().url());
+        if (url.pathname === "/api/ambuassist/offer-feedback") feedbackRequests++;
         if (url.origin === origin && url.pathname === "/api/destination-geocode") {
           return route.fulfill({ json: { addresses: destinationAddresses } });
         }
@@ -156,9 +194,20 @@ async function run() {
         await assertVisibleInViewport(nav, {width:page.viewportSize().width,height:page.viewportSize().height});
       };
       await assertDocked();
-      if (demo) {
-        await page.getByTestId("crew-perks-preview").click();
-        await page.waitForURL(/\/tools\/crew-perks$/);
+      const search = page.getByTestId("home-tool-search");
+      await search.fill("kaffe rabat");
+      const directory = page.getByRole("button", { name: /^Mandskabsfordele/ });
+      await directory.waitFor();
+      const fixtures = (await directory.innerText()).includes("DEMO");
+      assert.equal(await directory.count(), 1);
+      const add = page.getByRole("button", { name: /^Tilføj favorit · Mandskabsfordele/ });
+      await add.press("Enter");
+      await nav.getByRole("tab", { name: "Favoritter" }).click();
+      await directory.press("Enter");
+      await page.waitForURL(/\/tools\/crew-perks$/);
+      await page.getByRole("button", { name: "Fjern favorit · Mandskabsfordele", exact: true }).click();
+      await assertDocked();
+      if (fixtures) {
         // The navigator paints a light default screen over the outer app gradient.
         // Check the nearest painted ancestor on each route, including direct entry.
         const assertToolBackground = async (screen) => {
@@ -185,9 +234,18 @@ async function run() {
         await page.waitForURL(/\/tools\/crew-perks$/);
         await page.getByTestId("demo-kaffevagt").waitFor();
         await page.getByRole("button", { name: "Back", exact: true }).click();
-        await page.waitForURL(/\/home$/);
-        await assertDocked();
+        await page.waitForURL((url) => url.pathname === "/home");
+      } else {
+        await page.getByText("Ingen aktive tilbud endnu", { exact: true }).waitFor();
+        assert.equal(await page.getByTestId("perk-offer-feedback").count(), 0);
+        await page.goto(origin + "/tools/crew-perk?id=demo-branch-rh");
+        await page.getByText("Tilbuddet er ikke længere tilgængeligt.", { exact: true }).waitFor();
+        await page.goto(origin + "/home");
       }
+      await nav.getByRole("tab", { name: "Hjem" }).click();
+      assert.equal(feedbackRequests, 0, "Review and empty catalogues never contact live feedback");
+      await search.fill("");
+      await assertDocked();
       // Emulate an iPhone home-indicator inset without requiring a physical iOS device.
       await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom","34px"));
       await assertDocked(34);
@@ -515,6 +573,22 @@ async function run() {
         assert.equal(await destination.isVisible(), false);
         await knownGarden.click();
         await destination.waitFor({ state: "visible" });
+
+        // A shared street name outside the former Region H area must not
+        // yield a Copenhagen hospital, even after a successful lookup.
+        destinationAddresses = [{ ...makeAddress("Jagtvej", "119", "4000", "Roskilde"), municipalityCode: "0265" }];
+        await page.reload();
+        await page.getByText(/Adressen kan ikke bekræftes/).first().waitFor();
+        assert.equal(await gpsChoices.count(), 0);
+        assert.equal(await destination.count(), 0);
+        await page.getByTestId("destination-manual-address-toggle").click();
+        const addressInput = page.getByLabel("Adresse eller kommune", { exact: true });
+        await addressInput.fill("Jagtvej 119, 2200 København N");
+        await destination.waitFor();
+        await addressInput.fill("Jagtvej 119, 4000 Roskilde");
+        await destination.waitFor({ state: "detached" });
+        await page.getByText(/Adressen kan ikke bekræftes/).first().waitFor();
+        assert.equal(await page.getByTestId("destination-phone-call").count(), 0);
 
         // Synthetic local test only: no production account, backend or patient data.
         await page.goto(origin + "/tools/assessment-tools/cardiac-resus");

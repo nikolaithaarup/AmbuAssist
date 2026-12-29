@@ -48,7 +48,8 @@ function normalizeReference(raw: ReferencePayload, key: string): ReferenceDoc {
   return {
     key: raw.key ?? key,
     version: raw.version ?? 1,
-    updatedAt: raw.updatedAt ?? new Date().toISOString(),
+    // A read is not an update or a clinical review. Keep unknown dates unknown.
+    updatedAt: raw.updatedAt ?? "",
     ...(raw.reviewDate ? { reviewDate: raw.reviewDate } : {}),
     disclaimer: raw?.disclaimer
       ? normalizeLangMap(raw.disclaimer)
@@ -72,7 +73,7 @@ export async function getReference(key: string): Promise<ReferenceDoc | null> {
     }
 
     const validated = parseReferencePayload(snap.data());
-    if (!validated) {
+    if (!validated || (validated.key !== undefined && validated.key !== key)) {
       console.warn(`Invalid reference payload for "${key}" from Firestore.`);
       return null;
     }

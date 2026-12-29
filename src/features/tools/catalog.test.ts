@@ -1,3 +1,5 @@
+import { filterToolSearch, orderedFavouriteTools } from "../home/toolSearch";
+import type { ToolDefinition } from "./catalog";
 import {
   ABOUT_SUPPORT_TOOL,
   FAVOURITABLE_TOOLS,
@@ -10,7 +12,7 @@ describe("home tool catalogue", () => {
     const favouritePaths = FAVOURITABLE_TOOLS.map((tool) => tool.path);
 
     expect(ABOUT_SUPPORT_TOOL.path).toBe("/tools/about-support");
-    expect(homePaths).toHaveLength(8);
+    expect(homePaths).toHaveLength(9);
     expect(homePaths).not.toEqual(
       expect.arrayContaining([
         "/tools/about",
@@ -39,9 +41,27 @@ describe("home tool catalogue", () => {
       "/tools/support-numbers",
       "/tools/exams",
       "/tools/assessment-tools",
+      "/tools/crew-perks",
     ]);
 
     const favouritePaths = FAVOURITABLE_TOOLS.map((tool) => tool.path);
     expect(new Set(favouritePaths).size).toBe(favouritePaths.length);
+  });
+});
+
+describe("crew perks directory", () => {
+  const path = "/tools/crew-perks";
+  const title = (tool: ToolDefinition) => tool.path === path ? "Crew perks" : tool.titleKey;
+
+  test.each(["MANDSKABSFOrdELE", "rabat kaffe", "food discount", "crew mad", "tilbud"])(
+    "can find one translated directory with %s", query => {
+      expect(filterToolSearch(FAVOURITABLE_TOOLS, query, title).map(tool => tool.path)).toEqual([path]);
+    },
+  );
+
+  test("stores only the directory and excludes detail links from favourites", () => {
+    const paths = ["/tools/crew-perk?id=demo-branch-rh", path, "/tools/destination"];
+    expect(orderedFavouriteTools(paths, FAVOURITABLE_TOOLS).map(tool => tool.path)).toEqual(paths.slice(1));
+    expect(filterToolSearch(FAVOURITABLE_TOOLS, "kaffe visitation", title)).toEqual([]);
   });
 });

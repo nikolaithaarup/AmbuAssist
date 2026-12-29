@@ -1,6 +1,7 @@
 import { haveforeningStreetKey, parseHouseNumber, parseStreetName } from "./address";
 import {
   getStreetLookupKey,
+  conflictsWithByenPostcode,
   mapByenGeocodeToOfficialBydel,
   mapRegionCityToKommune,
   norm,
@@ -93,7 +94,7 @@ const DAR_REGION_KOMMUNER: Readonly<Record<string, Kommune>> = {
  * locality evidence by choosing the first match.
  *
  * Sources:
- * https://admin.danmarksadresser.dk/adressedata/kodelister/kommunekodeliste
+ * https://danmarksadresser.dk/adressedata/kodelister/kommunekodeliste
  * https://rudersdal.dk/om-kommunen/fakta-og-organisering/rudersdal-kommunes-historie-raadhus-og-byvaaben
  * https://www.egedalkommune.dk/om-kommunen/fakta/kommunearkiv
  * https://trap.lex.dk/1970-2007_i_Egedal_Kommune
@@ -137,7 +138,12 @@ export function getRegionalLocalitySuggestions(
   input: string,
   municipalities: readonly Kommune[],
 ): Kommune[] {
-  const key = norm(input);
+  // Do not suggest municipalities from a street name when an explicit
+  // postcode or locality is present, for example "Holte Allé 2, 4000 Roskilde".
+  const postalTown = /(?:^|[\s,])(\d{4})\s+([\p{L}][\p{L} .’'-]*)$/u.exec(input.trim());
+  const key = norm(postalTown?.[2] ?? input.split(",").pop());
+  const exact = postalTown && municipalities.find((candidate) => norm(candidate) === key);
+  if (exact) return [exact];
   const tokens = key.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (!tokens.length) return [];
   const matches = Object.values(SPLIT_MUNICIPALITY_LOCALITIES).flat()
@@ -161,6 +167,7 @@ export type AddressRoutingEvidence = {
   subregion?: string;
   region?: string;
   municipalityCode?: string | null;
+  isoCountryCode?: string | null;
   houseNumber?: number;
 };
 
@@ -177,9 +184,52 @@ function isByenLocality(value?: string) {
     /^frederiksberg(?: c)?$/u.test(locality);
 }
 
+// A native geocoder may report only the merged region and text fields.
+// Reject explicit former Region Sjælland municipal evidence before considering
+// an overlapping district or post town. Never infer a route from this list.
+// https://www.regionsjaelland.dk/servicemenu/om-os/om-region-sjaelland/fakta-om-region-sjaelland
+const ZEALAND_MUNICIPALITIES = new Set([
+  "faxe", "greve", "guldborgsund", "holbæk", "kalundborg", "køge", "lejre",
+  "lolland", "næstved", "odsherred", "ringsted", "roskilde", "slagelse",
+  "solrød", "sorø", "stevns", "vordingborg",
+]);
+
+function isZealandMunicipality(value?: string | null) {
+  const name = norm(value).replace(/ (?:kommune|municipality)$/u, "");
+  return ZEALAND_MUNICIPALITIES.has(name);
+}
+
+// Only the existing Region H municipalities have routing data. An administrative
+// merger or a shared street name is not evidence that the tables apply.
+export function outsideVisitationScope(address: {
+  city?: string | null;
+  subregion?: string | null;
+  municipalityCode?: string | null;
+  isoCountryCode?: string | null;
+  region?: string | null;
+}) {
+  const country = norm(address.isoCountryCode);
+  if (country && country !== "dk") return true;
+  const code = String(address.municipalityCode ?? "").trim();
+  if (code) {
+    return code !== "0101" && code !== "0147" &&
+      !Object.prototype.hasOwnProperty.call(DAR_REGION_KOMMUNER, code) &&
+      !Object.prototype.hasOwnProperty.call(SPLIT_MUNICIPALITY_LOCALITIES, code);
+  }
+  if (isZealandMunicipality(address.city) || isZealandMunicipality(address.subregion)) return true;
+  // Native geocoders can provide the pre-merger region without a DAR code.
+  return /^(?:region )?(?:sjælland|sjaelland|zealand|syddanmark|midtjylland|nordjylland)(?: region)?$/u.test(norm(address.region));
+}
+
 function hasCopenhagenEvidence(address: AddressRoutingEvidence) {
   if (mapByenGeocodeToOfficialBydel(address)) return true;
   return [address.city, address.district, address.subregion].some(isByenLocality);
+}
+
+// A district name may recur across Denmark. Do not ignore a different city.
+function conflictsWithByenLocality(city?: string, postcode?: string) {
+  return !!city && !hasCopenhagenEvidence({ city }) &&
+    !(norm(city) === "kastrup" && postcode === "2770");
 }
 
 /** Operational visitation areas are not identical to the legal municipalities.
@@ -207,6 +257,9 @@ export function deriveAutomaticRoutingStrategy(
 ): AutomaticRoutingStrategy {
   const street = String(address.street ?? "").trim();
   const municipalityCode = String(address.municipalityCode ?? "").trim();
+  if (outsideVisitationScope(address)) {
+    return { area: "unresolved", reason: "missing_area_evidence" };
+  }
   if ((!municipalityCode || municipalityCode === "0101") && hasConflictingValbyPostcode(address)) {
     return { area: "unresolved", reason: "missing_area_evidence" };
   }
@@ -219,6 +272,10 @@ export function deriveAutomaticRoutingStrategy(
     : hasCopenhagenEvidence(address);
 
   if (isCopenhagenAddress) {
+    if (!municipalityCode && (conflictsWithByenPostcode(address.postcode) ||
+        conflictsWithByenLocality(address.city, address.postcode))) {
+      return { area: "unresolved", reason: "missing_area_evidence" };
+    }
     if (!street) return { area: "unresolved", reason: "missing_street" };
     const route = resolveStreetRoute(
       streetRows,
@@ -263,19 +320,21 @@ export function deriveAutomaticRoutingStrategy(
     return { area: "unresolved", reason: "missing_area_evidence" };
   }
 
-  const candidates = [
-    address.city,
-    address.district,
-    address.subregion,
-    address.region,
-  ].filter(Boolean) as string[];
-  for (const candidate of candidates) {
-    const kommune = mapRegionCityToKommune(
-      candidate,
-      address.subregion ?? address.region,
-    );
-    if (kommune) return { area: "region", kommune };
+  // A district can recur in a different town. With no DAR code, do not use
+  // a district to override a supplied city, or treat a region as a municipality.
+  const locality = mapRegionCityToKommune(address.city || address.district);
+  const municipality = mapRegionCityToKommune(address.subregion);
+  if (municipality && locality && municipality !== locality) {
+    return { area: "unresolved", reason: "missing_area_evidence" };
   }
+  // With only the merged region or a non-unique town name, require a
+  // municipality as well. A postcode cannot prove a municipal boundary.
+  if (!municipality && (norm(address.region) === "region østdanmark" ||
+      norm(address.city || address.district) === "lyngby")) {
+    return { area: "unresolved", reason: "missing_area_evidence" };
+  }
+  const kommune = municipality || locality;
+  if (kommune) return { area: "region", kommune };
 
   return { area: "unresolved", reason: "missing_area_evidence" };
 }
@@ -289,7 +348,7 @@ export type ManualLocationMatch =
       route: StreetRouteResult;
     }
   | { area: "region"; kommune: Kommune }
-  | { area: "unresolved" };
+  | { area: "unresolved"; unverifiedArea?: true; confirmMunicipality?: true };
 
 export function getCanonicalStreetLabel(value: string) {
   return value
@@ -318,12 +377,11 @@ export function matchManualLocation(
 
   // Read only a trailing postal code/locality as location evidence; a house
   // number, a street named after a municipality, or a mid-string code is not it.
-  const exactGarden = haveforeningStreetKey(query) && streetRows.some(
-    (row) => norm(row.street) === getStreetLookupKey(streetRows, query, streetAliases),
-  );
-  const postalSuffix = exactGarden ? null : /(?:^|[\s,])(\d{4})\s+([\p{L}][\p{L} .’'-]*)$/u.exec(query);
+  const gardenKey = haveforeningStreetKey(query) && getStreetLookupKey(streetRows, query, streetAliases);
+  const exactGarden = gardenKey && streetRows.some((row) => norm(row.street) === gardenKey);
+  const postalSuffix = exactGarden ? null : /(?:^|[\s,])(\d{4})(?:\s+([\p{L}][\p{L} .’'-]*))?$/u.exec(query);
   const postcode = postalSuffix?.[1];
-  const locality = postalSuffix?.[2] ?? (query.includes(",") ? query.slice(query.lastIndexOf(",") + 1).trim() : "");
+  const locality = postalSuffix ? postalSuffix[2] ?? "" : (query.split(",")[1]?.trim() ?? "");
   const addressPart = postalSuffix
     ? query.slice(0, postalSuffix.index).replace(/[\s,]+$/u, "")
     : query.split(",")[0].trim();
@@ -333,11 +391,26 @@ export function matchManualLocation(
   if (hasConflictingValbyPostcode(evidence)) return { area: "unresolved" };
   const inByen = hasCopenhagenEvidence(evidence);
 
-  if (isRegionalValby(evidence, "") && municipalities.includes("Valby")) {
+  // Reject unparsed location text before any municipality or Valby shortcut.
+  const remainder = addressPart.slice(parsedStreet.length).trim();
+  if (addressPart.includes(",") || query.split(",").length > 2 ||
+      (remainder && !/^\d{1,4}\s*[a-zæøå]?$/iu.test(remainder))) {
+    return { area: "unresolved", unverifiedArea: true };
+  }
+  if (locality && isRegionalValby(evidence, "") && municipalities.includes("Valby")) {
     return { area: "region", kommune: "Valby" };
   }
   if (exactMunicipality && !inByen) {
-    return { area: "region", kommune: exactMunicipality };
+    // Postal districts cross administrative boundaries. The regional matrix
+    // has no postcode validation. Require an explicit municipality selection.
+    return postcode ? { area: "unresolved", unverifiedArea: true, confirmMunicipality: true }
+      : { area: "region", kommune: exactMunicipality };
+  }
+  // parseStreetName deliberately discards free text after a house number.
+  // Never let that turn "Jagtvej 1, 4000 Roskilde" or "Jagtvej 1 Roskilde"
+  // into a Copenhagen lookup. A known postcode alone cannot erase a locality.
+  if (conflictsWithByenPostcode(postcode) || conflictsWithByenLocality(locality, postcode)) {
+    return { area: "unresolved", unverifiedArea: true };
   }
   const canonicalStreetKey =
     (Object.prototype.hasOwnProperty.call(streetAliases, normalizedInput)

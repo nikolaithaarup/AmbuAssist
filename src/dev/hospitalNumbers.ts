@@ -22,7 +22,7 @@ function mapDocToHospitalPhoneNumber(docSnap: any): HospitalPhoneNumber {
 
   return {
     id: docSnap.id,
-    active: Boolean(data.active),
+    active: data.active === true,
     hospitalCode: String(data.hospitalCode ?? ""),
     hospitalName: String(data.hospitalName ?? ""),
     specialtyKey: String(data.specialtyKey ?? "main"),
@@ -48,17 +48,21 @@ export async function getHospitalPhoneNumbersByCode(
     where("hospitalCode", "==", hospitalCode),
   );
 
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     const snap = await Promise.race([
       getDocs(q),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("HOSPITAL_PHONE_TIMEOUT")), 5_000),
-      ),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("HOSPITAL_PHONE_TIMEOUT")), 5_000);
+      }),
     ]);
 
     const rows = snap.docs
       .map(mapDocToHospitalPhoneNumber)
-      .filter((item) => item.active && !!item.phone);
+      // Two legacy fixture seeds used 0000xxxx dummy numbers. Never offer
+      // those as a contact, including when returned from Firestore offline.
+      .filter((item) => item.active && !!item.phone.trim() &&
+        !/^(?:45|0045)?0000[0-9]{4}$/.test(item.phone.replace(/\D/g, "")));
 
     rows.sort((a, b) => {
       if (a.specialtyKey === "main" && b.specialtyKey !== "main") return 1;
@@ -70,9 +74,13 @@ export async function getHospitalPhoneNumbersByCode(
       return aName.localeCompare(bName, "da");
     });
 
-    if (rows.length > 0) return rows;
+    // An explicitly disabled list must not revive the same contacts from
+    // the bundle when no active rows remain, including in an offline snapshot.
+    if (rows.length > 0 || snap.docs.some((doc) => doc.data().active === false)) return rows;
   } catch (error) {
     if (__DEV__) console.warn("Using bundled hospital number fallback", error);
+  } finally {
+    clearTimeout(timeout);
   }
 
   return HOSPITAL_PHONE_FALLBACK

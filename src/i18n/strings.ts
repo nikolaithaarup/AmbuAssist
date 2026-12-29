@@ -24,6 +24,9 @@ export const en = {
   no: "No",
   answer: "Answer",
   back: "Back",
+  addFavourite: "Add favourite",
+  removeFavourite: "Remove favourite",
+  tool_crewPerks_title: "Crew perks",
 
   clinicalReminder:
     "Clinical reminder: This tool supports assessment only. Always follow local guidelines and clinical judgment.",
@@ -1577,6 +1580,9 @@ export const da: typeof en = {
   no: "Nej",
   answer: "Svar",
   back: "Tilbage",
+  addFavourite: "Tilføj favorit",
+  removeFavourite: "Fjern favorit",
+  tool_crewPerks_title: "Mandskabsfordele",
 
   clinicalReminder:
     "Klinisk note: Dette værktøj understøtter vurderingen, men erstatter ikke klinisk skøn. Følg altid lokale retningslinjer.",

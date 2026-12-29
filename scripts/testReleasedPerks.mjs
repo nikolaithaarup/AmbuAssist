@@ -1,0 +1,216 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+
+const catalogue = JSON.parse(await readFile(new URL("../src/features/perks/published.json", import.meta.url), "utf8"));
+const release = {
+  "cafe-nims": {
+    ids: ["nims-ballerup"],
+    restriction: "Kun ved private køb.",
+    claim: "Vis gyldigt medarbejder-ID ved bestilling eller betaling.",
+  },
+  "kenneths-bageri": {
+    ids: ["kenneths-ballerup", "kenneths-roedovre"],
+    claim: "Vær i uniform.",
+  },
+  "restaurant-siesta": {
+    ids: ["siesta-herlev", "siesta-glostrup"],
+    restriction: "Kun direkte takeaway/afhentning.",
+    claim: "Spørg personalet inden bestilling – visningsform afventer aftale.",
+  },
+  "mcdonalds-hvidovre-hospital": {
+    ids: ["mcd-hvidovre-hospital"],
+    claim: "Erfaret af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
+  },
+};
+
+// Only the protected tool routes may exist. Simulate an empty remembered-device
+// session locally so a failed session lookup cannot call the real Portal.
+export async function checkSignedOutPerks(browser, origin) {
+  const root = "dist/_expo/static/js/web";
+  const bundles = (await readdir(root)).filter((file) => file.endsWith(".js"));
+  assert.ok(bundles.length, "No web application bundle to inspect");
+  const code = (await Promise.all(bundles.map((file) => readFile(root + "/" + file, "utf8")))).join("\n");
+  for (const shop of catalogue) {
+    for (const branch of shop.branches) assert.ok(code.includes(branch.id), "Bundle omits " + branch.id);
+  }
+  for (const marker of [
+    "demo-branch-", "demo-kaffevagt", "crew-demo", "local-review", "Start test", "Beskyttet test",
+    "Fik du rabatten?", "offer-feedback", "EXPO_PUBLIC_CREW_PERKS", "EXPO_PUBLIC_AA_REVIEW_ORIGIN",
+  ]) assert.equal(code.includes(marker), false, "Unexpected release marker " + marker);
+  const context = await browser.newContext({ viewport: { width: 320, height: 640 }, serviceWorkers: "block" });
+  try {
+    for (const path of ["/crew-demo", "/crew-demo?id=demo-branch-rh", "/crew-review"]) {
+      assert.equal((await context.request.get(origin + path)).status(), 404);
+    }
+    let response;
+    let feedbackRequests = 0;
+    await context.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.includes("offer-feedback")) { feedbackRequests++; return route.abort(); }
+      if (url.origin === origin) return route.continue();
+      if (url.pathname === "/auth/ambuassist/resume") {
+        const destination = new URL(url.searchParams.get("returnTo"));
+        assert.equal(destination.origin, origin);
+        return route.fulfill({ status: 302, headers: { location: destination.href } });
+      }
+      if (url.pathname !== "/api/auth/product-session") return route.abort();
+      const headers = {
+        "access-control-allow-origin": origin, "access-control-allow-credentials": "true",
+        "access-control-allow-headers": "accept,content-type", "access-control-allow-methods": "GET,OPTIONS",
+      };
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      if (response === "offline") return route.abort("internetdisconnected");
+      return route.fulfill({ status: response, headers, json: {} });
+    });
+    const page = await context.newPage();
+    for (const [status, path, title] of [
+      [401, "/tools/crew-perks", "Velkommen til AmbuAssist"],
+      [401, "/tools/crew-perk?id=kenneths-roedovre&demo=1&review=1", "Velkommen til AmbuAssist"],
+      [403, "/tools/crew-perks?demo=1&review=1", "AmbuAssist-adgang mangler"],
+      [403, "/tools/crew-perk?id=nims-ballerup", "AmbuAssist-adgang mangler"],
+      ["offline", "/tools/crew-perk?id=siesta-glostrup&review=1", "Adgang kunne ikke kontrolleres"],
+    ]) {
+      response = status;
+      await page.goto(origin + path);
+      await page.getByText(title, { exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => localStorage.getItem("ambuassist:offline-access-v1")), null);
+      assert.equal(await page.getByTestId("perks-list").count(), 0);
+      assert.equal(await page.getByTestId("perks-detail").count(), 0);
+      assert.equal(await page.getByText(/Prøv Mandskabsfordele/).count(), 0);
+    }
+    assert.equal(feedbackRequests, 0);
+  } finally { await context.close(); }
+}
+
+async function checkSurface(surface) {
+  assert.doesNotMatch(await surface.innerText(), /\bDEMO\b|Fiktiv|QR-eksempel|Fik du rabatten\?/i);
+  assert.equal(await surface.getByTestId("perk-offer-feedback").count(), 0);
+  assert.equal(await surface.locator('[data-testid^="demo-"]').count(), 0);
+  assert.equal(await surface.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 &&
+    document.documentElement.scrollWidth <= innerWidth), true, "No horizontal overflow");
+}
+
+async function checkLocation(page, list) {
+  const hasPoints = catalogue.some((shop) => shop.branches.some((b) => b.point?.verified));
+  const { width } = page.viewportSize();
+  const near = list.getByRole("button", { name: "Nær mig", exact: true });
+  assert.equal(await page.evaluate(() => window.perkLocations), 0);
+  await near.press("Enter");
+  if (!hasPoints || width === 320) {
+    await list.getByText(/ikke tilgængelig/).waitFor();
+    assert.equal(await page.evaluate(() => window.perkLocations), 0);
+  } else {
+    await list.getByText(width === 430 ? /Ingen adgang/ : /afstand i luftlinje/).waitFor();
+    assert.equal(await page.evaluate(() => window.perkLocations), 1);
+    if (width > 430) {
+      assert.match(await list.innerText(), /\d,\d km/);
+      await near.press("Enter");
+      assert.doesNotMatch(await list.innerText(), /\d,\d km/);
+    }
+  }
+  const area = list.getByRole("button", { name: "Område, Alle områder" });
+  await area.press("Enter");
+  await list.getByRole("group", { name: "Område" }).waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await area.getAttribute("aria-expanded"), "false");
+  assert.ok(await area.evaluate((el) => document.activeElement === el));
+  await area.press("Enter");
+  await list.getByRole("button", { name: "Glostrup", exact: true }).press("Enter");
+  await list.getByTestId("restaurant-siesta").getByText(/Glostrup/).first().waitFor();
+  assert.equal(await list.getByTestId("kenneths-bageri").count(), 0);
+  await list.getByRole("button", { name: "Nulstil filtre" }).press("Enter");
+}
+
+// Start from an authorized home page. Never submit an offer or contact a merchant.
+export async function checkReleasedPerks(page, origin, nav, assertDocked) {
+  assert.deepEqual(catalogue.map((shop) => shop.id).sort(), Object.keys(release).sort());
+  const missingImages = page.viewportSize().width === 320;
+  let blockedImages = 0;
+  const blockImage = (route) => { blockedImages++; return route.abort(); };
+  if (missingImages) await page.route("**/*.webp*", blockImage);
+  // Page-scoped mock, cleared by navigation before the clinical GPS tests.
+  await page.evaluate((width) => {
+    window.perkLocations = 0;
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: width === 320 ? undefined : {
+        getCurrentPosition(success, fail) {
+          window.perkLocations++;
+          if (width === 430) return fail({ code: 1 });
+          success({ coords: { latitude: 55.6941234, longitude: 12.5678912, accuracy: 35 } });
+        },
+        watchPosition() { throw new Error("Perks must not watch location"); },
+      },
+    });
+  }, page.viewportSize().width);
+  const search = page.getByTestId("home-tool-search");
+  await search.fill("kaffe rabat");
+  const directory = page.getByRole("button", { name: "Mandskabsfordele", exact: true });
+  await directory.waitFor();
+  assert.equal(await directory.count(), 1);
+  await page.getByRole("button", { name: "Tilføj favorit · Mandskabsfordele", exact: true }).press("Enter");
+  await nav.getByRole("tab", { name: "Favoritter" }).press("Enter");
+  await page.getByTestId("home-section-header").getByText("Favoritter", { exact: true }).waitFor();
+  await directory.press("Enter");
+  const list = page.getByTestId("perks-list");
+  await list.waitFor();
+  await page.getByRole("button", { name: "Fjern favorit · Mandskabsfordele", exact: true }).press("Enter");
+  await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom", "34px"));
+  await assertDocked(34);
+  await list.getByText(/4 steder · 6 afdelinger/i).waitFor();
+  if (missingImages) {
+    await list.getByTestId("cafe-nims").locator("img").waitFor({ state: "detached" });
+    assert.ok(blockedImages > 0, "Test must exercise the missing artwork fallback");
+  }
+  await checkSurface(list);
+  await checkLocation(page, list);
+
+  const detail = page.getByTestId("perks-detail");
+  const checkBranch = async (shop, branch) => {
+    await page.waitForURL((url) => url.pathname === "/tools/crew-perk" && url.searchParams.get("id") === branch.id);
+    await detail.getByText(branch.address, { exact: true }).waitFor();
+    const text = (await detail.innerText()).replace(/\s+/g, " ");
+    for (const expected of [shop.name, branch.offer, release[shop.id].claim, branch.scope, release[shop.id].restriction]) {
+      if (expected) assert.ok(text.includes(expected), "Missing terms for " + branch.id + " · " + expected);
+    }
+    if (branch.id === "mcd-hvidovre-hospital") {
+      assert.match(text, /Erfaring fra mandskabet/i);
+      assert.doesNotMatch(text, /Sådan får du rabatten|Senest bekræftet/i);
+    }
+    await detail.getByTestId("collapsible-trigger").press("Enter");
+    await detail.getByText(/^Købsform$/i).waitFor();
+    await detail.getByText(branch.purchase, { exact: true }).first().waitFor();
+    await detail.getByTestId("collapsible-trigger").press("Enter");
+    await checkSurface(detail);
+  };
+  for (const shop of catalogue) {
+    assert.deepEqual(shop.branches.map((b) => b.id).sort(), [...release[shop.id].ids].sort());
+    const row = list.getByTestId(shop.id);
+    await row.waitFor();
+    const [first, second] = shop.branches;
+    const summary = (await row.innerText()).replace(/\s+/g, " ");
+    for (const term of [first.offer, release[shop.id].restriction, release[shop.id].claim]) {
+      if (term) assert.ok(summary.includes(term), "Missing list terms for " + shop.id + " · " + term);
+    }
+    await row.press("Enter");
+    await checkBranch(shop, first);
+    if (second) {
+      const choose = detail.getByRole("group", { name: "Vælg afdeling" });
+      await choose.getByRole("button", { pressed: false }).press("Enter");
+      await checkBranch(shop, second);
+      // Reload the actual switched branch URL, without navigation state.
+      await page.reload();
+      await checkBranch(shop, second);
+      assert.equal(await detail.getByText(first.address, { exact: true }).count(), 0);
+    }
+    await page.getByRole("button", { name: "Back", exact: true }).press("Enter");
+    await page.waitForURL(/\/tools\/crew-perks$/);
+    await list.waitFor();
+  }
+  await page.goto(origin + "/tools/crew-perk?id=demo-branch-rh");
+  await page.getByText("Tilbuddet er ikke længere tilgængeligt.", { exact: true }).waitFor();
+  assert.equal(await detail.count(), 0);
+  if (missingImages) await page.unroute("**/*.webp*", blockImage);
+  await page.goto(origin + "/home");
+  await assertDocked();
+}

@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import { chromium } from "playwright";
+import { checkReleasedPerks, checkSignedOutPerks } from "./testReleasedPerks.mjs";
 
 const root = resolve("dist");
 const origin = "http://127.0.0.1:4173";
@@ -100,11 +101,13 @@ async function run() {
   await new Promise((ok, reject) => { server.once("error", reject); server.listen(4173, "127.0.0.1", ok); });
   const browser = await chromium.launch({ headless: true });
   try {
+    await checkSignedOutPerks(browser, origin);
     await checkWatchQr(browser);
     for (const viewport of [{ width: 320, height: 640 }, { width: 430, height: 780 }, { width: 1280, height: 800 }]) {
       const context = await browser.newContext({ viewport, serviceWorkers: "block" });
       let portalDown = false;
       let logoutRequests = 0;
+      let feedbackRequests = 0;
       // Synthetic GPS/address candidates only; never use a patient address.
       let destinationAddresses = [];
       const makeAddress = (street, streetNumber, postalCode, city, distanceMeters = 5) => ({
@@ -113,6 +116,7 @@ async function run() {
       });
       await context.route("**/*", async (route) => {
         const url = new URL(route.request().url());
+        if (url.pathname.includes("offer-feedback")) { feedbackRequests++; return route.abort(); }
         if (url.origin === origin && url.pathname === "/api/destination-geocode") {
           return route.fulfill({ json: { addresses: destinationAddresses } });
         }
@@ -153,6 +157,8 @@ async function run() {
         await assertVisibleInViewport(nav, {width:page.viewportSize().width,height:page.viewportSize().height});
       };
       await assertDocked();
+      await checkReleasedPerks(page, origin, nav, assertDocked);
+      assert.equal(feedbackRequests, 0, "Released perks must not contact a feedback backend");
       // Emulate an iPhone home-indicator inset without requiring a physical iOS device.
       await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom","34px"));
       await assertDocked(34);
@@ -454,6 +460,23 @@ async function run() {
         assert.equal(await destination.isVisible(), false);
         await gpsChoices.getByRole("button", { name: "Valby", exact: true }).click();
         await destination.getByText(/Hvidovre/).first().waitFor({ state: "visible" });
+
+        // A confirmed Valby address is still held for neurology. Returning
+        // to an undisputed selection must restore the ordinary result.
+        const changeDepartment = async (label) => {
+          await page.getByTestId("destination-department-toggle").press("Enter");
+          await page.getByRole("button", { name: label, exact: true }).press("Enter");
+        };
+        await changeDepartment("Neurologi");
+        const warning = page.getByTestId("destination-source-warning");
+        await warning.getByText("Modtagested ikke bekræftet").waitFor();
+        assert.equal(await warning.getAttribute("role"), "alert");
+        for (const control of ["result", "phone-call", "manual-hospital-toggle"]) {
+          assert.equal(await page.getByTestId("destination-" + control).count(), 0);
+        }
+        await changeDepartment("Skadestue");
+        await destination.getByText(/Hvidovre/).first().waitFor();
+        assert.equal(await warning.count(), 0);
 
         destinationAddresses = [makeAddress("Valby Langgade", "13", "1799", "København V")];
         await page.reload();

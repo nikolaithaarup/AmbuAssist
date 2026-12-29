@@ -1,0 +1,157 @@
+[
+  {
+    "id": "cafe-nims",
+    "name": "Café Nims",
+    "categories": [
+      "cafe",
+      "coffee"
+    ],
+    "branches": [
+      {
+        "id": "nims-ballerup",
+        "area": "ballerup",
+        "address": "Banegårdspladsen 10, 2750 Ballerup",
+        "offer": "15 % på hele sortimentet",
+        "scope": "Hele sortimentet.",
+        "instructions": "Vis gyldigt medarbejder-ID ved bestilling eller betaling.",
+        "feedbackRevision": "1f0d62a791df2e8c7c396a66f1d7c274de0e565f1b46057b5f7acf13c9490175",
+        "purchase": "Private køb.",
+        "restrictions": "Kun ved private køb.",
+        "point": {
+          "latitude": 55.7300491,
+          "longitude": 12.3594986,
+          "verified": true
+        },
+        "status": "confirmed",
+        "approved": true,
+        "listingApproved": true,
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "kenneths-bageri",
+    "name": "Kenneths Bageri",
+    "categories": [
+      "coffee"
+    ],
+    "branches": [
+      {
+        "id": "kenneths-ballerup",
+        "area": "ballerup",
+        "address": "Hedeparken 13A, 2750 Ballerup",
+        "offer": "10 % på hele sortimentet",
+        "scope": "Hele sortimentet.",
+        "instructions": "Vær i uniform.",
+        "feedbackRevision": "ec746fc3ec7b8b5436eb6bbe701aafab3cbc62c9a67a280dbb99b76de7ef5f45",
+        "purchase": "Køb i uniform.",
+        "point": {
+          "latitude": 55.71853,
+          "longitude": 12.357578,
+          "verified": true
+        },
+        "status": "confirmed",
+        "approved": true,
+        "listingApproved": true,
+        "verified": true
+      },
+      {
+        "id": "kenneths-roedovre",
+        "area": "roedovre",
+        "address": "Islevbrovej 21, 2610 Rødovre",
+        "offer": "10 % på hele sortimentet",
+        "scope": "Hele sortimentet.",
+        "instructions": "Vær i uniform.",
+        "feedbackRevision": "5823120b3d61352d0bcfd3c82951d61be0be6184b7bf82d320e181b88d9720d5",
+        "purchase": "Køb i uniform.",
+        "point": {
+          "latitude": 55.7049071,
+          "longitude": 12.4473161,
+          "verified": true
+        },
+        "status": "confirmed",
+        "approved": true,
+        "listingApproved": true,
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "restaurant-siesta",
+    "name": "Restaurant Siesta",
+    "categories": [
+      "cafe"
+    ],
+    "branches": [
+      {
+        "id": "siesta-herlev",
+        "area": "herlev",
+        "address": "Herlev Torv 26, 2730 Herlev",
+        "offer": "20 % på mad og drikke",
+        "scope": "Mad og drikke.",
+        "instructions": "Spørg personalet inden bestilling – visningsform afventer aftale.",
+        "feedbackRevision": "46dc74cd6cd5ac212fe7962c10f34991c27930fc80033dfa0d0c239d1bd48017",
+        "purchase": "Direkte bestilling til afhentning.",
+        "restrictions": "Kun direkte takeaway/afhentning.",
+        "point": {
+          "latitude": 55.7243123,
+          "longitude": 12.4395799,
+          "verified": true
+        },
+        "status": "confirmed",
+        "approved": true,
+        "listingApproved": true,
+        "verified": true
+      },
+      {
+        "id": "siesta-glostrup",
+        "area": "glostrup",
+        "address": "Glostrup Shoppingcenter 102, 1. sal, 2600 Glostrup",
+        "offer": "20 % på mad og drikke",
+        "scope": "Mad og drikke.",
+        "instructions": "Spørg personalet inden bestilling – visningsform afventer aftale.",
+        "feedbackRevision": "052bf631bf23858192e523f8b895bb0b1b800fb91d852891860976513bc5ed4c",
+        "purchase": "Direkte bestilling til afhentning.",
+        "restrictions": "Kun direkte takeaway/afhentning.",
+        "point": {
+          "latitude": 55.665405,
+          "longitude": 12.3984785,
+          "verified": true
+        },
+        "status": "confirmed",
+        "approved": true,
+        "listingApproved": true,
+        "verified": true
+      }
+    ]
+  },
+  {
+    "id": "mcdonalds-hvidovre-hospital",
+    "name": "McDonald’s Hvidovre Hospital",
+    "categories": [
+      "burger"
+    ],
+    "branches": [
+      {
+        "id": "mcd-hvidovre-hospital",
+        "area": "hvidovre",
+        "address": "Kettevej 3, 2650 Hvidovre",
+        "offer": "15 % rabat",
+        "scope": "Kun denne restaurant ved Hvidovre Hospital.",
+        "instructions": "Erfaret af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
+        "purchase": "Spørg personalet inden køb.",
+        "point": {
+          "latitude": 55.64487,
+          "longitude": 12.46036,
+          "verified": true
+        },
+        "status": "crew-experienced",
+        "evidence": "repeated-firsthand",
+        "approved": true,
+        "editorialListingApproved": true,
+        "listingApproved": false,
+        "verified": false
+      }
+    ]
+  }
+]

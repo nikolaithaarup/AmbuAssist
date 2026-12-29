@@ -69,6 +69,8 @@ describe("Destination category taxonomy and crosswalk", () => {
     ) {
       throw new Error("automatic geography routing did not resolve");
     }
+    // Keep the original table intact while suppressing its disputed site.
+    expect(BYEN_MAP[cityLocation.route.officialBydel][city.category]).toBe("GLO");
     expect(
       resolveHospitalCode({
         area: "byen",
@@ -76,7 +78,7 @@ describe("Destination category taxonomy and crosswalk", () => {
         category: city.category,
         map: BYEN_MAP,
       }),
-    ).toBe("GLO");
+    ).toBe("UNKNOWN");
     expect(
       resolveHospitalCode({
         area: "region",

@@ -61,6 +61,7 @@ export function CollapsibleCard({
       testID="collapsible-trigger"
       accessibilityRole="button"
       accessibilityState={{ expanded: open }}
+      aria-expanded={open}
       onPress={toggleOpen}
       onPressIn={pressFeedback.onPressIn}
       onPressOut={pressFeedback.onPressOut}

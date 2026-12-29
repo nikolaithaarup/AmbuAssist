@@ -1,0 +1,37 @@
+# Mandskabsfordele
+
+Kataloget er en del af den almindelige værktøjsliste. Liste og detaljer bruger samme adgangskontrol som de øvrige værktøjer. Udgaven indeholder ingen demoadgang, testsession, eksempelbutikker eller stemmefunktion. Der er ingen ændring i Portal. Den statiske webpakke og koden er offentligt læsbare. Hold al korrespondance, kontaktpersoner, dokumentation og ikke-godkendte aftaler uden for projektet.
+
+## Grundlag for visning
+
+- `confirmed` kræver bekræftede vilkår, tilladelse til visning og særskilt udgivelsesgodkendelse for filialen. En dato for bekræftelse angives kun, når den er kendt.
+- `crew-experienced` er en særskilt redaktionelt godkendt, gentagen førstehåndserfaring. Vis altid forbeholdet på både listen og detaljesiden. Den pågældende filial må hverken have positiv forhandlerbekræftelse, bekræftelsesdato eller stemmerevision. En afventende henvendelse eller et rygte er ikke tilstrækkeligt.
+- Ved en senere skriftlig aftale skal den konkrete filial gennemgås igen. Opdatér dens eksisterende id og brug kun de vilkår, som faktisk er aftalt.
+- Billederne i `assets/perks` er de eksisterende illustrationer fra den godkendte visning. Et foto kræver dokumenterede rettigheder til offentlig distribution, kilde og licens. Der er ingen registrerede fotos.
+
+## Opdatering
+
+Brug `ambuassist-perks-updates-v1` med `upserts` efter skemaet i [directory.ts](../src/features/perks/directory.ts). Brug samme id for hver virksomhed og et særskilt stabilt id for hver afdeling. Gennemgå hele virksomheden ved ændring af fælles felter. Kontrollér filen og differencen manuelt for private oplysninger og forbehold. Datoer følger København.
+
+```sh
+npm run perks:update -- /sti/til/udgivelse.json
+npm run perks:update -- /sti/til/udgivelse.json --write
+git diff -- src/features/perks/published.json
+npm test -- --runInBand
+npm run typecheck
+npm run web:export
+node scripts/testBrowserAudit.mjs
+```
+
+Første kommando er en prøve. Den anden skriver kun lokalt. En manglende filial i en opdatering betyder ingen ændring. Fjern en godkendt filial med `npm run perks:update -- --withdraw filial-id` og derefter med `--write` efter gennemgang. En tilbagetrækning når enhederne ved næste appopdatering. Kontroller også regressionstestene ved ændring af det godkendte udvalg. Opdateringsværktøjet beregner vilkårsrevisioner lokalt. Ingen data sendes til en stemmetjeneste.
+
+## Adresser kontrolleret 29. december 2026
+
+**Nær mig** foretager kun et enkelt opslag ved tryk. Afstande til adresserne beregnes lokalt i luftlinje og afrundes til 0,1 km. Ved manglende tilladelse, en usikkerhed over 1 km eller timeout er søgning og områdefilter stadig tilgængelige. Kortlinks indeholder kun destinationsadressen. Punkter er adressepunkter og angiver ikke den præcise indgang eller etagen.
+
+- [Café Nims](https://cafenims.dk/) viser Banegårdspladsen 10 og linker til adressen.
+- [Kenneths Bageri](https://www.kennethsbageri.dk/kontakt-os/) oplyser Hedeparken 13A og Islevbrovej 21. Det ældre rutevejledningslink til nr. 9 er fravalgt til fordel for [adressen 13A](https://www.boligsiden.dk/adresse/hedeparken-13a-2750-ballerup).
+- Restaurant Siesta oplyser [Herlev Torv 26](https://restaurantsiesta.dk/siesta-herlev/kontakt/) og [Glostrup Shoppingcenter 102, 1. sal](https://restaurantsiesta.dk/siesta-glostrup/kontakt/). Afstand i Glostrup beregnes til [nr. 102](https://www.boligsiden.dk/adresse/glostrup-shoppingcenter-102-2600-glostrup).
+- [McDonald’s](https://www.mcdonalds.com/dk/da-dk/location/hvidovre/hvidovre/kettevej-3/55.html) angiver Kettevej 3 og restaurantens position. Erfaringen gælder kun denne afdeling.
+
+Adressekilderne dokumenterer placering. Rabatter og vilkår bygger på den særskilte gennemgang af de godkendte oplysninger.

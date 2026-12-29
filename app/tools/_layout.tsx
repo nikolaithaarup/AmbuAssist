@@ -26,6 +26,8 @@ import {
 
 const HEADER_BAR_HEIGHT = 58;
 const TITLE_KEYS: Record<string, any> = {
+  "/tools/crew-perks": "tool_crewPerks_title",
+  "/tools/crew-perk": "tool_crewPerks_title",
   "/tools/destination": "tool_dest_title",
   "/tools/weight-joule-dose": "tool_weightDose_title",
   "/tools/trombolysis": "tool_trombolysis_title",
@@ -85,7 +87,7 @@ export default function ToolsLayout() {
     return slug
       .replaceAll("-", " ")
       .replace(/\b\w/g, (letter) => letter.toUpperCase());
-  }, [pathname, t]);
+  }, [pathname, t, lang]);
   const favourite = isFavourite(pathname);
   const canFavourite = FAVOURITABLE_TOOLS.some(
     (tool) => tool.path === pathname,
@@ -107,7 +109,10 @@ export default function ToolsLayout() {
       Platform.OS,
       pathname,
       () =>
-        runWebRouteTransition("back", () => navigateBackOrFallback(router)),
+        runWebRouteTransition("back", () => {
+          if (pathname === "/tools/crew-perk" && !router.canGoBack()) router.replace("/tools/crew-perks");
+          else navigateBackOrFallback(router);
+        }),
     );
   };
 
@@ -115,7 +120,8 @@ export default function ToolsLayout() {
     <Animated.View style={favouriteFeedback.animatedStyle}>
       <Pressable
       accessibilityRole="button"
-      accessibilityLabel={favourite ? "Remove favourite" : "Add favourite"}
+      accessibilityLabel={`${t(favourite ? "removeFavourite" : "addFavourite")} · ${title}`}
+      aria-pressed={favourite}
       onPress={() => {
         hapticFavourite();
         toggleFavourite(pathname);
@@ -187,7 +193,7 @@ export default function ToolsLayout() {
             numberOfLines={3}
             style={{
               color: theme.colors.text,
-              fontSize: 17,
+              fontSize: title.length >= 16 ? 15 : 17,
               lineHeight: 22,
               fontWeight: "800",
             }}

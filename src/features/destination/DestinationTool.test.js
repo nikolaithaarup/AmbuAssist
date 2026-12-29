@@ -9,6 +9,9 @@ const mockGetCurrentPosition = jest.fn();
 const mockGetLastKnownPosition = jest.fn();
 const mockReverseGeocode = jest.fn();
 const mockSetSettings = jest.fn();
+jest.mock("../../services/phoneAction", () => ({
+  openPhoneNumber: jest.fn().mockResolvedValue(true),
+}));
 let mockSettings = {
   language: "da",
   destinationCategoryFavourites: null,
@@ -170,6 +173,123 @@ describe("DestinationTool simplified entry flow", () => {
         .props.onPress();
     });
     expect(renderedText(root)).toContain("Hospital");
+  });
+
+  test.each([
+    ["BBH_neuro", "neurology", "+45 38 64 73 60", true],
+    ["BBH_psykiatri", "psykiatri", "+4538647360", false],
+    ["BBH_neuro", "neurology", "+4512345678", false],
+  ])("checks conflicts before offering a call for %s (%s, %s)", async (id, specialtyKey, phone, conflicted) => {
+    jest.requireMock("../../dev/hospitalNumbers").getHospitalPhoneNumbersByCode.mockResolvedValue([{
+      hospitalCode: "BBH", id, specialtyKey, phone, displayNameDa: specialtyKey, source: "bundled",
+    }]);
+    mockReverseGeocode.mockResolvedValue([{
+      street: "Jagtvej", streetNumber: "119", postalCode: "2200", city: "København N",
+      subregion: "København", region: "Region Hovedstaden", formattedAddress: null,
+    }]);
+    const renderer = await renderTool();
+    await pressGps(renderer.root);
+    expect(renderedText(renderer.root)).toContain("BBH");
+    const has = (testID) => renderer.root.findAllByProps({ testID }).length > 0;
+    expect(has("destination-contact-conflict")).toBe(conflicted);
+    expect(has("destination-phone-call")).toBe(!conflicted);
+  });
+
+  describe("receiving site confirmation", () => {
+    const phones = jest.requireMock("../../dev/hospitalNumbers").getHospitalPhoneNumbersByCode;
+    const dial = jest.requireMock("../../services/phoneAction").openPhoneNumber;
+    const contact = {
+      id: "test-main", specialtyKey: "main", displayNameDa: "Hovednummer",
+      displayNameEn: "Main number", phone: "+4512345678", source: "remote",
+    };
+    const press = async (root, id) => {
+      await act(async () => { gpsChoiceButton(root, id).props.onPress(); });
+    };
+    const enter = async (root, address) => {
+      await act(async () => {
+        root.findAllByType(TextInput).find(n => ["Adresse eller kommune", "Address or municipality"]
+          .includes(n.props.accessibilityLabel)).props.onChangeText(address);
+      });
+    };
+    const select = async (root, category) => {
+      await press(root, "destination-department-toggle");
+      await press(root, "destination-all-categories-toggle");
+      await press(root, "destination-category-option-" + category);
+    };
+    const expectBlocked = (root) => {
+      expect(root.findByProps({ testID: "destination-source-warning" }).props.accessibilityRole).toBe("alert");
+      for (const id of ["destination-result", "destination-phone-type", "destination-phone-call",
+        "destination-manual-hospital-toggle", "destination-category-unavailable", "destination-awaiting-result"]) {
+        expect(root.findAllByProps({ testID: id })).toHaveLength(0);
+      }
+      expect(renderedText(root)).not.toMatch(/\b(GLO|HVH|HEH|BBH|NOH|FRH|AMH|RH)\b|Ring op|Hovednummer/);
+    };
+
+    beforeEach(() => {
+      phones.mockResolvedValue([contact]);
+    });
+
+    test.each([
+      ["Hvidovre", "neurologi_ekskl_apopleksi"],
+      ["Hvidovre", "apopleksi_ekskl_trombolyse"],
+      ["Hillerød", "reumatologi"],
+      ["Rudersdal (Birkerød)", "billeddiagnostik"],
+      ["Brønshøj/Husum", "billeddiagnostik"],
+      ["Jagtvej 119, 2200 København N", "reumatologi"],
+      ["Frederiksberg Allé 13A, 1621 København V", "neurologi_ekskl_apopleksi"],
+    ])("withholds the suggestion and contact lookup for %s / %s", async (location, category) => {
+      const { root } = await renderTool();
+      await select(root, category);
+      await press(root, "destination-manual-address-toggle");
+      await enter(root, location);
+      expectBlocked(root);
+      expect(renderedText(root)).toContain("Modtagested ikke bekræftet");
+      expect(phones).not.toHaveBeenCalled();
+      await select(root, "skadestue");
+      expect(root.findAllByProps({ testID: "destination-source-warning" })).toHaveLength(0);
+      expect(root.findByProps({ testID: "destination-phone-call" })).toBeDefined();
+      expect(phones).toHaveBeenCalledTimes(1);
+    });
+
+    test("a manual choice and stale call handler cannot override a disputed result", async () => {
+      const { root } = await renderTool();
+      await press(root, "destination-manual-address-toggle");
+      await enter(root, "Hvidovre");
+      await press(root, "destination-manual-hospital-toggle");
+      const chooser = root.find(n => n.props.label === "Hospital" && typeof n.props.onSelect === "function");
+      await act(async () => { chooser.props.onSelect("RH"); });
+      expect(renderedText(root)).toContain("Manuelt valgt hospital");
+      const oldCall = root.findByProps({ testID: "destination-phone-call" })
+        .find(n => typeof n.props.onPress === "function").props.onPress;
+      await oldCall();
+      expect(dial).toHaveBeenCalledTimes(1);
+      const lookups = phones.mock.calls.length;
+      await select(root, "neurologi_ekskl_apopleksi");
+      expectBlocked(root);
+      await oldCall();
+      expect(dial).toHaveBeenCalledTimes(1);
+      expect(phones).toHaveBeenCalledTimes(lookups);
+      await enter(root, "Hillerød");
+      expect(renderedText(root)).toContain("NOH");
+      expect(renderedText(root)).not.toContain("Manuelt valgt hospital");
+    });
+
+    test("a late contact from a previous GPS result cannot reopen the call action", async () => {
+      let resolve;
+      phones.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+      mockReverseGeocode.mockResolvedValue([{
+        street: "Frederiksberg Allé", streetNumber: "13A", postalCode: "1621",
+        city: "København V", district: "Vesterbro", subregion: "København",
+      }]);
+      const { root } = await renderTool();
+      await pressGps(root);
+      expect(phones).toHaveBeenCalledWith("HVH");
+      await select(root, "neurologi_ekskl_apopleksi");
+      expectBlocked(root);
+      await act(async () => { resolve([contact]); });
+      expectBlocked(root);
+      expect(phones).toHaveBeenCalledTimes(1);
+    });
   });
 
   // destination-compact-call-regression-v1

@@ -21,6 +21,7 @@ type NavigationCardProps = {
   description?: string;
   onPress: () => void;
   favourite?: boolean;
+  favouriteLabel?: string;
   onToggleFavourite?: () => void;
   secondary?: boolean;
   compact?: boolean;
@@ -45,6 +46,7 @@ export function NavigationCard({
   description,
   onPress,
   favourite = false,
+  favouriteLabel,
   onToggleFavourite,
   secondary = false,
   compact = false,
@@ -60,7 +62,8 @@ export function NavigationCard({
   const favouriteButton = onToggleFavourite ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={favourite ? "Remove favourite" : "Add favourite"}
+      accessibilityLabel={favouriteLabel ?? (favourite ? "Remove favourite" : "Add favourite")}
+      aria-pressed={favourite}
       accessibilityState={{ selected: favourite }}
       onPress={onToggleFavourite}
       onPressIn={favouriteFeedback.onPressIn}

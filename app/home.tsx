@@ -200,6 +200,7 @@ export default function Home() {
       leadingIcon={<HomeIcon name={iconForTool(tool.path)} />}
       compact
       favourite={isFavourite(tool.path)}
+      favouriteLabel={`${t(isFavourite(tool.path) ? "removeFavourite" : "addFavourite")} · ${t(tool.titleKey)}`}
       onPress={() => openTool(tool)}
       onToggleFavourite={() => toggleTool(tool)}
     />

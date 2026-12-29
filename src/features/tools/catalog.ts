@@ -1,9 +1,11 @@
 import type { Href } from "expo-router";
+import type { Key } from "../../i18n/strings";
 
 export type ToolDefinition = {
   path: Extract<Href, string>;
-  titleKey: any;
-  descKey?: any;
+  titleKey: Key;
+  descKey?: Key;
+  searchTerms?: string;
 };
 
 export const HOME_TOOLS: ToolDefinition[] = [
@@ -15,6 +17,11 @@ export const HOME_TOOLS: ToolDefinition[] = [
   { path: "/tools/support-numbers", titleKey: "tool_supportNumbers_title", descKey: "tool_supportNumbers_desc" },
   { path: "/tools/exams", titleKey: "tool_exams_title", descKey: "tool_exams_desc" },
   { path: "/tools/assessment-tools", titleKey: "tool_assessment_title", descKey: "tool_assessment_desc" },
+  {
+    path: "/tools/crew-perks",
+    titleKey: "tool_crewPerks_title",
+    searchTerms: "mandskabsfordele mandskabsrabat tilbud mad drikke kaffe crew perks food drink coffee discounts",
+  },
 ];
 
 export const ABOUT_SUPPORT_TOOL: ToolDefinition = {

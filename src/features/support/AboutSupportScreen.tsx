@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from "./email";
 import Constants from "expo-constants";
 import { useState, type ReactNode } from "react";
 import { Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
@@ -10,7 +11,6 @@ import { SupportQuickActions } from "./SupportQuickActions";
 
 export type AboutSupportSection = "about" | "medical" | "contact" | "limitations" | "account" | "app";
 
-const SUPPORT_EMAIL = "nikolai_91@live.com";
 const STUDIO_URL = "https://synapsestudio.dk";
 
 function SupportSection({ id, title, subtitle, open, onToggle, children }: {

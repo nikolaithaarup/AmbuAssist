@@ -3,6 +3,7 @@ import TestRenderer, { act } from "react-test-renderer";
 import { Image, Platform, Text } from "react-native";
 import { Artwork } from "./PerkControls";
 import * as photos from "./photos";
+import { goldenArches, merchantIdentity } from "./merchantIdentity";
 
 const shared = { asset: 101, rightsVerified: true, credit: "Studio A", licence: "Tilladelse" };
 const north = { ...shared, asset: 102, credit: "Studio B", licence: "CC BY 4.0" };
@@ -78,6 +79,17 @@ describe("directory artwork", () => {
     expect(root.findByProps({ name: "tag" })).toBeDefined();
   });
 
+  test("a permitted photo falls back to the known merchant identity after its image fails", () => {
+    const root = render({ "cafe-nims": { shared } }, { shopId: "cafe-nims", detail: true });
+    const image = root.findByType(Image);
+    expect(image.props.source).toBe(101);
+    act(() => image.props.onError());
+    expect(root.findAllByType(Image)).toHaveLength(0);
+    expect(root.findAllByProps({ testID: "perk-name-tile" }).length).toBeGreaterThan(0);
+    expect(root.findAllByType(Text).some(node => node.props.children === "NIMS")).toBe(true);
+    expect(root.findAllByType(Text).some(node => node.props.children === "Foto · Studio A · Tilladelse")).toBe(false);
+  });
+
   test("web cards load local Metro images lazily and update their label on failure", () => {
     Platform.OS = "web";
     const uri = "/assets/assets/perks/test.abcd.webp?platform=web&hash=abc";
@@ -87,5 +99,21 @@ describe("directory artwork", () => {
     expect(root.findByType(Text).props.children).toBe("Photo");
     act(() => image.props.onError());
     expect(root.findByType(Text).props.children).toBe("Illustration");
+  });
+});
+
+
+describe("merchant identity tiles", () => {
+  test("three unlicensed merchants use simple non-logo text and McDonald's uses the sourced vector", () => {
+    expect(merchantIdentity("cafe-nims").label).toBe("NIMS");
+    expect(merchantIdentity("kenneths-bageri").label).toBe("KB");
+    expect(merchantIdentity("restaurant-siesta").label).toBe("SIESTA");
+    expect(merchantIdentity("mcdonalds-hvidovre-hospital").arches).toBe(true);
+    expect(goldenArches.fill).toBe("#fc0");
+    expect(merchantIdentity("demo-fake", "Fake Cafe")).toBeUndefined();
+  });
+  test("future approved merchants have a neutral name fallback", () => {
+    expect(merchantIdentity("new-place", "Spis Hos Os").label).toBe("SHO");
+    expect(merchantIdentity("new-place")).toBeUndefined();
   });
 });

@@ -321,6 +321,22 @@ async function run() {
         const scenePanel = page.getByTestId("field-reference-panel-on-scene");
         await scenePanel.getByText("På stedet: tildelt SKS SUND.", { exact: true }).waitFor({ state: "visible" });
         await scenePanel.getByText(/den meldte opmarchgruppe/).waitFor({ state: "visible" });
+        // RN Web delegates Enter on role=link to the browser. Confirm both
+        // real anchor activations without opening an external document in CI.
+        const radioLinks = scenePanel.getByRole("link");
+        assert.equal(await radioLinks.count(), 2);
+        for (const [index, href] of [
+          "https://sikkerhedsnet.dk/media/j42neboc/hndbog-i-sine-20-web.pdf#page=45",
+          "https://sikkerhedsnet.dk/media/lcgbnvik/oevelseskatalog-sundhedsberedskab-a.pdf#page=8",
+        ].entries()) {
+          const link = radioLinks.nth(index);
+          await link.evaluate((node) => node.addEventListener("click", (event) => {
+            event.preventDefault();
+            node.dataset.activated = node.href;
+          }, { once: true }));
+          await link.press("Enter");
+          assert.equal(await link.getAttribute("data-activated"), href);
+        }
         await page.getByRole("button", { name: "Politieskorte", exact: true }).click();
         assert.equal(await scenePanel.count(), 0);
         const escortPanel = page.getByTestId("field-reference-panel-assistance");

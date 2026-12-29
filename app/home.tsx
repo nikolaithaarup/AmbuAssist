@@ -16,6 +16,7 @@ import { FAVOURITABLE_TOOLS, HOME_TOOLS, type ToolDefinition } from "../src/feat
 import { useT } from "../src/i18n/useT";
 import { useFavourites } from "../src/state/favourites";
 import { useSettings } from "../src/state/settings";
+import { externalLink } from "../src/ui/externalLink";
 import { Background } from "../src/ui/Background";
 import { hapticFavourite, hapticToolOpen } from "../src/ui/haptics";
 import { NavigationCard } from "../src/ui/NavigationCard";
@@ -363,7 +364,7 @@ export default function Home() {
         accessibilityRole="link"
         accessibilityLabel="Besøg SynapseStudio"
         hitSlop={8}
-        onPress={() => { void Linking.openURL("https://synapsestudio.dk"); }}
+        {...externalLink("https://synapsestudio.dk", () => { void Linking.openURL("https://synapsestudio.dk"); })}
         style={({ pressed }) => ({
           minWidth: 164,
           minHeight: 44,

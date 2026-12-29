@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { useT } from "../../i18n/useT";
+import { externalLink } from "../../ui/externalLink";
 import { Background } from "../../ui/Background";
 import { Screen, Subtle } from "../../ui/Ui";
 import { theme } from "../../ui/theme";
@@ -60,7 +61,7 @@ export default function FieldReferenceScreen({ kind }: { kind: FieldReference["i
                       <Pressable
                         key={label}
                         accessibilityRole="link"
-                        onPress={() => void Linking.openURL(url).catch(() => Alert.alert(t("clinical_disclosure_link_error"), url))}
+                        {...externalLink(url, () => void Linking.openURL(url).catch(() => Alert.alert(t("clinical_disclosure_link_error"), url)))}
                         style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.65 : 1 })}
                       >
                         <Text style={{ color: theme.colors.headingAccent, fontWeight: "700", fontSize: 13, textDecorationLine: "underline" }}>

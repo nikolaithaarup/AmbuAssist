@@ -136,6 +136,23 @@ export function isUpcoming(branch: z.infer<typeof record>, today: string) {
 export type Branch = z.infer<typeof record>;
 export type Business = Omit<z.infer<typeof business>, "branches"> & { branches: Branch[] };
 
+// Presentation only: keep the approved catalogue intact and suppress only known,
+// equivalent wording; novel or more specific conditions remain visible.
+export function distinctDetailTerms(branch: Pick<Branch, "offer" | "scope" | "instructions" | "purchase" | "restrictions">) {
+  const clean = (value: string) => value.trim().toLocaleLowerCase("da-DK").replace(/[.!?]+$/, "");
+  const offer = clean(branch.offer);
+  const scope = clean(branch.scope);
+  const purchase = clean(branch.purchase);
+  const instructions = clean(branch.instructions);
+  const restriction = branch.restrictions ? clean(branch.restrictions) : "";
+  const repeatedScope = offer === scope || offer.endsWith(" på " + scope);
+  const repeatedPurchase = purchase === restriction || purchase === instructions ||
+    (purchase === "private køb" && restriction === "kun ved private køb") ||
+    (purchase === "køb i uniform" && instructions === "vær i uniform") ||
+    (purchase === "spørg personalet inden køb" && instructions.endsWith(". " + purchase));
+  return { scope: repeatedScope ? undefined : branch.scope, purchase: repeatedPurchase ? undefined : branch.purchase };
+}
+
 // Private working files cannot serve as catalogues. Unknown fields, malformed dates,
 // unverified coordinates and ambiguous IDs fail closed, including on detail links.
 export function readPublished(input: unknown, today = copenhagenDay(), includeUpcoming = false): Business[] {

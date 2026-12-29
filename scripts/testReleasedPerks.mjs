@@ -171,9 +171,14 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     await page.waitForURL((url) => url.pathname === "/tools/crew-perk" && url.searchParams.get("id") === branch.id);
     await detail.getByText(branch.address, { exact: true }).waitFor();
     const text = (await detail.innerText()).replace(/\s+/g, " ");
-    for (const expected of [shop.name, branch.offer, release[shop.id].claim, branch.scope, release[shop.id].restriction]) {
+    for (const expected of [shop.name, branch.offer, release[shop.id].claim, release[shop.id].restriction]) {
       if (expected) assert.ok(text.includes(expected), "Missing terms for " + branch.id + " · " + expected);
     }
+    assert.equal(await detail.getByText(branch.address, { exact: true }).count(), 1);
+    assert.equal(await detail.getByText("Hvad får jeg?", { exact: true }).count(), 0);
+    assert.equal(await detail.getByRole("button", { name: "Åbn i kort", exact: true }).count(), 1);
+    assert.equal(await detail.getByRole("group", { name: "Vælg afdeling" }).count(), shop.branches.length > 1 ? 1 : 0);
+    if (shop.id !== "mcdonalds-hvidovre-hospital") assert.equal(await detail.getByText(branch.scope, { exact: true }).count(), 0);
     if (shop.id === "restaurant-siesta") {
       assert.doesNotMatch(text, /takeaway|afhentning|visningsform afventer/i);
       if (siestaUpcoming) {
@@ -185,12 +190,23 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     }
     if (branch.id === "mcd-hvidovre-hospital") {
       assert.match(text, /Erfaring fra mandskabet/i);
+      assert.ok(text.includes(branch.scope));
+      assert.equal(text.split("Spørg personalet inden køb.").length - 1, 1);
       assert.doesNotMatch(text, /Sådan får du rabatten|Senest bekræftet/i);
     }
-    await detail.getByTestId("collapsible-trigger").press("Enter");
-    await detail.getByText(/^Købsform$/i).waitFor();
-    await detail.getByText(branch.purchase, { exact: true }).first().waitFor();
-    await detail.getByTestId("collapsible-trigger").press("Enter");
+    const terms = detail.getByTestId("collapsible-trigger");
+    if (shop.id === "restaurant-siesta") {
+      await terms.press("Enter");
+      await detail.getByText(branch.purchase, { exact: true }).waitFor();
+      assert.equal(await detail.getByText(branch.purchase, { exact: true }).count(), 1);
+      const expanded = (await detail.innerText()).replace(/\s+/g, " ");
+      assert.equal(expanded.split("01.01.2027").length - 1, 1);
+      assert.match(expanded, /Senest bekræftet 29\.12\.2026/);
+      await terms.press("Enter");
+    } else {
+      assert.equal(await terms.count(), 0);
+      assert.equal(await detail.getByText(branch.purchase, { exact: true }).count(), 0);
+    }
     await checkSurface(detail);
   };
   for (const shop of catalogue) {

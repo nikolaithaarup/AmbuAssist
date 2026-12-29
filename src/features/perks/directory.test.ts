@@ -1,4 +1,4 @@
-import { copenhagenDay, findPlaces, mapLinks, readPublished, isUpcoming, type Branch, type Filters } from "./directory";
+import { copenhagenDay, findPlaces, mapLinks, readPublished, isUpcoming, distinctDetailTerms, type Branch, type Filters } from "./directory";
 import published from "./published.json";
 
 const branch = {
@@ -205,5 +205,25 @@ test("map providers receive only the encoded destination", () => {
     "Apple Maps": "https://maps.apple.com/?q=" + destination,
     "Google Maps": "https://www.google.com/maps/search/?api=1&query=" + destination,
     OpenStreetMap: "https://www.openstreetmap.org/search?query=" + destination,
+  });
+});
+
+
+describe("detail presentation", () => {
+  test("six published branches keep distinct scope and purchase conditions without repeating equivalent wording", () => {
+    const terms = Object.fromEntries(release.flatMap(shop => shop.branches.map(b => [b.id, distinctDetailTerms(b)])));
+    expect(terms).toEqual({
+      "nims-ballerup": { scope: undefined, purchase: undefined },
+      "kenneths-ballerup": { scope: undefined, purchase: undefined },
+      "kenneths-roedovre": { scope: undefined, purchase: undefined },
+      "siesta-herlev": { scope: undefined, purchase: "Køb hos restauranten." },
+      "siesta-glostrup": { scope: undefined, purchase: "Køb hos restauranten." },
+      "mcd-hvidovre-hospital": { scope: "Kun denne restaurant ved Hvidovre Hospital.", purchase: undefined },
+    });
+  });
+  test("does not suppress more specific or novel conditions", () => {
+    expect(distinctDetailTerms({ ...branch, offer: "15 % på hele sortimentet", scope: "Hele sortimentet undtagen tobak.", purchase: "Private køb over 100 kr.", restrictions: "Kun ved private køb." })).toEqual({
+      scope: "Hele sortimentet undtagen tobak.", purchase: "Private køb over 100 kr.",
+    });
   });
 });

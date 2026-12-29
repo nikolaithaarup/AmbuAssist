@@ -8,5 +8,5 @@ export function useCatalogue() {
   useEffect(() => {
     return onClockMinute((now) => setDay(copenhagenDay(now)));
   }, []);
-  return useMemo(() => readPublished(published, day), [day]);
+  return useMemo(() => ({ shops: readPublished(published, day, true), today: day }), [day]);
 }

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 
 const catalogue = JSON.parse(await readFile(new URL("../src/features/perks/published.json", import.meta.url), "utf8"));
+const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Copenhagen", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const siestaUpcoming = today < "2027-01-01";
 const release = {
   "cafe-nims": {
     ids: ["nims-ballerup"],
@@ -14,8 +16,7 @@ const release = {
   },
   "restaurant-siesta": {
     ids: ["siesta-herlev", "siesta-glostrup"],
-    restriction: "Kun direkte takeaway/afhentning.",
-    claim: "Spørg personalet inden bestilling – visningsform afventer aftale.",
+    claim: "Vis medarbejder-ID eller kom i uniform.",
   },
   "mcdonalds-hvidovre-hospital": {
     ids: ["mcd-hvidovre-hospital"],
@@ -173,6 +174,15 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     for (const expected of [shop.name, branch.offer, release[shop.id].claim, branch.scope, release[shop.id].restriction]) {
       if (expected) assert.ok(text.includes(expected), "Missing terms for " + branch.id + " · " + expected);
     }
+    if (shop.id === "restaurant-siesta") {
+      assert.doesNotMatch(text, /takeaway|afhentning|visningsform afventer/i);
+      if (siestaUpcoming) {
+        assert.match(text, /Kommende · Fra 01\.01\.2027/);
+        assert.match(text, /Tilbuddet gælder ikke endnu/);
+      } else {
+        assert.doesNotMatch(text, /Kommende · Fra|Tilbuddet gælder ikke endnu/);
+      }
+    }
     if (branch.id === "mcd-hvidovre-hospital") {
       assert.match(text, /Erfaring fra mandskabet/i);
       assert.doesNotMatch(text, /Sådan får du rabatten|Senest bekræftet/i);
@@ -191,6 +201,11 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     const summary = (await row.innerText()).replace(/\s+/g, " ");
     for (const term of [first.offer, release[shop.id].restriction, release[shop.id].claim]) {
       if (term) assert.ok(summary.includes(term), "Missing list terms for " + shop.id + " · " + term);
+    }
+    if (shop.id === "restaurant-siesta") {
+      assert.doesNotMatch(summary, /takeaway|afhentning|visningsform afventer/i);
+      if (siestaUpcoming) assert.match(summary, /Kommende · Fra 01\.01\.2027/);
+      else assert.doesNotMatch(summary, /Kommende · Fra/);
     }
     await row.press("Enter");
     await checkBranch(shop, first);

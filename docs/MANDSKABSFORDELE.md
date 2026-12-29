@@ -5,6 +5,7 @@ Kataloget er en del af den almindelige værktøjsliste. Liste og detaljer bruger
 ## Grundlag for visning
 
 - `confirmed` kræver bekræftede vilkår, tilladelse til visning og særskilt udgivelsesgodkendelse for filialen. En dato for bekræftelse angives kun, når den er kendt.
+- Et bekræftet tilbud med en fremtidig startdato kan vises med **Kommende** og datoen på både listen og detaljesiden. Det gælder ikke før startdatoen i København. Ubekræftede og udløbne tilbud vises ikke. Siesta gælder fra 1. januar 2027 ved fremvisning af medarbejder-ID eller ved fremmøde i uniform; ingen takeaway-begrænsning er bekræftet.
 - `crew-experienced` er en særskilt redaktionelt godkendt, gentagen førstehåndserfaring. Vis altid forbeholdet på både listen og detaljesiden. Den pågældende filial må hverken have positiv forhandlerbekræftelse, bekræftelsesdato eller stemmerevision. En afventende henvendelse eller et rygte er ikke tilstrækkeligt.
 - Ved en senere skriftlig aftale skal den konkrete filial gennemgås igen. Opdatér dens eksisterende id og brug kun de vilkår, som faktisk er aftalt.
 - Billederne i `assets/perks` er de eksisterende illustrationer fra den godkendte visning. Et foto kræver dokumenterede rettigheder til offentlig distribution, kilde og licens. Der er ingen registrerede fotos.

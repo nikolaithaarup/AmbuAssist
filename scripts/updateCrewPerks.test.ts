@@ -56,12 +56,19 @@ test.each([
   patch({ approved: false }),
   patch({ verified: false }),
   patch({ listingApproved: false }),
-  patch({ startsOn: "2028-04-05" }),
+  patch({ startsOn: "2028-04-05", endsOn: "2028-04-04" }),
   patch({ endsOn: "2028-04-03" }),
   patch({ sourceRef: "internal" }),
   patch({ notes: "private" }),
 ])("rejects unsafe updates %#", (update) => {
   expect(() => mergePerks(current, update, today)).toThrow();
+});
+
+test("an approved future merchant offer is stored but remains inactive until its start date", () => {
+  const result = mergePerks(current, patch({ startsOn: "2028-04-05" }), today);
+  expect(readPublished(result, today).flatMap(s => s.branches).map(b => b.id)).not.toContain(branch.id);
+  expect(readPublished(result, today, true).flatMap(s => s.branches).map(b => b.id)).toContain(branch.id);
+  expect(readPublished(result, "2028-04-05").flatMap(s => s.branches).map(b => b.id)).toContain(branch.id);
 });
 
 test("a broken baseline cannot be mistaken for an empty catalogue", () => {
@@ -116,5 +123,7 @@ test("release updates are idempotent and observations are never exported as merc
   const update = changes(...published);
   expect(mergePerks(published, update, "2026-12-29")).toEqual(published);
   expect(feedbackManifest(published, "2026-12-29").map((row: { branchId: string }) => row.branchId))
+    .toEqual(["nims-ballerup", "kenneths-ballerup", "kenneths-roedovre"]);
+  expect(feedbackManifest(published, "2027-01-01").map((row: { branchId: string }) => row.branchId))
     .toEqual(["nims-ballerup", "kenneths-ballerup", "kenneths-roedovre", "siesta-herlev", "siesta-glostrup"]);
 });

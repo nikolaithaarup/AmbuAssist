@@ -21,6 +21,7 @@ import {
   categories,
   categoryName,
   findPlaces,
+  isUpcoming,
   type Area,
   type Category,
   type Language,
@@ -38,9 +39,11 @@ function ShopCard({
   lang,
   onOpen,
   compact,
+  today,
 }: ListProps & {
   item: ReturnType<typeof findPlaces>[number];
   compact: boolean;
+  today: string;
 }) {
   const { shop, branch, distance } = item;
   const [focus, setFocus] = useState(false);
@@ -53,6 +56,11 @@ function ShopCard({
       ? ""
       : (distance < 0.1 ? "< 0,1" : distance.toFixed(1)).replace(/[.,]/, lang === "da" ? "," : ".") + " km";
   const claim = [branch.restrictions, branch.instructions].filter(Boolean).join(" ");
+  const upcoming = isUpcoming(branch, today);
+  const start = branch.startsOn?.split("-").reverse().join(".");
+  const startNotice = upcoming
+    ? (lang === "da" ? "Kommende · Fra " : "Upcoming · From ") + start
+    : "";
   // A different branch can have a different discount or proof requirement.
   const other = item.matches[1];
   const sharedOffer =
@@ -72,7 +80,7 @@ function ShopCard({
     : item.matches.length > 1
       ? " (+" + (item.matches.length - 1) + ")"
       : "";
-  const label = [shop.name, category, location + places, km && "· " + km, branch.offer, claim]
+  const label = [shop.name, category, location + places, km && "· " + km, startNotice, branch.offer, claim]
     .filter(Boolean)
     .join(" ");
   return (
@@ -112,6 +120,9 @@ function ShopCard({
             {places}
             {!!km && <Text style={local.distance}> · {km}</Text>}
           </Text>
+          {!!startNotice && (
+            <Text style={[s.small, { color: c.warn, fontWeight: "700" }]}>{startNotice}</Text>
+          )}
           <Text style={local.offer}>{branch.offer}</Text>
           <Text style={branch.status === "crew-experienced" ? [s.small, { color: c.warn }] : s.small}>{claim}</Text>
         </View>
@@ -124,7 +135,7 @@ function ShopCard({
 }
 
 export default function CrewPerks({ lang, onOpen }: ListProps) {
-  const shops = useCatalogue();
+  const { shops, today } = useCatalogue();
   const points = useMemo(
     () =>
       shops.flatMap((shop) =>
@@ -220,6 +231,8 @@ export default function CrewPerks({ lang, onOpen }: ListProps) {
           ...Object.keys(categories).map((key) => [key, categoryName(key as Category, lang)]),
         ];
   const branchCount = places.reduce((sum, item) => sum + item.matches.length, 0);
+  const upcomingCount = places.reduce((sum, item) =>
+    sum + item.matches.filter((branch) => isUpcoming(branch, today)).length, 0);
   const columns = wide ? 2 : 1;
   const rows = [];
   for (let i = 0; i < places.length; i += columns) rows.push(places.slice(i, i + columns));
@@ -358,6 +371,7 @@ export default function CrewPerks({ lang, onOpen }: ListProps) {
                 {places.length} {places.length === 1 ? tr("sted", "place") : tr("steder", "places")}
                 {branchCount > places.length &&
                   " · " + branchCount + tr(" afdelinger", " branches")}
+                {upcomingCount > 0 && " · " + upcomingCount + tr(" kommende", " upcoming")}
                 {status === "ready" && tr(" · Nærmest først", " · Nearest first")}
               </ToolSectionLabel>
             </View>
@@ -391,6 +405,7 @@ export default function CrewPerks({ lang, onOpen }: ListProps) {
                 item={item}
                 lang={lang}
                 compact={compact}
+                today={today}
                 onOpen={onOpen}
               />
             ))}

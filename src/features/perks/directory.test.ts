@@ -1,4 +1,4 @@
-import { copenhagenDay, findPlaces, mapLinks, readPublished, type Branch, type Filters } from "./directory";
+import { copenhagenDay, findPlaces, mapLinks, readPublished, isUpcoming, type Branch, type Filters } from "./directory";
 import published from "./published.json";
 
 const branch = {
@@ -108,7 +108,7 @@ describe("public catalogue", () => {
   });
 });
 
-const release = readPublished(published, "2026-12-29");
+const release = readPublished(published, "2026-12-29", true);
 const search = (filters: Partial<Filters> = {}, distances = new Map<string, number>()) =>
   findPlaces(release, { category: "all", area: "all", query: "", ...filters }, distances);
 
@@ -147,6 +147,27 @@ describe("approved directory", () => {
     expect(search()[0].distance).toBeUndefined();
   });
 
+  test("Siesta is upcoming until New Year in Copenhagen, then active", () => {
+    const before = copenhagenDay(new Date("2026-12-31T22:59:59Z"));
+    const after = copenhagenDay(new Date("2026-12-31T23:00:00Z"));
+    expect(readPublished(published, before).map(s => s.id)).not.toContain("restaurant-siesta");
+    const branches = readPublished(published, before, true).find(s => s.id === "restaurant-siesta")!.branches;
+    expect(branches).toHaveLength(2);
+    expect(branches.every(b => isUpcoming(b, before))).toBe(true);
+    expect(readPublished(published, after).find(s => s.id === "restaurant-siesta")?.branches).toHaveLength(2);
+    expect(branches.every(b => !isUpcoming(b, after))).toBe(true);
+  });
+
+  test("upcoming view never lists tentative, withdrawn, unapproved or contradictory date records", () => {
+    for (const fields of [
+      { status: "pending" }, { status: "expired" }, { status: "withdrawn" },
+      { approved: false }, { listingApproved: false }, { verified: false },
+      { confirmedOn: "2027-01-01" }, { endsOn: "2026-12-30" },
+    ]) {
+      expect(readPublished(catalogue({ startsOn: "2027-01-01", ...fields }), "2026-12-29", true)).toEqual([]);
+    }
+  });
+
   test("claim restrictions follow each branch and distinguish firsthand observations", () => {
     const branches = release.flatMap(s => s.branches);
     expect(branches.filter(b => b.status === "confirmed")).toHaveLength(5);
@@ -154,12 +175,13 @@ describe("approved directory", () => {
     for (const b of branches) {
       expect(b.id).not.toMatch(/^demo-/);
       expect(b.hours).toBeUndefined();
-      expect(b.confirmedOn).toBeUndefined();
       if (b.id.startsWith("siesta-")) {
+        expect(b.confirmedOn).toBe("2026-12-29");
         expect(b.offer).toBe("20 % på mad og drikke");
-        expect(b.restrictions).toBe("Kun direkte takeaway/afhentning.");
-        expect(b.instructions).toBe("Spørg personalet inden bestilling – visningsform afventer aftale.");
-        expect(JSON.stringify(b)).not.toMatch(/qr|ansatkort|medarbejder-id|vis app/i);
+        expect(b.restrictions).toBeUndefined();
+        expect(b.startsOn).toBe("2027-01-01");
+        expect(b.instructions).toBe("Vis medarbejder-ID eller kom i uniform.");
+        expect(JSON.stringify(b)).not.toMatch(/qr|takeaway|afhentning|vis app/i);
       } else if (b.id.startsWith("kenneths-")) {
         expect(b.offer).toBe("10 % på hele sortimentet");
         expect(b.instructions).toBe("Vær i uniform.");

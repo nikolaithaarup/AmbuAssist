@@ -6,7 +6,7 @@ import { ToolActionButton, ToolSectionLabel, ToolSurface } from "../../ui/ToolSu
 import { CollapsibleCard } from "../../ui/CollapsibleCard";
 import { theme } from "../../ui/theme";
 import { useCatalogue } from "./catalogue";
-import { areaName, categoryName, mapLinks, type Language } from "./directory";
+import { areaName, categoryName, isUpcoming, mapLinks, type Language } from "./directory";
 import { Artwork, Contact, Control, c, styles as s } from "./PerkControls";
 
 export default function PerkDetail({
@@ -18,7 +18,7 @@ export default function PerkDetail({
   onSelectBranch: (id: string) => void;
   lang: Language;
 }) {
-  const catalogue = useCatalogue();
+  const { shops: catalogue, today } = useCatalogue();
   const [maps, showMaps] = useState(false);
   const [failed, setFailed] = useState(false);
   const [wide, setWide] = useState(false);
@@ -35,6 +35,7 @@ export default function PerkDetail({
       </Screen>
     );
   const date = (value: string) => value.split("-").reverse().join(".");
+  const upcoming = isUpcoming(branch, today);
   const validity = [
     branch.startsOn && tr("Fra ", "From ") + date(branch.startsOn),
     branch.endsOn && tr("Til og med ", "Through ") + date(branch.endsOn),
@@ -125,13 +126,21 @@ export default function PerkDetail({
             }}
           >
             <View style={[wide && s.fill, local.stack]}>
-              <ToolSurface tone={branch.status === "crew-experienced" ? "warning" : "accent"} style={{ gap: theme.spacing.xs }}>
+              <ToolSurface tone={upcoming || branch.status === "crew-experienced" ? "warning" : "accent"} style={{ gap: theme.spacing.xs }}>
+                {upcoming && (
+                  <Text style={[s.body, { color: c.warn, fontWeight: "700" }]} accessibilityLiveRegion="polite">
+                    {tr("Kommende · Fra ", "Upcoming · From ")}
+                    {date(branch.startsOn!)}
+                    {"\n"}{tr("Tilbuddet gælder ikke endnu.", "This offer is not active yet.")}
+                  </Text>
+                )}
                 <Text accessibilityLiveRegion="polite" style={local.offer}>
                   {branch.offer}
                 </Text>
                 {!!branch.restrictions && <Text style={s.body}>{branch.restrictions}</Text>}
                 <ToolSectionLabel>{branch.status === "crew-experienced"
                   ? tr("Erfaring fra mandskabet", "Crew experience")
+                  : upcoming ? tr("Sådan får du rabatten fra startdatoen", "How to claim it from the start date")
                   : tr("Sådan får du rabatten", "How to claim it")}</ToolSectionLabel>
                 <Text selectable accessibilityLiveRegion="polite" style={s.body}>
                   {branch.instructions}

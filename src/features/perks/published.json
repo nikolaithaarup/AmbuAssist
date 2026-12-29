@@ -89,10 +89,9 @@
         "address": "Herlev Torv 26, 2730 Herlev",
         "offer": "20 % på mad og drikke",
         "scope": "Mad og drikke.",
-        "instructions": "Spørg personalet inden bestilling – visningsform afventer aftale.",
-        "feedbackRevision": "46dc74cd6cd5ac212fe7962c10f34991c27930fc80033dfa0d0c239d1bd48017",
-        "purchase": "Direkte bestilling til afhentning.",
-        "restrictions": "Kun direkte takeaway/afhentning.",
+        "instructions": "Vis medarbejder-ID eller kom i uniform.",
+        "feedbackRevision": "f6d3eacca93f6654c73dcf35c0d16dca180a74999c3a1df33b87072990fbc4f9",
+        "purchase": "Køb hos restauranten.",
         "point": {
           "latitude": 55.7243123,
           "longitude": 12.4395799,
@@ -101,7 +100,9 @@
         "status": "confirmed",
         "approved": true,
         "listingApproved": true,
-        "verified": true
+        "verified": true,
+        "startsOn": "2027-01-01",
+        "confirmedOn": "2026-12-29"
       },
       {
         "id": "siesta-glostrup",
@@ -109,10 +110,9 @@
         "address": "Glostrup Shoppingcenter 102, 1. sal, 2600 Glostrup",
         "offer": "20 % på mad og drikke",
         "scope": "Mad og drikke.",
-        "instructions": "Spørg personalet inden bestilling – visningsform afventer aftale.",
-        "feedbackRevision": "052bf631bf23858192e523f8b895bb0b1b800fb91d852891860976513bc5ed4c",
-        "purchase": "Direkte bestilling til afhentning.",
-        "restrictions": "Kun direkte takeaway/afhentning.",
+        "instructions": "Vis medarbejder-ID eller kom i uniform.",
+        "feedbackRevision": "30194cf7cf31140cf975562efe35e3ac001b31f190495af43144ddb9c5602ab0",
+        "purchase": "Køb hos restauranten.",
         "point": {
           "latitude": 55.665405,
           "longitude": 12.3984785,
@@ -121,7 +121,9 @@
         "status": "confirmed",
         "approved": true,
         "listingApproved": true,
-        "verified": true
+        "verified": true,
+        "startsOn": "2027-01-01",
+        "confirmedOn": "2026-12-29"
       }
     ]
   },

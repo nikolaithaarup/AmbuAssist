@@ -122,16 +122,27 @@ export function isActive(branch: z.infer<typeof record>, today: string) {
   );
 }
 
+// Future merchant-confirmed offers may be listed as upcoming, never as active.
+// Keep crew-experienced observations and unapproved/expired records excluded.
+export function isUpcoming(branch: z.infer<typeof record>, today: string) {
+  return (
+    branch.status === "confirmed" && isApproved(branch) &&
+    (!branch.confirmedOn || branch.confirmedOn <= today) &&
+    !!branch.startsOn && branch.startsOn > today &&
+    (!branch.endsOn || branch.startsOn <= branch.endsOn)
+  );
+}
+
 export type Branch = z.infer<typeof record>;
 export type Business = Omit<z.infer<typeof business>, "branches"> & { branches: Branch[] };
 
 // Private working files cannot serve as catalogues. Unknown fields, malformed dates,
 // unverified coordinates and ambiguous IDs fail closed, including on detail links.
-export function readPublished(input: unknown, today = copenhagenDay()): Business[] {
+export function readPublished(input: unknown, today = copenhagenDay(), includeUpcoming = false): Business[] {
   const result = catalogueSchema.safeParse(input);
   if (!result.success) return [];
   return result.data.flatMap((shop) => {
-    const branches = shop.branches.filter((b) => isActive(b, today));
+    const branches = shop.branches.filter((b) => isActive(b, today) || (includeUpcoming && isUpcoming(b, today)));
     return branches.length ? [{ ...shop, branches }] : [];
   });
 }

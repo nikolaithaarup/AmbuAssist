@@ -2,7 +2,7 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { assignFeedbackRevision } from "./crewPerksFeedbackManifest";
-import { catalogueSchema, copenhagenDay, isActive, isApproved } from "../src/features/perks/directory";
+import { catalogueSchema, copenhagenDay, isActive, isApproved, isUpcoming } from "../src/features/perks/directory";
 
 const update = z.strictObject({
   format: z.literal("ambuassist-perks-updates-v1"),
@@ -27,8 +27,8 @@ export function mergePerks(current: unknown, changes: unknown, today = copenhage
     const next = { ...approved, branches: approved.branches.map((branch) =>
       branch.status === "confirmed" ? assignFeedbackRevision(branch) : branch,
     ) };
-    if (!next.branches.every((b) => isActive(b, today))) {
-      throw new Error("Every update must have approved evidence and be active.");
+    if (!next.branches.every((b) => isActive(b, today) || isUpcoming(b, today))) {
+      throw new Error("Every update must have approved evidence and be active or an explicitly confirmed upcoming offer.");
     }
     const existing = shops.find((shop) => shop.id === next.id);
     if (!existing) {

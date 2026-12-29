@@ -182,7 +182,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     assert.equal(await detail.getByTestId("perk-arches").count(), shop.id === "mcdonalds-hvidovre-hospital" ? 1 : 0);
     const usesWordmark = ["cafe-nims", "kenneths-bageri"].includes(shop.id);
     assert.equal(await detail.getByTestId("perk-wordmark").count(), usesWordmark ? 1 : 0);
-    assert.equal(await detail.getByTestId("perk-name-tile").count(), shop.id === "restaurant-siesta" ? 1 : 0);
+    assert.equal(await detail.getByTestId("perk-name-tile").count(), ["restaurant-siesta", "kolumbia"].includes(shop.id) ? 1 : 0);
     if (usesWordmark) await page.waitForFunction(() => { const el = document.querySelector('[data-testid="perks-detail"] [data-testid="perk-wordmark"]'); const img = el?.tagName === "IMG" ? el : el?.querySelector("img"); return img?.complete && img.naturalWidth > 0 && new URL(img.src).origin === location.origin; });
     const address = detail.getByTestId("perk-address");
     await address.waitFor();

@@ -166,5 +166,33 @@
         "website": "https://www.mcdonalds.com/dk/da-dk/location/hvidovre/hvidovre/kettevej-3/55.html"
       }
     ]
+  },
+  {
+    "id": "kolumbia",
+    "name": "Kolumbia",
+    "categories": [
+      "cafe",
+      "pizza"
+    ],
+    "branches": [
+      {
+        "id": "kolumbia-damhustorvet",
+        "area": "roedovre",
+        "address": "Damhustorvet 1, 2610 Rødovre",
+        "offer": "20 % rabat",
+        "scope": "Kun denne restaurant på Damhustorvet. Rabatomfang og øvrige vilkår er ikke bekræftet.",
+        "instructions": "Oplyst af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
+        "purchase": "Spørg personalet inden køb.",
+        "restrictions": "Oplyst ved køb i restauranten i uniform eller ved fremvisning af medarbejder-ID.",
+        "website": "https://kolumbia.dk/",
+        "phone": "+4531447144",
+        "status": "crew-reported",
+        "evidence": "colleague-report",
+        "approved": true,
+        "editorialListingApproved": true,
+        "listingApproved": false,
+        "verified": false
+      }
+    ]
   }
 ]

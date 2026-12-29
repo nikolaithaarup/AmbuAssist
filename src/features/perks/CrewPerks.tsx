@@ -125,7 +125,7 @@ function ShopCard({
             <Text style={[s.small, { color: c.warn, fontWeight: "700" }]}>{startNotice}</Text>
           )}
           <Text style={local.offer}>{branch.offer}</Text>
-          <Text style={branch.status === "crew-experienced" ? [s.small, { color: c.warn }] : s.small}>{claim}</Text>
+          <Text style={(branch.status === "crew-experienced" || branch.status === "crew-reported") ? [s.small, { color: c.warn }] : s.small}>{claim}</Text>
         </View>
         <Text aria-hidden style={{ color: c.accentMuted, fontSize: 23 }}>
           ›

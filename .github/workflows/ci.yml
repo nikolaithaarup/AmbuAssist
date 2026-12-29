@@ -47,10 +47,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - run: npm ci
       - name: Verify default deny rules against local synthetic data
         run: npx --yes firebase-tools@16.0.1 emulators:exec --project demo-ambuassist-rules --only firestore "node scripts/testFirestorePolicy.mjs deny-all"

@@ -161,7 +161,7 @@ export default function PerkDetail({
             }}
           >
             <View style={[wide && s.fill, local.stack]}>
-              <ToolSurface tone={upcoming || branch.status === "crew-experienced" ? "warning" : "accent"} style={{ gap: theme.spacing.xs }}>
+              <ToolSurface tone={upcoming || branch.status === "crew-experienced" || branch.status === "crew-reported" ? "warning" : "accent"} style={{ gap: theme.spacing.xs }}>
                 {upcoming && (
                   <Text style={[s.body, { color: c.warn, fontWeight: "700" }]} accessibilityLiveRegion="polite">
                     {tr("Kommende · Fra ", "Upcoming · From ")}
@@ -175,6 +175,7 @@ export default function PerkDetail({
                 {!!branch.restrictions && <Text style={s.body}>{branch.restrictions}</Text>}
                 <ToolSectionLabel>{branch.status === "crew-experienced"
                   ? tr("Erfaring fra mandskabet", "Crew experience")
+                  : branch.status === "crew-reported" ? tr("Oplysning fra mandskabet", "Crew report")
                   : upcoming ? tr("Sådan får du rabatten fra startdatoen", "How to claim it from the start date")
                   : tr("Sådan får du rabatten", "How to claim it")}</ToolSectionLabel>
                 <Text selectable accessibilityLiveRegion="polite" style={s.body}>

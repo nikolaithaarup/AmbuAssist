@@ -72,6 +72,7 @@ const terms = z.strictObject({
     .optional(),
 });
 export const crewNotice = "Erfaret af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.";
+export const crewReportNotice = "Oplyst af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.";
 
 const merchantRecord = terms.extend({
   status: z.enum(["draft", "pending", "confirmed", "expired", "withdrawn"]),
@@ -92,7 +93,14 @@ const crewRecord = terms.extend({
   confirmedOn: z.never().optional(),
   feedbackRevision: z.never().optional(),
 });
-const record = z.discriminatedUnion("status", [merchantRecord, crewRecord]);
+// A separately approved colleague report must not imply that the editor has
+// personally used the offer. Keep the same negative merchant/feedback flags.
+const crewReportedRecord = crewRecord.extend({
+  status: z.literal("crew-reported"),
+  evidence: z.literal("colleague-report"),
+  instructions: z.literal(crewReportNotice),
+});
+const record = z.discriminatedUnion("status", [merchantRecord, crewRecord, crewReportedRecord]);
 const business = z.strictObject({
   id,
   name: text,
@@ -111,6 +119,10 @@ export function isApproved(branch: z.infer<typeof record>) {
     return branch.approved && branch.editorialListingApproved && branch.evidence === "repeated-firsthand"
       && !branch.verified && !branch.listingApproved && branch.instructions === crewNotice;
   }
+  if (branch.status === "crew-reported") {
+    return branch.approved && branch.editorialListingApproved && branch.evidence === "colleague-report"
+      && !branch.verified && !branch.listingApproved && branch.instructions === crewReportNotice;
+  }
   return branch.status === "confirmed" && branch.approved && branch.listingApproved && branch.verified;
 }
 
@@ -124,7 +136,7 @@ export function isActive(branch: z.infer<typeof record>, today: string) {
 }
 
 // Future merchant-confirmed offers may be listed as upcoming, never as active.
-// Keep crew-experienced observations and unapproved/expired records excluded.
+// Keep crew observations/reports and unapproved/expired records excluded.
 export function isUpcoming(branch: z.infer<typeof record>, today: string) {
   return (
     branch.status === "confirmed" && isApproved(branch) &&

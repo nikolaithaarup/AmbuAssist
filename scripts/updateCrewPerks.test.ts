@@ -117,6 +117,38 @@ describe("firsthand branch observations", () => {
   });
 });
 
+describe("separately approved crew reports", () => {
+  const reported = {
+    ...branch,
+    status: "crew-reported",
+    evidence: "colleague-report",
+    editorialListingApproved: true,
+    listingApproved: false,
+    verified: false,
+    instructions: "Oplyst af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
+  };
+  test("a reviewed colleague report is visible with its own status, never as merchant confirmation", () => {
+    const result = mergePerks([], patch(reported), today);
+    expect(result[0].branches).toEqual([reported]);
+    expect(readPublished(result, today)[0].branches[0]).toMatchObject({
+      status: "crew-reported", verified: false, listingApproved: false,
+    });
+    expect(mergePerks(result, patch(reported), today)).toEqual(result);
+    expect(withdrawPerk(result, reported.id)).toEqual([]);
+  });
+  test.each([
+    { evidence: "hearsay" }, { evidence: "repeated-firsthand" }, { editorialListingApproved: false },
+    { editorialListingApproved: undefined }, { approved: false }, { verified: true },
+    { listingApproved: true }, { confirmedOn: today }, { feedbackRevision: "0".repeat(64) },
+    { instructions: "Vis ID" }, { status: "pending" }, { startsOn: "2028-04-05" },
+    { privateSource: "example" },
+  ])("rejects improperly approved or misleading crew reports %#", fields => {
+    const change = patch({ ...reported, ...fields });
+    expect(() => mergePerks([], change, today)).toThrow();
+    expect(readPublished(change.upserts, today)).toEqual([]);
+  });
+});
+
 test("release updates are idempotent and observations are never exported as merchant feedback", () => {
   const { feedbackManifest } = require("./crewPerksFeedbackManifest");
   const published = require("../src/features/perks/published.json");

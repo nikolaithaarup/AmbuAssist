@@ -22,6 +22,11 @@ const release = {
     ids: ["mcd-hvidovre-hospital"],
     claim: "Erfaret af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
   },
+  "kolumbia": {
+    ids: ["kolumbia-damhustorvet"],
+    claim: "Oplyst af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
+    restriction: "Oplyst ved køb i restauranten i uniform eller ved fremvisning af medarbejder-ID.",
+  },
 };
 
 // Only the protected tool routes may exist. Simulate an empty remembered-device
@@ -120,7 +125,7 @@ async function checkLocation(page, list) {
   await list.getByTestId("restaurant-siesta").getByText(/Glostrup/).first().waitFor();
   assert.equal(await list.getByTestId("kenneths-bageri").count(), 0);
   await list.getByRole("button", { name: "Nulstil filtre" }).press("Enter");
-  await list.getByText(/4 steder · 6 afdelinger/i).waitFor();
+  await list.getByText(/5 steder · 7 afdelinger/i).waitFor();
 }
 
 // Start from an authorized home page. Never submit an offer or contact a merchant.
@@ -158,7 +163,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   await page.getByRole("button", { name: "Fjern favorit · Mandskabsfordele", exact: true }).press("Enter");
   await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom", "34px"));
   await assertDocked(34);
-  await list.getByText(/4 steder · 6 afdelinger/i).waitFor();
+  await list.getByText(/5 steder · 7 afdelinger/i).waitFor();
   // Current merchants use official local wordmarks, the sourced vector, or neutral text.\n  // No category photographs. Photo and logo failures are covered by unit tests.\n  for (const shop of catalogue) await list.getByTestId(shop.id).getByTestId("perk-identity").waitFor();\n  assert.equal(await list.getByTestId("mcdonalds-hvidovre-hospital").getByTestId("perk-arches").count(), 1);
   for (const id of ["cafe-nims", "kenneths-bageri"]) {
     const wordmark = list.getByTestId(id).getByTestId("perk-wordmark");
@@ -166,6 +171,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     await page.waitForFunction(id => { const el = document.querySelector(`[data-testid="${id}"] [data-testid="perk-wordmark"]`); const img = el?.tagName === "IMG" ? el : el?.querySelector("img"); return img?.complete && img.naturalWidth > 0 && new URL(img.src).origin === location.origin; }, id);
   }
   assert.equal(await list.getByTestId("restaurant-siesta").getByTestId("perk-name-tile").count(), 1);
+  assert.equal(await list.getByTestId("kolumbia").getByTestId("perk-name-tile").count(), 1);
   await checkSurface(list);
   await checkLocation(page, list);
 
@@ -197,7 +203,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     assert.equal(await detail.getByText("Hvad får jeg?", { exact: true }).count(), 0);
     assert.equal(await detail.getByRole("button", { name: "Åbn i kort", exact: true }).count(), 0);
     assert.equal(await detail.getByRole("group", { name: "Vælg afdeling" }).count(), shop.branches.length > 1 ? 1 : 0);
-    if (shop.id !== "mcdonalds-hvidovre-hospital") assert.equal(await detail.getByText(branch.scope, { exact: true }).count(), 0);
+    if (shop.id !== "mcdonalds-hvidovre-hospital" && shop.id !== "kolumbia") assert.equal(await detail.getByText(branch.scope, { exact: true }).count(), 0);
     if (shop.id === "restaurant-siesta") {
       assert.doesNotMatch(text, /takeaway|afhentning|visningsform afventer/i);
       if (siestaUpcoming) {
@@ -212,6 +218,12 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
       assert.ok(text.includes(branch.scope));
       assert.equal(text.split("Spørg personalet inden køb.").length - 1, 1);
       assert.doesNotMatch(text, /Sådan får du rabatten|Senest bekræftet/i);
+    }
+    if (branch.id === "kolumbia-damhustorvet") {
+      assert.match(text, /Oplysning fra mandskabet/i);
+      assert.ok(text.includes(branch.scope));
+      assert.equal(text.split("Spørg personalet inden køb.").length - 1, 1);
+      assert.doesNotMatch(text, /Sådan får du rabatten|Senest bekræftet|hele sortimentet|Erfaring fra mandskabet/i);
     }
     const terms = detail.getByTestId("collapsible-trigger");
     if (shop.id === "restaurant-siesta") {

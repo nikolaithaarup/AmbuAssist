@@ -6,7 +6,7 @@ import { ToolActionButton, ToolSectionLabel, ToolSurface } from "../../ui/ToolSu
 import { CollapsibleCard } from "../../ui/CollapsibleCard";
 import { theme } from "../../ui/theme";
 import { useCatalogue } from "./catalogue";
-import { areaName, categoryName, isUpcoming, mapLinks, type Language } from "./directory";
+import { areaName, categoryName, distinctDetailTerms, isUpcoming, mapLinks, type Language } from "./directory";
 import { Artwork, Contact, Control, c, styles as s } from "./PerkControls";
 
 export default function PerkDetail({
@@ -36,13 +36,11 @@ export default function PerkDetail({
     );
   const date = (value: string) => value.split("-").reverse().join(".");
   const upcoming = isUpcoming(branch, today);
-  const validity = [
-    branch.startsOn && tr("Fra ", "From ") + date(branch.startsOn),
-    branch.endsOn && tr("Til og med ", "Through ") + date(branch.endsOn),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const mapLabel = tr("Åbn adresse i kort", "Open address in maps");
+  const distinct = distinctDetailTerms(branch);
+  // The prominent upcoming notice and offer card already display those dates.
+  const validity = !upcoming && branch.startsOn ? tr("Fra ", "From ") + date(branch.startsOn) : undefined;
+  const hasTerms = !!(distinct.purchase || validity || branch.confirmedOn);
+  const mapLabel = tr("Åbn i kort", "Open in maps");
   const open = (url: string) => {
     setFailed(false);
     void Linking.openURL(url).catch(() => setFailed(true));
@@ -83,10 +81,6 @@ export default function PerkDetail({
                 {shop.name}
               </Text>
               <Text style={s.small}>{shop.categories.map((cat) => categoryName(cat, lang)).join(" · ")}</Text>
-              <View style={[s.row, { gap: 4 }]}>
-                <HomeIcon name="pin" size={16} />
-                <Text style={[s.link, s.fill]}>{areaName(branch.area, lang)}</Text>
-              </View>
             </View>
           </View>
           {shop.branches.length > 1 && (
@@ -152,9 +146,7 @@ export default function PerkDetail({
                   </Text>
                 )}
               </ToolSurface>
-              <View style={{ gap: theme.spacing.xxs }}>
-                {field(tr("Hvad får jeg?", "What do I get?"), branch.scope)}
-              </View>
+              {distinct.scope && <Text selectable style={s.body}>{distinct.scope}</Text>}
             </View>
             <View style={[wide && s.fill, local.stack]}>
               <View style={{ gap: theme.spacing.xxs }}>
@@ -210,9 +202,9 @@ export default function PerkDetail({
               )}
             </View>
           </View>
-          <CollapsibleCard title={tr("Vilkår og gyldighed", "Terms and validity")} subtitle={branch.purchase}>
+          {hasTerms && <CollapsibleCard title={tr("Vilkår og gyldighed", "Terms and validity")}>
             <View style={local.stack}>
-              {field(tr("Købsform", "Purchase type"), branch.purchase)}
+              {field(tr("Købsform", "Purchase type"), distinct.purchase)}
               {field(tr("Gyldighed", "Validity"), validity)}
               {branch.confirmedOn && (
                 <Text style={s.small}>
@@ -221,7 +213,7 @@ export default function PerkDetail({
                 </Text>
               )}
             </View>
-          </CollapsibleCard>
+          </CollapsibleCard>}
           <View style={local.contacts}>
             <Contact lang={lang} place={shop.name + " · " + branch.address} />
             <Contact lang={lang} />

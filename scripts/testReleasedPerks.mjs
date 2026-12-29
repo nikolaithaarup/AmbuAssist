@@ -120,6 +120,7 @@ async function checkLocation(page, list) {
   await list.getByTestId("restaurant-siesta").getByText(/Glostrup/).first().waitFor();
   assert.equal(await list.getByTestId("kenneths-bageri").count(), 0);
   await list.getByRole("button", { name: "Nulstil filtre" }).press("Enter");
+  await list.getByText(/4 steder · 6 afdelinger/i).waitFor();
 }
 
 // Start from an authorized home page. Never submit an offer or contact a merchant.
@@ -171,9 +172,14 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     await page.waitForURL((url) => url.pathname === "/tools/crew-perk" && url.searchParams.get("id") === branch.id);
     await detail.getByText(branch.address, { exact: true }).waitFor();
     const text = (await detail.innerText()).replace(/\s+/g, " ");
-    for (const expected of [shop.name, branch.offer, release[shop.id].claim, branch.scope, release[shop.id].restriction]) {
+    for (const expected of [shop.name, branch.offer, release[shop.id].claim, release[shop.id].restriction]) {
       if (expected) assert.ok(text.includes(expected), "Missing terms for " + branch.id + " · " + expected);
     }
+    assert.equal(await detail.getByText(branch.address, { exact: true }).count(), 1);
+    assert.equal(await detail.getByText("Hvad får jeg?", { exact: true }).count(), 0);
+    assert.equal(await detail.getByRole("button", { name: "Åbn i kort", exact: true }).count(), 1);
+    assert.equal(await detail.getByRole("group", { name: "Vælg afdeling" }).count(), shop.branches.length > 1 ? 1 : 0);
+    if (shop.id !== "mcdonalds-hvidovre-hospital") assert.equal(await detail.getByText(branch.scope, { exact: true }).count(), 0);
     if (shop.id === "restaurant-siesta") {
       assert.doesNotMatch(text, /takeaway|afhentning|visningsform afventer/i);
       if (siestaUpcoming) {
@@ -185,12 +191,23 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     }
     if (branch.id === "mcd-hvidovre-hospital") {
       assert.match(text, /Erfaring fra mandskabet/i);
+      assert.ok(text.includes(branch.scope));
+      assert.equal(text.split("Spørg personalet inden køb.").length - 1, 1);
       assert.doesNotMatch(text, /Sådan får du rabatten|Senest bekræftet/i);
     }
-    await detail.getByTestId("collapsible-trigger").press("Enter");
-    await detail.getByText(/^Købsform$/i).waitFor();
-    await detail.getByText(branch.purchase, { exact: true }).first().waitFor();
-    await detail.getByTestId("collapsible-trigger").press("Enter");
+    const terms = detail.getByTestId("collapsible-trigger");
+    if (shop.id === "restaurant-siesta") {
+      await terms.press("Enter");
+      await detail.getByText(branch.purchase, { exact: true }).waitFor();
+      assert.equal(await detail.getByText(branch.purchase, { exact: true }).count(), 1);
+      const expanded = (await detail.innerText()).replace(/\s+/g, " ");
+      assert.equal(expanded.split("01.01.2027").length - 1, 1);
+      assert.match(expanded, /Senest bekræftet 29\.12\.2026/);
+      await terms.press("Enter");
+    } else {
+      assert.equal(await terms.count(), 0);
+      assert.equal(await detail.getByText(branch.purchase, { exact: true }).count(), 0);
+    }
     await checkSurface(detail);
   };
   for (const shop of catalogue) {
@@ -207,8 +224,11 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
       if (siestaUpcoming) assert.match(summary, /Kommende · Fra 01\.01\.2027/);
       else assert.doesNotMatch(summary, /Kommende · Fra/);
     }
-    await row.press("Enter");
-    await checkBranch(shop, first);
+    // Exercise the real pointer/touch-style route as on a phone. Keep keyboard
+    // coverage for filters and branch switching above and below.
+    await row.click();
+    try { await checkBranch(shop, first); }
+    catch (error) { console.error("Directory detail failure", shop.id, first.id, page.viewportSize(), page.url()); throw error; }
     if (second) {
       const choose = detail.getByRole("group", { name: "Vælg afdeling" });
       await choose.getByRole("button", { pressed: false }).press("Enter");

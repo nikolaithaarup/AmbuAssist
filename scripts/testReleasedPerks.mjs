@@ -170,14 +170,24 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   const detail = page.getByTestId("perks-detail");
   const checkBranch = async (shop, branch) => {
     await page.waitForURL((url) => url.pathname === "/tools/crew-perk" && url.searchParams.get("id") === branch.id);
-    await detail.getByText(branch.address, { exact: true }).waitFor();
+    const address = detail.getByTestId("perk-address");
+    await address.waitFor();
+    assert.match(await address.innerText(), /↗/);
+    assert.ok((await address.innerText()).includes(branch.address));
     const text = (await detail.innerText()).replace(/\s+/g, " ");
     for (const expected of [shop.name, branch.offer, release[shop.id].claim, release[shop.id].restriction]) {
       if (expected) assert.ok(text.includes(expected), "Missing terms for " + branch.id + " · " + expected);
     }
-    assert.equal(await detail.getByText(branch.address, { exact: true }).count(), 1);
+    assert.equal(text.split(branch.address).length - 1, 1);
+    assert.equal(await detail.getByText("Adresse", { exact: true }).count(), 0);
+    const titleRect = await detail.getByRole("heading", { name: shop.name, exact: true }).boundingBox();
+    const addressRect = await address.boundingBox();
+    assert.ok(titleRect && addressRect && addressRect.y >= titleRect.y, "Address is placed beneath merchant title");
+    assert.equal(await detail.getByTestId("perk-website").count(), branch.website ? 1 : 0);
+    assert.equal(await detail.getByTestId("perk-phone").count(), branch.phone ? 1 : 0);
+    if(branch.phone) assert.equal(await detail.getByTestId("perk-phone").getAttribute("aria-label"), "Ring til stedet: " + branch.phone);
     assert.equal(await detail.getByText("Hvad får jeg?", { exact: true }).count(), 0);
-    assert.equal(await detail.getByRole("button", { name: "Åbn i kort", exact: true }).count(), 1);
+    assert.equal(await detail.getByRole("button", { name: "Åbn i kort", exact: true }).count(), 0);
     assert.equal(await detail.getByRole("group", { name: "Vælg afdeling" }).count(), shop.branches.length > 1 ? 1 : 0);
     if (shop.id !== "mcdonalds-hvidovre-hospital") assert.equal(await detail.getByText(branch.scope, { exact: true }).count(), 0);
     if (shop.id === "restaurant-siesta") {
@@ -208,6 +218,19 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
       assert.equal(await terms.count(), 0);
       assert.equal(await detail.getByText(branch.purchase, { exact: true }).count(), 0);
     }
+    // Intercept the external website/map action; never open a real merchant or maps page.
+    await page.evaluate(() => { window.perkOpened = []; window.open = (url) => { window.perkOpened.push(String(url)); return { opener: null }; }; });
+    await detail.getByTestId("perk-website").click();
+    assert.ok((await page.evaluate(() => window.perkOpened)).includes(branch.website));
+    await address.click();
+    const chooser = detail.getByTestId("perk-map-chooser");
+    await page.waitForFunction(() => window.perkOpened.some(url => url.includes("google.com/maps/search")) || !!document.querySelector('[data-testid="perk-map-chooser"]'));
+    if (await chooser.count()) {
+      await chooser.getByRole("button", { name: "Google Maps", exact: true }).click();
+    }
+    const expectedMap = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(branch.address);
+    assert.ok((await page.evaluate(() => window.perkOpened)).includes(expectedMap), "Map opens selected branch address");
+    await detail.getByTestId("perk-map-change").waitFor();
     await checkSurface(detail);
   };
   for (const shop of catalogue) {
@@ -236,7 +259,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
       // Reload the actual switched branch URL, without navigation state.
       await page.reload();
       await checkBranch(shop, second);
-      assert.equal(await detail.getByText(first.address, { exact: true }).count(), 0);
+      assert.ok(!(await detail.getByTestId("perk-address").innerText()).includes(first.address));
     }
     await page.getByRole("button", { name: "Back", exact: true }).press("Enter");
     await page.waitForURL(/\/tools\/crew-perks$/);

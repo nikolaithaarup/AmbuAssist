@@ -1,4 +1,4 @@
-import { copenhagenDay, findPlaces, mapLinks, readPublished, isUpcoming, distinctDetailTerms, type Branch, type Filters } from "./directory";
+import { copenhagenDay, findPlaces, mapLinks, readPublished, isUpcoming, distinctDetailTerms, parseMapProvider, merchantLinks, type Branch, type Filters } from "./directory";
 import published from "./published.json";
 
 const branch = {
@@ -225,5 +225,28 @@ describe("detail presentation", () => {
     expect(distinctDetailTerms({ ...branch, offer: "15 % på hele sortimentet", scope: "Hele sortimentet undtagen tobak.", purchase: "Private køb over 100 kr.", restrictions: "Kun ved private køb." })).toEqual({
       scope: "Hele sortimentet undtagen tobak.", purchase: "Private køb over 100 kr.",
     });
+  });
+});
+
+
+describe("branch contact and map links", () => {
+  test("all official contacts belong to the selected branch, and McDonald's has no telephone link", () => {
+    const expected = {"nims-ballerup":["https://cafenims.dk/","+4540540155"],"kenneths-ballerup":["https://www.kennethsbageri.dk/kontakt-os/","+4544978055"],"kenneths-roedovre":["https://www.kennethsbageri.dk/kontakt-os/","+4544240044"],"siesta-herlev":["https://restaurantsiesta.dk/siesta-herlev/kontakt/","+4553875785"],"siesta-glostrup":["https://restaurantsiesta.dk/siesta-glostrup/kontakt/","+4543453484"],"mcd-hvidovre-hospital":["https://www.mcdonalds.com/dk/da-dk/location/hvidovre/hvidovre/kettevej-3/55.html",null]};
+    for (const shop of release) for (const b of shop.branches) {
+      const [website, phone] = expected[b.id as keyof typeof expected];
+      expect(merchantLinks(shop, b)).toEqual({ website, phone: phone ? "tel:" + phone : undefined });
+    }
+  });
+  test("the explicit map selection accepts only supported provider names and no addresses", () => {
+    expect(parseMapProvider("Google Maps")).toBe("Google Maps");
+    expect(parseMapProvider("Apple Maps")).toBe("Apple Maps");
+    expect(parseMapProvider("OpenStreetMap")).toBe("OpenStreetMap");
+    for (const invalid of [null, 12, "default", "https://example.invalid", "Testgade 2"]) expect(parseMapProvider(invalid)).toBeUndefined();
+  });
+  test("branch contact fields reject unreviewable schemes, credentials and malformed phone numbers", () => {
+    for (const invalid of [{ website: "http://example.invalid" }, { website: "https://user@example.invalid" }, { website: "javascript:alert(1)" }, { phone: "tel:+4512345678" }, { phone: "+4512345678;ext=2" }, { phone: "+4712345678" }, { phone: "12345678" }]) expect(readPublished(catalogue(invalid))).toEqual([]);
+  });
+  test("a missing branch phone is never inherited from another branch", () => {
+    expect(merchantLinks({ website: "https://example.invalid" }, {})).toEqual({ website: "https://example.invalid", phone: undefined });
   });
 });

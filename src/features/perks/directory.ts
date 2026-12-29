@@ -45,6 +45,8 @@ const text = z
   .max(1000)
   .regex(/^[^@]+$/);
 const date = z.iso.date();
+const publicWebsite = z.url({ protocol: /^https$/ }).refine((url) => !url.includes("@"));
+const publicBusinessPhone = z.string().regex(/^\+45[0-9]{8}$/);
 const terms = z.strictObject({
   id,
   area: z.enum(Object.keys(areas) as Area[]),
@@ -56,6 +58,8 @@ const terms = z.strictObject({
   purchase: text,
   restrictions: text.optional(),
   hours: text.optional(),
+  website: publicWebsite.optional(),
+  phone: publicBusinessPhone.optional(),
   confirmedOn: date.optional(),
   startsOn: date.optional(),
   endsOn: date.optional(),
@@ -93,10 +97,7 @@ const business = z.strictObject({
   id,
   name: text,
   categories: z.array(z.enum(Object.keys(categories) as Category[])).min(1),
-  website: z
-    .url({ protocol: /^https$/ })
-    .refine((url) => !url.includes("@"))
-    .optional(),
+  website: publicWebsite.optional(),
   branches: z.array(record).min(1),
 });
 
@@ -218,4 +219,14 @@ export function mapLinks(branch: Pick<Branch, "address">) {
     "Google Maps": "https://www.google.com/maps/search/?api=1&query=" + destination,
     OpenStreetMap: "https://www.openstreetmap.org/search?query=" + destination,
   };
+}
+
+export type MapProvider = keyof ReturnType<typeof mapLinks>;
+export const mapProviders = ["Apple Maps", "Google Maps", "OpenStreetMap"] as const satisfies readonly MapProvider[];
+export const mapPreferenceKey = "ambuassist.perks.maps.v1";
+export function parseMapProvider(value: unknown): MapProvider | undefined {
+  return mapProviders.find((name) => name === value);
+}
+export function merchantLinks(shop: Pick<Business, "website">, branch: Pick<Branch, "website" | "phone">) {
+  return { website: branch.website ?? shop.website, phone: branch.phone ? "tel:" + branch.phone : undefined };
 }

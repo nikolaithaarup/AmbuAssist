@@ -25,7 +25,9 @@
         "status": "confirmed",
         "approved": true,
         "listingApproved": true,
-        "verified": true
+        "verified": true,
+        "website": "https://cafenims.dk/",
+        "phone": "+4540540155"
       }
     ]
   },
@@ -53,7 +55,9 @@
         "status": "confirmed",
         "approved": true,
         "listingApproved": true,
-        "verified": true
+        "verified": true,
+        "website": "https://www.kennethsbageri.dk/kontakt-os/",
+        "phone": "+4544978055"
       },
       {
         "id": "kenneths-roedovre",
@@ -72,7 +76,9 @@
         "status": "confirmed",
         "approved": true,
         "listingApproved": true,
-        "verified": true
+        "verified": true,
+        "website": "https://www.kennethsbageri.dk/kontakt-os/",
+        "phone": "+4544240044"
       }
     ]
   },
@@ -102,7 +108,9 @@
         "listingApproved": true,
         "verified": true,
         "startsOn": "2027-01-01",
-        "confirmedOn": "2026-12-29"
+        "confirmedOn": "2026-12-29",
+        "website": "https://restaurantsiesta.dk/siesta-herlev/kontakt/",
+        "phone": "+4553875785"
       },
       {
         "id": "siesta-glostrup",
@@ -123,7 +131,9 @@
         "listingApproved": true,
         "verified": true,
         "startsOn": "2027-01-01",
-        "confirmedOn": "2026-12-29"
+        "confirmedOn": "2026-12-29",
+        "website": "https://restaurantsiesta.dk/siesta-glostrup/kontakt/",
+        "phone": "+4543453484"
       }
     ]
   },
@@ -152,7 +162,8 @@
         "approved": true,
         "editorialListingApproved": true,
         "listingApproved": false,
-        "verified": false
+        "verified": false,
+        "website": "https://www.mcdonalds.com/dk/da-dk/location/hvidovre/hvidovre/kettevej-3/55.html"
       }
     ]
   }

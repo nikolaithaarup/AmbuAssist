@@ -60,10 +60,45 @@ describe("GPS confirmation matches the clinical decision, not nearby house numbe
       at("Gammel Torv", "1", "København V"),
     ], STREET_SAMPLE);
     expect(choices).toHaveLength(2);
-    expect(choices.map(x => x.kind)).toEqual(["address", "address"]);
+    expect(choices.map(x => x.kind)).toEqual(["address", "street"]);
     expect(choices.map(x => x.kind === "manual-municipality" ? undefined : x.label)).toEqual([
-      "Frederiksberg Allé 13A, 1621 København V", "Gammel Torv 1, 1621 København V",
+      "Frederiksberg Allé 13A, 1621 København V", "Gammel Torv · 1621 København V",
     ]);
+  });
+
+  test("ordinary streets collapse to one explicit street choice, even with no house number", () => {
+    const choices = buildGpsConfirmationChoices(
+      ["1", "3", ""].map(n => at("Gammel Torv", n, "København K", "0101")), STREET_SAMPLE,
+    );
+    expect(choices).toMatchObject([{ kind: "street", street: "Gammel Torv", candidateIndex: 0 }]);
+    expect(choices[0]).not.toHaveProperty("houseNumber");
+  });
+
+  test("ordinary canonical aliases collapse but different municipalities do not", () => {
+    const choices = buildGpsConfirmationChoices([
+      at("Gammeltorv", "1", "København K", "0101"),
+      at("Gammel Torv", "3", "København K", "0101"),
+      at("Gammel Torv", "5", "København K", "0147"),
+    ], STREET_SAMPLE, { "gammeltorv": "gammel torv" });
+    expect(choices.map(x => x.kind)).toEqual(["street", "street"]);
+  });
+
+  test("conditional, garden and unknown candidates are never promoted to ordinary streets", () => {
+    const choices = buildGpsConfirmationChoices([
+      at("Jagtvej", "119", "København N", "0101"),
+      at("Jagtvej", "120", "København N", "0101"),
+      at("Haveforeningen 1907 Kongelundsvej", "12A", "København S", "0101"),
+      at("Uopfundet testgade", "1", "København V", "0101"),
+      at("Uopfundet testgade", "3", "København V", "0101"),
+    ], STREET_SAMPLE);
+    expect(choices.map(x => x.kind)).toEqual(["address", "address", "address", "unmapped-street"]);
+  });
+
+  test("even one district with any conditional rule cannot become street-only", () => {
+    const choices = buildGpsConfirmationChoices([
+      at("Testvej", "3", "København K", "0101"),
+    ], [{ street: "Testvej", bydel: "Indre By", from: 1 }]);
+    expect(choices[0].kind).toBe("address");
   });
 
   test("an unknown municipality prompts for municipality instead of house number", () => {

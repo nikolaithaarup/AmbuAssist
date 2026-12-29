@@ -5,6 +5,7 @@ import { theme } from "./theme";
 import { useReducedMotionPreference } from "./motion";
 
 const shapes = {
+  percent: [[[5,19],[19,5]],[[7,3],[10,4],[11,7],[10,10],[7,11],[4,10],[3,7],[4,4],[7,3]],[[17,13],[20,14],[21,17],[20,20],[17,21],[14,20],[13,17],[14,14],[17,13]]],
   tag: [[[3,3],[13,3],[22,12],[12,22],[3,13],[3,3]],[[7,8],[8,7],[9,8],[8,9],[7,8]]],
   search: [[[18,18],[22,22]],[[11,3],[15,4],[18,7],[19,11],[18,15],[15,18],[11,19],[7,18],[4,15],[3,11],[4,7],[7,4],[11,3]]],
   near: [[[3,11],[21,3],[13,21],[11,13],[3,11]]],
@@ -37,7 +38,7 @@ export function iconForTool(path:string):HomeIconName {
   if(path.endsWith("/trombolysis"))return "drop";
   if(path.includes("/bloodgas"))return "vial";
   if(path.endsWith("/support-numbers"))return "phone";
-  if(path.endsWith("/crew-perks") || path.endsWith("/crew-perk"))return "tag";
+  if(path.endsWith("/crew-perks") || path.endsWith("/crew-perk"))return "percent";
   if(path.endsWith("/exams"))return "clipboard";
   return "grid";
 }

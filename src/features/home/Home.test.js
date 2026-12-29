@@ -95,6 +95,22 @@ describe("Home responsive mobile layout", () => {
     return renderer.root;
   }
 
+  test.each([390, 1024])("Mandskabsfordele uses the shared percent icon at %i px", (width) => {
+    mockWidth = width;
+    ReactNative.Platform.OS = "web";
+    const root = renderHome();
+    const card = root.findAllByProps({ testID: "navigation-card" })
+      .filter(node => node.type === View && node.props.title === "tool_crewPerks_title" && typeof node.props.onPress === "function");
+    expect(card).toHaveLength(1);
+    expect(card[0].props.leadingIcon.props.name).toBe("percent");
+    const { iconForTool } = require("../../ui/HomeNavigation");
+    expect(iconForTool("/tools/crew-perks")).toBe("percent");
+    expect(iconForTool("/tools/crew-perk")).toBe("percent");
+    expect(iconForTool("/tools/destination")).toBe("pin");
+    act(() => card[0].props.onPress());
+    expect(mockPush).toHaveBeenLastCalledWith("/tools/crew-perks");
+  });
+
   test("keeps the mobile header compact and tools free of descriptions", () => {
     const root = renderHome();
 

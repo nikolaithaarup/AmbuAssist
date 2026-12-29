@@ -120,6 +120,7 @@ async function checkLocation(page, list) {
   await list.getByTestId("restaurant-siesta").getByText(/Glostrup/).first().waitFor();
   assert.equal(await list.getByTestId("kenneths-bageri").count(), 0);
   await list.getByRole("button", { name: "Nulstil filtre" }).press("Enter");
+  await list.getByText(/4 steder · 6 afdelinger/i).waitFor();
 }
 
 // Start from an authorized home page. Never submit an offer or contact a merchant.
@@ -223,8 +224,11 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
       if (siestaUpcoming) assert.match(summary, /Kommende · Fra 01\.01\.2027/);
       else assert.doesNotMatch(summary, /Kommende · Fra/);
     }
-    await row.press("Enter");
-    await checkBranch(shop, first);
+    // Exercise the real pointer/touch-style route as on a phone. Keep keyboard
+    // coverage for filters and branch switching above and below.
+    await row.click();
+    try { await checkBranch(shop, first); }
+    catch (error) { console.error("Directory detail failure", shop.id, first.id, page.viewportSize(), page.url()); throw error; }
     if (second) {
       const choose = detail.getByRole("group", { name: "Vælg afdeling" });
       await choose.getByRole("button", { pressed: false }).press("Enter");

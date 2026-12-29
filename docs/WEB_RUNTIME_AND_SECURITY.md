@@ -79,9 +79,10 @@ management, logout purge, migration, and incident requirements.
 
 ## Browser bundle controls still required before production
 
-- Replace the checked-in deny-all Firestore Security Rules with an approved,
-  least-privilege production model. Initial staging intentionally relies on the
-  bundled visitation, reference, and phone-number fallbacks.
+- The configured Firestore rules reflect the reviewed interim client path
+  policy. Complete data classification and authenticated transport before any
+  further access changes; see [Firestore client policy](FIRESTORE_CONTAINMENT_REVIEW.md).
+  Preserve verified bundled, cached and published clinical fallbacks.
 - Decide whether Firebase App Check is required and configure its web provider.
 - Review and harden the checked-in CSP and security headers for production.
 - Ensure source maps and error telemetry cannot disclose clinical inputs,

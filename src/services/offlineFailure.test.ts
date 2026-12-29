@@ -250,6 +250,19 @@ describe("offline and failure behavior", () => {
     });
   });
 
+  test("preserves validated fallbacks when Firestore explicitly denies access", async () => {
+    const permissionDenied = Object.assign(new Error("permission denied"), { code: "permission-denied" });
+    mockGetDoc.mockRejectedValue(permissionDenied);
+    mockGetDocs.mockRejectedValue(permissionDenied);
+    await expect(loadVisitationData()).resolves.toBe(LOCAL_VISITATION_DATA);
+    await expect(getSupportNumbers()).resolves.toEqual(SUPPORT_NUMBERS_FALLBACK);
+    await expect(getReference("news2")).resolves.toBeNull();
+    const numbers = await getHospitalPhoneNumbersByCode("BBH");
+    expect(numbers.length).toBeGreaterThan(1);
+    expect(numbers.every(item => item.source === "bundled")).toBe(true);
+    expect(mockSetItem).not.toHaveBeenCalled();
+  });
+
   test("returns no clinical reference when Firestore is unavailable", async () => {
     mockGetDoc.mockRejectedValue(new Error("offline"));
 

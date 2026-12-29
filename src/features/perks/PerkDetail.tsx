@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Linking, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { HomeIcon } from "../../ui/HomeNavigation";
 import { Screen } from "../../ui/Ui";
-import { ToolActionButton, ToolSectionLabel, ToolSurface } from "../../ui/ToolSurface";
+import { ToolSectionLabel, ToolSurface } from "../../ui/ToolSurface";
 import { CollapsibleCard } from "../../ui/CollapsibleCard";
 import { theme } from "../../ui/theme";
 import { useCatalogue } from "./catalogue";
-import { areaName, categoryName, distinctDetailTerms, isUpcoming, mapLinks, type Language } from "./directory";
+import { areaName, categoryName, distinctDetailTerms, isUpcoming, mapLinks, mapPreferenceKey, mapProviders, parseMapProvider, merchantLinks, type MapProvider, type Language } from "./directory";
 import { Artwork, Contact, Control, c, styles as s } from "./PerkControls";
 
 export default function PerkDetail({
@@ -20,6 +21,15 @@ export default function PerkDetail({
 }) {
   const { shops: catalogue, today } = useCatalogue();
   const [maps, showMaps] = useState(false);
+  const [preferredMap, setPreferredMap] = useState<MapProvider>();
+  const selectedMap = useRef(false);
+  useEffect(() => {
+    let mounted = true;
+    void AsyncStorage.getItem(mapPreferenceKey).then((value) => {
+      if (mounted && !selectedMap.current) setPreferredMap(parseMapProvider(value));
+    }).catch(() => undefined);
+    return () => { mounted = false; };
+  }, []);
   const [failed, setFailed] = useState(false);
   const [wide, setWide] = useState(false);
   const { fontScale } = useWindowDimensions();
@@ -40,10 +50,18 @@ export default function PerkDetail({
   // The prominent upcoming notice and offer card already display those dates.
   const validity = !upcoming && branch.startsOn ? tr("Fra ", "From ") + date(branch.startsOn) : undefined;
   const hasTerms = !!(distinct.purchase || validity || branch.confirmedOn);
-  const mapLabel = tr("Åbn i kort", "Open in maps");
-  const open = (url: string) => {
+  const links = merchantLinks(shop, branch);
+  const open = (url: string, onFailure?: () => void) => {
     setFailed(false);
-    void Linking.openURL(url).catch(() => setFailed(true));
+    void Linking.openURL(url).catch(() => { setFailed(true); onFailure?.(); });
+  };
+  const selectMap = (provider: MapProvider) => {
+    selectedMap.current = true;
+    setPreferredMap(provider);
+    showMaps(false);
+    // Store only the user-selected provider, never the address or location.
+    void AsyncStorage.setItem(mapPreferenceKey, provider).catch(() => undefined);
+    open(mapLinks(branch)[provider], () => showMaps(true));
   };
   const field = (label: string, content?: string) =>
     content ? (
@@ -81,8 +99,30 @@ export default function PerkDetail({
                 {shop.name}
               </Text>
               <Text style={s.small}>{shop.categories.map((cat) => categoryName(cat, lang)).join(" · ")}</Text>
+              <View style={local.addressRow}>
+                <Control plain testID="perk-address" label={tr("Åbn adresse i kort: ", "Open address in maps: ") + branch.address}
+                  style={local.address} onPress={() => preferredMap ? open(mapLinks(branch)[preferredMap], () => showMaps(true)) : showMaps(!maps)}>
+                  <HomeIcon name="pin" size={16} color={c.headingAccent} />
+                  <Text style={[s.link, { flexShrink: 1 }]}>{branch.address} ↗</Text>
+                </Control>
+              </View>
             </View>
           </View>
+          {(maps || preferredMap) && (
+            <View style={local.mapOptions}>
+              {!maps && preferredMap && <Control plain testID="perk-map-change" label={tr("Skift korttjeneste", "Change map service")} onPress={() => showMaps(true)}>
+                <Text style={s.small}>{tr("Skift korttjeneste", "Change map service")}</Text>
+              </Control>}
+              {maps && <View testID="perk-map-chooser" role="group" accessibilityLabel={tr("Vælg korttjeneste", "Choose a map service")} style={[s.panel, local.mapOptions]}>
+                {mapProviders.map((name) => (
+                  <Control plain label={name} key={name} selected={preferredMap === name} onPress={() => selectMap(name)}>
+                    <Text style={s.link}>{name} ↗</Text>
+                  </Control>
+                ))}
+                <Control plain label={tr("Luk", "Close")} onPress={() => showMaps(false)}><Text style={s.small}>{tr("Luk", "Close")}</Text></Control>
+              </View>}
+            </View>
+          )}
           {shop.branches.length > 1 && (
             <View
               role="group"
@@ -148,59 +188,24 @@ export default function PerkDetail({
               </ToolSurface>
               {distinct.scope && <Text selectable style={s.body}>{distinct.scope}</Text>}
             </View>
-            <View style={[wide && s.fill, local.stack]}>
-              <View style={{ gap: theme.spacing.xxs }}>
-                <View style={[s.row, { gap: theme.spacing.xxs }]}>
-                  <HomeIcon name="pin" size={16} color={c.headingAccent} />
-                  <ToolSectionLabel>
-                    {tr("Adresse", "Address")}
-                  </ToolSectionLabel>
-                </View>
-                <Text selectable style={s.body}>
-                  {branch.address}
-                </Text>
-                {!!branch.hours && (
-                  <Text selectable style={s.small}>
-                    {tr("Åbningstider", "Opening hours")} · {branch.hours}
-                  </Text>
-                )}
-              </View>
-              <ToolActionButton label={mapLabel} onPress={() => showMaps(!maps)} />
-              {maps && (
-                <View
-                  style={[
-                    s.panel,
-                    { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-around" },
-                  ]}
-                >
-                  <Text style={[s.small, { width: "100%", textAlign: "center" }]}>
-                    {tr("Vælg korttjeneste", "Choose a map service")}
-                  </Text>
-                  {Object.entries(mapLinks(branch)).map(([name, url]) => (
-                    <Control plain label={name} key={name} onPress={() => open(url)}>
-                      <Text style={s.link}>{name} ↗</Text>
-                    </Control>
-                  ))}
-                </View>
-              )}
-              {shop.website && (
-                <Control
-                  plain
-                  label={tr("Besøg hjemmeside", "Visit website")}
-                  onPress={() => open(shop.website!)}
-                >
-                  <Text style={s.link}>{tr("Besøg hjemmeside", "Visit website")} ↗</Text>
-                </Control>
-              )}
-              {failed && (
+            {(links.website || links.phone || branch.hours || failed) && <View style={[wide && s.fill, local.stack]}>
+              {!!branch.hours && (
                 <Text selectable style={s.small}>
-                  {tr(
-                    "Linket kunne ikke åbnes. Kopiér adressen ovenfor.",
-                    "Could not open link. Copy the address above.",
-                  )}
+                  {tr("Åbningstider", "Opening hours")} · {branch.hours}
                 </Text>
               )}
-            </View>
+              {(links.website || links.phone) && <View testID="perk-merchant-links" style={local.merchantLinks}>
+                {links.website && <Control plain testID="perk-website" label={tr("Hjemmeside", "Website")} onPress={() => open(links.website!)}>
+                  <Text style={s.link}>{tr("Hjemmeside", "Website")} ↗</Text>
+                </Control>}
+                {links.phone && <Control plain testID="perk-phone" label={tr("Ring til stedet: ", "Call business: ") + branch.phone} onPress={() => open(links.phone!)}>
+                  <Text style={s.link}>{tr("Ring til stedet", "Call business")} ↗</Text>
+                </Control>}
+              </View>}
+              {failed && <Text selectable accessibilityLiveRegion="polite" style={s.small}>
+                {tr("Linket kunne ikke åbnes. Se adressen ovenfor, eller prøv igen.", "Could not open link. See the address above or try again.")}
+              </Text>}
+            </View>}
           </View>
           {hasTerms && <CollapsibleCard title={tr("Vilkår og gyldighed", "Terms and validity")}>
             <View style={local.stack}>
@@ -233,7 +238,11 @@ const local = StyleSheet.create({
     letterSpacing: -0.5,
     fontWeight: "800",
   },
-  stack: { gap: theme.spacing.md },
+  stack: { gap: theme.spacing.sm },
+  addressRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
+  address: { justifyContent: "flex-start", alignSelf: "flex-start", maxWidth: "100%", paddingVertical: 0 },
+  mapOptions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: theme.spacing.xs },
+  merchantLinks: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: theme.spacing.md },
   contacts: {
     flexDirection: "row",
     alignItems: "center",

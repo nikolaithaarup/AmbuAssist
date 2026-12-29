@@ -36,3 +36,13 @@ Første kommando er en prøve. Den anden skriver kun lokalt. En manglende filial
 - [McDonald’s](https://www.mcdonalds.com/dk/da-dk/location/hvidovre/hvidovre/kettevej-3/55.html) angiver Kettevej 3 og restaurantens position. Erfaringen gælder kun denne afdeling.
 
 Adressekilderne dokumenterer placering. Rabatter og vilkår bygger på den særskilte gennemgang af de godkendte oplysninger.
+
+
+## Offentlige kontaktoplysninger kontrolleret 29. december 2026
+
+- Café Nims: [officiel hjemmeside](https://cafenims.dk/) · +45 40 54 01 55.
+- Kenneths Bageri: [officiel kontaktside](https://www.kennethsbageri.dk/kontakt-os/) · Ballerup +45 44 97 80 55, Rødovre +45 44 24 00 44.
+- Restaurant Siesta: [Herlev](https://restaurantsiesta.dk/siesta-herlev/kontakt/) · +45 53 87 57 85; [Glostrup](https://restaurantsiesta.dk/siesta-glostrup/kontakt/) · +45 43 45 34 84.
+- McDonald's Hvidovre: [officiel restaurant-side](https://www.mcdonalds.com/dk/da-dk/location/hvidovre/hvidovre/kettevej-3/55.html); intet offentliggjort telefonnummer uden officiel bekræftelse.
+
+Link og telefon er offentlige kontaktveje, ikke en bekræftelse af onlinebestilling eller rabat via hjemmeside. Vis kun filialens kontrollerede telefonnummer. Kritiske vilkår er uændrede. Korttjenesten vælges ved første tryk på adressen; appen kan huske udelukkende det valgte navn lokalt på enheden. Foretrukken kortapp på OS-niveau kan ikke aflæses sikkert i en PWA. Brugeren kan skifte korttjeneste; appen sender kun destinationsadressen til den valgte korttjeneste ved tryk.

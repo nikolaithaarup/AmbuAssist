@@ -136,10 +136,12 @@ export function Artwork({
   detail?: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
+  const [wordmarkFailed, setWordmarkFailed] = useState(false);
   const photos = photosFor(shopId, branchId);
   const photo = photos[attempt];
   const source = photo?.asset ?? illustrations[category];
   const identity = !photo ? merchantIdentity(shopId, shopName) : undefined;
+  const wordmark = !wordmarkFailed ? identity?.wordmark : undefined;
   const failed = !identity && attempt > photos.length;
   const caption = photo ? (lang === "da" ? "Foto" : "Photo") : "Illustration";
   const badge = detail || failed || identity ? null : caption;
@@ -160,8 +162,17 @@ export function Artwork({
       >
         {identity ? (
           <View testID="perk-identity" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
-            style={{ width: size, height: size, alignItems: "center", justifyContent: "center", backgroundColor: identity.background }}>
-            {identity.arches && Platform.OS === "web" ? (
+            style={{ width: size, height: size, alignItems: "center", justifyContent: "center", backgroundColor: wordmark ? "#f5f4ed" : identity.background }}>
+            {wordmark ? (
+              Platform.OS === "web" && typeof wordmark !== "number" ? (
+                <img data-testid="perk-wordmark" src={typeof wordmark === "string" ? wordmark : wordmark.uri} alt=""
+                  loading="eager" decoding="async" width={size - 10} height={size - 10}
+                  style={{ objectFit: "contain" }} onError={() => setWordmarkFailed(true)} />
+              ) : (
+                <Image testID="perk-wordmark" source={typeof wordmark === "string" ? { uri: wordmark } : wordmark}
+                  resizeMode="contain" accessible={false} style={{ width: size - 10, height: size - 10 }} onError={() => setWordmarkFailed(true)} />
+              )
+            ) : identity.arches && Platform.OS === "web" ? (
               <svg data-testid="perk-arches" aria-hidden="true" viewBox={goldenArches.viewBox} width={size * 0.62} height={size * 0.62}>
                 <path fill={goldenArches.fill} d={goldenArches.path} />
               </svg>

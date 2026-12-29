@@ -159,7 +159,13 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom", "34px"));
   await assertDocked(34);
   await list.getByText(/4 steder · 6 afdelinger/i).waitFor();
-  // Current merchants use local text/vector identities, not category photos.\n  // Blocking bitmap assets must leave every identity visible. Photo fallback\n  // remains covered by the dedicated native/web image error tests.\n  for (const shop of catalogue) await list.getByTestId(shop.id).getByTestId("perk-identity").waitFor();\n  assert.equal(await list.getByTestId("mcdonalds-hvidovre-hospital").getByTestId("perk-arches").count(), 1);
+  // Current merchants use official local wordmarks, the sourced vector, or neutral text.\n  // No category photographs. Photo and logo failures are covered by unit tests.\n  for (const shop of catalogue) await list.getByTestId(shop.id).getByTestId("perk-identity").waitFor();\n  assert.equal(await list.getByTestId("mcdonalds-hvidovre-hospital").getByTestId("perk-arches").count(), 1);
+  for (const id of ["cafe-nims", "kenneths-bageri"]) {
+    const wordmark = list.getByTestId(id).getByTestId("perk-wordmark");
+    await wordmark.waitFor();
+    await page.waitForFunction(id => { const el = document.querySelector(`[data-testid="${id}"] [data-testid="perk-wordmark"]`); const img = el?.tagName === "IMG" ? el : el?.querySelector("img"); return img?.complete && img.naturalWidth > 0 && new URL(img.src).origin === location.origin; }, id);
+  }
+  assert.equal(await list.getByTestId("restaurant-siesta").getByTestId("perk-name-tile").count(), 1);
   await checkSurface(list);
   await checkLocation(page, list);
 
@@ -168,7 +174,10 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     await page.waitForURL((url) => url.pathname === "/tools/crew-perk" && url.searchParams.get("id") === branch.id);
     await detail.getByTestId("perk-identity").waitFor();
     assert.equal(await detail.getByTestId("perk-arches").count(), shop.id === "mcdonalds-hvidovre-hospital" ? 1 : 0);
-    if(shop.id !== "mcdonalds-hvidovre-hospital") assert.equal(await detail.getByTestId("perk-name-tile").count(), 1);
+    const usesWordmark = ["cafe-nims", "kenneths-bageri"].includes(shop.id);
+    assert.equal(await detail.getByTestId("perk-wordmark").count(), usesWordmark ? 1 : 0);
+    assert.equal(await detail.getByTestId("perk-name-tile").count(), shop.id === "restaurant-siesta" ? 1 : 0);
+    if (usesWordmark) await page.waitForFunction(() => { const el = document.querySelector('[data-testid="perks-detail"] [data-testid="perk-wordmark"]'); const img = el?.tagName === "IMG" ? el : el?.querySelector("img"); return img?.complete && img.naturalWidth > 0 && new URL(img.src).origin === location.origin; });
     const address = detail.getByTestId("perk-address");
     await address.waitFor();
     assert.match(await address.innerText(), /↗/);

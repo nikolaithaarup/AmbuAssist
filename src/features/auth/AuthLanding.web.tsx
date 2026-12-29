@@ -1,3 +1,5 @@
+import { isReviewBuild } from "../../auth/reviewSession";
+import { ToolActionButton } from "../../ui/ToolSurface";
 import { isDemo } from "../perks/mode";
 import { Redirect } from "expo-router";
 import { useState } from "react";
@@ -31,7 +33,13 @@ export default function AuthLanding() {
           <Image source={require("../../../assets/her-icon.png")} style={{ width: 96, height: 96, opacity: 0.95 }} resizeMode="contain" />
           <Image source={require("../../../assets/ambuassist-logo.png")} style={{ width: "100%", maxWidth: 440, height: 82, marginTop: -12 }} resizeMode="contain" />
           <Card style={{ width: "100%", padding: 20, gap: 14 }}>
-            
+            {isReviewBuild ? <>
+              <Title style={{ fontSize: 22 }}>Beskyttet test</Title>
+              <Subtle>Prøv Mandskabsfordele og Visitation i 30 minutter. Brug kun testadresser. Tilbud og stemmer er fiktive.</Subtle>
+              <Subtle>Kun til gennemgang. Opkald er slået fra, og testen giver ingen adgang til Portal.</Subtle>
+              {state.status === "error" && <Subtle>{state.message}</Subtle>}
+              <ToolActionButton label="Start test" onPress={() => void refresh()} />
+            </> : <>
               <Title style={{ fontSize: 22 }}>{state.status === "forbidden" ? "AmbuAssist-adgang mangler" : state.status === "error" ? "Adgang kunne ikke kontrolleres" : "Velkommen til AmbuAssist"}</Title>
               <Subtle>{state.status === "forbidden" ? "Fortsæt for at kontrollere din adgang. Tilbagekaldt adgang kræver hjælp fra administratoren." : state.status === "error" ? state.message : "Log ind med din arbejdsmail for at bruge AmbuAssist."}</Subtle>
               <Pressable accessibilityRole="button" accessibilityLabel={state.status === "error" ? "Prøv adgangskontrol igen" : "Log ind i AmbuAssist"} disabled={opening} accessibilityState={{ disabled: opening }} onPress={state.status === "error" ? refresh : openPortal} style={({ pressed }) => ({ minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.colors.accentSurface, borderWidth: 1, borderColor: theme.colors.cardBorder, opacity: pressed ? 0.78 : 1 })}>
@@ -42,6 +50,7 @@ export default function AuthLanding() {
                 <Title style={{ fontSize: 16, color: theme.colors.onAccent }}>Prøv Mandskabsfordele · DEMO</Title>
               </Pressable>}
               {loginError ? <Subtle>Kunne ikke afslutte tidligere log ud hos SynapsePortal. Kontrollér forbindelsen og prøv igen.</Subtle> : null}
+            </>}
           </Card>
         </View>
       </Screen>

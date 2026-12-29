@@ -3,7 +3,8 @@ import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import { chromium } from "playwright";
-import { checkCrewPerks } from "./testCrewPerks.mjs";
+import { checkReadiness, checkReceivingSite } from "./testReadiness.mjs";
+import { checkCrewPerks, checkDemoFeedback } from "./testCrewPerks.mjs";
 
 const root = resolve("dist");
 const origin = "http://127.0.0.1:4173";
@@ -136,6 +137,11 @@ async function run() {
   await new Promise((ok, reject) => { server.once("error", reject); server.listen(4173, "127.0.0.1", ok); });
   const browser = await chromium.launch({ headless: true });
   try {
+    if (process.argv.includes("--review")) {
+      assert.ok(process.env.VERCEL_URL, "Provide the same VERCEL_URL used to export this test build");
+      await checkReadiness(browser, origin, process.env.VERCEL_URL);
+      return;
+    }
     const demo = (await readFile(resolve(root, "crew-demo.html"), "utf8")).includes('data-testid="perks-list"');
     if (demo) await checkCrewPerks(browser, origin);
     else await checkPerksGuard(browser);
@@ -222,6 +228,7 @@ async function run() {
         await assertToolBackground(page.getByTestId("perks-list"));
         await page.getByTestId("demo-kaffevagt").click();
         await page.getByTestId("perks-detail").getByText(/gyldige medarbejder-ID/).waitFor();
+        await checkDemoFeedback(page);
         await page.getByRole("button", { name: "Rigshospitalet", exact: true }).click();
         await page.waitForURL((url) => url.pathname === "/tools/crew-perk" && url.searchParams.get("id") === "demo-branch-rh");
         await page.getByTestId("perks-detail").getByText(/Kom i uniform/).waitFor();
@@ -605,6 +612,8 @@ async function run() {
         await destination.waitFor({ state: "detached" });
         await page.getByText(/Adressen kan ikke bekræftes/).first().waitFor();
         assert.equal(await page.getByTestId("destination-phone-call").count(), 0);
+
+        await checkReceivingSite(page);
 
         // Synthetic local test only: no production account, backend or patient data.
         await page.goto(origin + "/tools/assessment-tools/cardiac-resus");

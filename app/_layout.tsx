@@ -1,3 +1,4 @@
+import { isReviewBuild } from "../src/auth/reviewSession";
 // app/_layout.tsx
 import { isDemo } from "../src/features/perks/mode";
 import { Stack, usePathname } from "expo-router";
@@ -91,7 +92,7 @@ export default function RootLayout() {
     <AuthProvider>
       <SettingsProvider>
         <FavouritesProvider>
-          <PwaUpdateManager />
+          {!isReviewBuild && <PwaUpdateManager />}
           <StatusBar style="light" translucent backgroundColor="transparent" />
           <AppStack />
         </FavouritesProvider>

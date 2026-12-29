@@ -1,3 +1,4 @@
+import { isReviewBuild } from "../auth/reviewSession";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { HOSPITAL_PHONE_FALLBACK } from "../data/hospitalNumbersFallback";
@@ -43,6 +44,7 @@ function mapDocToHospitalPhoneNumber(docSnap: any): HospitalPhoneNumber {
 export async function getHospitalPhoneNumbersByCode(
   hospitalCode: string,
 ): Promise<HospitalPhoneNumber[]> {
+  if (isReviewBuild) return bundledHospitalNumbers(hospitalCode);
   const q = query(
     collection(db, COLLECTION_NAME),
     where("hospitalCode", "==", hospitalCode),
@@ -83,6 +85,10 @@ export async function getHospitalPhoneNumbersByCode(
     clearTimeout(timeout);
   }
 
+  return bundledHospitalNumbers(hospitalCode);
+}
+
+function bundledHospitalNumbers(hospitalCode: string): HospitalPhoneNumber[] {
   return HOSPITAL_PHONE_FALLBACK
     .filter((item) => item.hospitalCode === hospitalCode)
     .map((item) => ({

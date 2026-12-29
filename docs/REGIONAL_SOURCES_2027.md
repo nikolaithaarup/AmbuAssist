@@ -33,7 +33,15 @@ De to links til kopier i Drive har samme kontrolsummer som filerne i `docs/visit
 
 **Fysisk modtagested skal afklares før ændringer.** [Regionens meddelelse om neurologi i Syd, 06.05.2026](https://www.sundhed.dk/sundhedsfaglig/information-til-praksis/hovedstaden/almen-praksis/regionalt/nyheder/regionen-informerer/neurologisk-beh-syd-maj2026/) beskriver overdraget ansvar og en overgangsperiode med behandling i Glostrup. [Neurologi](https://www.sundhed.dk/sundhedsfaglig/information-til-praksis/hovedstaden/almen-praksis/patientbehandling/patientforloeb/visitation-hovedside/visitationsmeddelelser-ny/neurologi-og-neurofysiologi/neurologi/) angiver også Glostrup og den medfølgende neurologiske bagvagt. Der kan ikke udledes 43 nye kørselsdestinationer af skemaet. Den fagligt ansvarlige skal afstemme de seks rækker med den gældende præhospitale instruks og det aktive datasæt før frigivelse.
 
-For at gentage gennemgangen med en lokal kopi af oktoberskemaet sammenholdes sidernes kolonneoverskrifter og specialer med `area`, `geography` og `category`. Læs `officialDestinations` i rækkefølge med skråstreg mellem koderne. `NOH_F` vises som NOH-F. Tabellen ovenfor angiver alle afvigelser. `npx jest src/features/destination/sourceReview.test.ts --runInBand` kontrollerer offline, at advarslen vises for disse grupper i den genererede matrix. Testen henter ingen nye oplysninger. Visningen vurderer den faktisk viste kode, også ved brug af cache og tilsvarende byopslag.
+### Visning under afklaring
+
+De 43 geografiske opslag ovenfor er spærret for de angivne specialer. Det samme gælder de 19 tilsvarende opslag i den separate bydelstabel, som hidtil viste kildeadvarslen. Her gælder det 11 bydele for reumatologi og 4 bydele for hver af de to neurologiske kategorier. Det er parallelle opslag, ikke yderligere afvigelser i regionsskemaet.
+
+Opslaget viser **Modtagested ikke bekræftet**. I den tilstand udleverer appen ingen hospitalskode til visningen, henter ingen opkaldskontakt og tilbyder hverken opkald eller manuelt valg af hospital. Den valgte placering og visitationstype er fortsat synlige. Skift til et afklaret opslag viser igen det almindelige resultat.
+
+Spærringen følger geografi og speciale i [opslagsfunktionen](../src/domain/destination/resolution.ts), også ved skift af hospitalskode i cache eller publicerede data. En bekræftet GPS-adresse, et manuelt valg eller en ny versionsdato kan ikke frigive opslaget. Før en spærring fjernes, skal den fagligt ansvarlige bekræfte den fysiske modtagematrikel i en gældende, godkendt lokal præhospital instruks. Dokumentér instruks, version, gyldighed, berørt område og speciale. Afstem de relevante tabeller og kontaktoplysninger, og kontrollér også ældre offlinekopier før frigivelse.
+
+For at gentage gennemgangen med en lokal kopi af oktoberskemaet sammenholdes sidernes kolonneoverskrifter og specialer med `area`, `geography` og `category`. Læs `officialDestinations` i rækkefølge med skråstreg mellem koderne. `NOH_F` vises som NOH-F. Tabellen ovenfor angiver alle afvigelser. `npx jest src/features/destination/sourceReview.test.ts src/features/destination/DestinationTool.test.js --runInBand` kontrollerer alle 1.599 regionale opslag, 165 byopslag, ændrede koder og visningen ved skift af adresse og speciale. Testene henter ingen nye oplysninger.
 
 ## Telefonkontrol
 

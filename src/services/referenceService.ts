@@ -1,3 +1,4 @@
+import { isReviewBuild } from "../auth/reviewSession";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import {
@@ -64,6 +65,7 @@ function normalizeReference(raw: ReferencePayload, key: string): ReferenceDoc {
 }
 
 export async function getReference(key: string): Promise<ReferenceDoc | null> {
+  if (isReviewBuild) return null;
   try {
     const ref = doc(db, "references", key);
     const snap = await getDoc(ref);

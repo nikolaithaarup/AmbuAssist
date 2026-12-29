@@ -1,3 +1,4 @@
+import { isReviewBuild, isReviewTool } from "../../src/auth/reviewSession";
 import { Stack, usePathname, useRouter } from "expo-router";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef } from "react";
@@ -155,6 +156,19 @@ export default function ToolsLayout() {
     trackedTool.current = tool;
     void recordToolOpen(tool);
   }, [pathname]);
+
+  if (isReviewBuild && !isReviewTool(pathname)) {
+    return <Background>
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 24 }}>
+        <Text style={{ color: theme.colors.text, textAlign: "center" }}>
+          {lang === "da" ? "Denne test omfatter kun Mandskabsfordele og Visitation." : "This review covers only Crew perks and Destination."}
+        </Text>
+        <Pressable accessibilityRole="button" onPress={() => router.replace("/home")} style={{ minHeight: 48, justifyContent: "center" }}>
+          <Text style={{ color: theme.colors.accentMuted }}>{lang === "da" ? "Tilbage til forsiden" : "Back to home"}</Text>
+        </Pressable>
+      </View>
+    </Background>;
+  }
 
   return (
     <Background>

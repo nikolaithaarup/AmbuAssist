@@ -31,7 +31,7 @@ Den private editor holder kladder, afventende svar, bekræftede, udløbne og til
 
 Den offentlige fil er en liste af steder med hver sin liste af filialer. Appen og testene anvender samme skema i `src/features/perks/directory.ts`. Afviste data må heller ikke kunne åbnes via et direkte link. En ugyldig fil, ukendte felter eller dublerede id'er lukker kataloget. Interne referencer og noter udelades ved eksport. Gennemgå altid fritekst manuelt inden udgivelse.
 
-Den normale visning ligger under `/tools/crew-perks` med AmbuAssists eksisterende adgangskontrol. Kun webpreviewet fra `preview/crew-perks` tilbyder `/crew-demo` uden Portal-login. På det beskyttede Vercel-preview af `review/aa-2027-readiness` kræver de samme fiktive eksempler adgang til appen. Begge eksempelvisninger kræver tom `published.json` ved eksport og slår serverfeedback fra. Andre grene viser som udgangspunkt kun udgivne tilbud. Eksempelvisningen indeholder kun fiktive data. QR-eksemplet kan åbnes nederst hos Kaffevagt 42 og giver ingen rabat. Kortsøgningen i demoen bruger kun områdets navn.
+Den normale visning ligger under `/tools/crew-perks` med AmbuAssists eksisterende adgangskontrol. Kun webpreviewet fra `preview/crew-perks` tilbyder `/crew-demo` uden Portal-login. På `review/aa-2027-readiness` kan eksemplerne afprøves i en afgrænset testsession efter Vercel-login. Begge eksempelvisninger kræver tom `published.json` ved eksport og slår serverfeedback fra. Andre grene viser som udgangspunkt kun udgivne tilbud. Eksempelvisningen indeholder kun fiktive data. QR-eksemplet kan åbnes nederst hos Kaffevagt 42 og giver ingen rabat. Kortsøgningen i demoen bruger kun områdets navn.
 
 **Nær mig** beder én gang om en position ved tryk. Afstande i luftlinje beregnes lokalt og afrundes til 0,1 km. Ved en usikkerhed over 1 km skal man prøve igen eller vælge et område. Kun bekræftede butikspunkter giver afstande i den rigtige oversigt. Adresser uden punkter vises til sidst ved afstandssortering. Ingen lokationssporing, medarbejder-ID-felt eller analyse af besøg i kataloget. Ved valg af korttjeneste sendes kun destinationen til den valgte tjeneste. Kontakt bruger appens eksisterende mailadresse.
 
@@ -71,6 +71,23 @@ node scripts/testBrowserAudit.mjs
 ```
 
 Udelad demo-flaget for at afprøve en renset fil i den beskyttede visning. Vercels eksport slår altid demoen fra i produktion. Ingen ændring af Firestore-regler, roller eller portaltilladelser er nødvendig.
+
+### Beskyttet gennemgang
+
+Åbn det konkrete deployments HTTPS-adresse, og vælg **Start test**. Sessionskontrollen kræver det aftalte Vercel-projekt, GitHub-repository, previewgren og den genererede vært. Vercel Authentication skal være aktiv. Appen kontrollerer versionsfilen på samme vært ved start, ved genoptagelse og hvert minut i en synlig fane. En anden vært, omdirigering, forkert version eller tab af adgang afviser testen.
+
+Sessionen giver adgang til forsiden, indstillinger, Mandskabsfordele og Visitation med det medfølgende datasæt. Brug kun testadresser. Visitation foretager ingen GPS-opslag eller opkald i testen. Der oprettes ingen Portal-session, rettigheder eller offlineadgang. Testen og de fiktive stemmer nulstilles ved genindlæsning, logout, mistet forbindelse eller efter 30 minutter. Dette er ingen afprøvning af Portalens adgangskontrol.
+
+Kør følgende lokalt med et rent miljø efter installation af Playwright. Værtsnavnet er et testeksempel. Browseren henter kun den lokale eksport.
+
+```sh
+export VERCEL_URL=ambuassist-123abc456-nikolaithaarups-projects.vercel.app
+VERCEL_ENV=preview VERCEL_GIT_COMMIT_REF=review/aa-2027-readiness \
+  VERCEL_GIT_COMMIT_SHA="$(git rev-parse HEAD)" VERCEL_GIT_REPO_ID=1191636874 \
+  VERCEL_PROJECT_ID=prj_im7kCXg1SUIk7qhpMX201RK8aSjE npm run web:export
+node scripts/testBrowserAudit.mjs --review
+unset VERCEL_URL
+```
 
 ## Lille feedbackskala ved tilbud (review)
 

@@ -1,5 +1,50 @@
 import assert from "node:assert/strict";
 
+// Exercise the same fictional thumbs in the presenter and the protected tool.
+// Start and finish on Ballerup. Only the RH branch keeps a vote for the reload check.
+export async function checkDemoFeedback(page) {
+  const detail = page.getByTestId("perks-detail");
+  const button = (name) => detail.getByRole("button", { name, exact: true });
+  const feedback = detail.getByTestId("perk-offer-feedback");
+  const up = button("Ja, rabatten virkede");
+  const down = button("Nej, rabatten virkede ikke");
+  const count = feedback.getByTestId("perk-positive-count");
+  await feedback.getByText(/DEMO · Intet sendes/).waitFor();
+  assert.equal(await count.innerText(), "0");
+  for (const target of [up, down]) {
+    const bounds = await target.boundingBox();
+    assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44, "Minimum feedback hit area");
+  }
+  await up.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await up.getAttribute("aria-pressed"), "true");
+  assert.equal(await down.getAttribute("aria-pressed"), "false");
+  assert.equal(await count.innerText(), "1");
+  await down.click();
+  assert.equal(await up.getAttribute("aria-pressed"), "false");
+  assert.equal(await down.getAttribute("aria-pressed"), "true");
+  assert.equal(await count.innerText(), "0");
+  await feedback.getByText(/privat gennemgang/).waitFor();
+  await down.click();
+  assert.equal(await down.getAttribute("aria-pressed"), "false");
+  await up.click();
+  await button("Rigshospitalet").click();
+  await detail.getByText(/Kom i uniform/).waitFor();
+  await page.waitForURL((url) => url.searchParams.get("id") === "demo-branch-rh");
+  assert.equal(await count.innerText(), "0");
+  assert.equal(await up.getAttribute("aria-pressed"), "false");
+  await down.click();
+  await button("Ballerup").click();
+  await detail.getByText(/Vis dit gyldige medarbejder-ID/).waitFor();
+  await page.waitForURL((url) => url.searchParams.get("id") === "demo-branch-ballerup");
+  assert.equal(await count.innerText(), "1");
+  assert.equal(await up.getAttribute("aria-pressed"), "true");
+  await up.click();
+  assert.equal(await count.innerText(), "0");
+  assert.equal(await up.getAttribute("aria-pressed"), "false");
+  return count;
+}
+
 // Run against the same static export and local-only server as the navigation suite.
 export async function checkCrewPerks(browser, origin) {
   for (const [width, height, gps] of [
@@ -101,43 +146,7 @@ export async function checkCrewPerks(browser, origin) {
       await page.waitForURL((url) => url.searchParams.get("id") === "demo-branch-ballerup");
       assert.doesNotMatch(await detail.innerText(), /Kom i uniform/);
       assert.match(await detail.innerText(), /Kan ikke indløses/);
-      const feedback = detail.getByTestId("perk-offer-feedback");
-      const up = button("Ja, rabatten virkede");
-      const down = button("Nej, rabatten virkede ikke");
-      const count = feedback.getByTestId("perk-positive-count");
-      await feedback.getByText(/DEMO · Intet sendes/).waitFor();
-      assert.equal(await count.innerText(), "0");
-      for (const target of [up, down]) {
-        const bounds = await target.boundingBox();
-        assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44, "Minimum feedback hit area");
-      }
-      await up.focus();
-      await page.keyboard.press("Enter");
-      assert.equal(await up.getAttribute("aria-pressed"), "true");
-      assert.equal(await down.getAttribute("aria-pressed"), "false");
-      assert.equal(await count.innerText(), "1");
-      await down.click();
-      assert.equal(await up.getAttribute("aria-pressed"), "false");
-      assert.equal(await down.getAttribute("aria-pressed"), "true");
-      assert.equal(await count.innerText(), "0");
-      await feedback.getByText(/privat gennemgang/).waitFor();
-      await down.click();
-      assert.equal(await down.getAttribute("aria-pressed"), "false");
-      await up.click();
-      await button("Rigshospitalet").click();
-      await detail.getByText(/Kom i uniform/).waitFor();
-      await page.waitForURL((url) => url.searchParams.get("id") === "demo-branch-rh");
-      assert.equal(await count.innerText(), "0");
-      assert.equal(await up.getAttribute("aria-pressed"), "false");
-      await down.click();
-      await button("Ballerup").click();
-      await detail.getByText(/Vis dit gyldige medarbejder-ID/).waitFor();
-      await page.waitForURL((url) => url.searchParams.get("id") === "demo-branch-ballerup");
-      assert.equal(await count.innerText(), "1");
-      assert.equal(await up.getAttribute("aria-pressed"), "true");
-      await up.click();
-      assert.equal(await count.innerText(), "0");
-      assert.equal(await up.getAttribute("aria-pressed"), "false");
+      const count = await checkDemoFeedback(page);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       const terms = detail.getByTestId("collapsible-trigger");
       assert.equal(await terms.getAttribute("aria-expanded"), "false");

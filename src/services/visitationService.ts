@@ -1,3 +1,4 @@
+import { isReviewBuild } from "../auth/reviewSession";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 
@@ -66,6 +67,7 @@ function safeParseCached(value: string | null): BackendVisitationData | null {
 }
 
 export async function loadVisitationData(): Promise<BackendVisitationData> {
+  if (isReviewBuild) return LOCAL_VISITATION_DATA;
   const cached = safeParseCached(await AsyncStorage.getItem(CACHE_KEY));
   const fallback = () => cached ? applyReviewedStreetCorrections(cached, LOCAL_VISITATION_DATA) : LOCAL_VISITATION_DATA;
 

@@ -1,5 +1,5 @@
 import * as Location from "expo-location";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -11,10 +11,11 @@ import {
 } from "react-native";
 
 import { DESTINATION_CONTEXT, DESTINATION_COPIES, describeCopies, withPublicContext } from "../../src/data/regionalSources";
-import { hasConflictingContact, needsSiteConfirmation } from "../../src/features/destination/sourceReview";
+import { isReviewBuild } from "../../src/auth/reviewSession";
+import { hasConflictingContact } from "../../src/features/destination/sourceReview";
 import { useT } from "../../src/i18n/useT";
 import { rankLocationSuggestions } from "../../src/domain/destination/locationSuggestions";
-import { resolveHospitalCode } from "../../src/domain/destination/resolution";
+import { resolveHospitalRoute, type DestinationResolution } from "../../src/domain/destination/resolution";
 import {
   parseHouseNumber,
   parseReverseGeocodedHouseNumber,
@@ -551,6 +552,7 @@ export default function DestinationTool() {
   const [loadedPhoneContext, setLoadedPhoneContext] = useState("");
   const [departmentChooserVisible, setDepartmentChooserVisible] = useState(false);
   const automaticGpsStartedRef = useRef(false);
+  const scrollRef = useRef<ScrollView>(null);
 
   const selectedGeographicCategory = area
     ? getCategoryForArea(regCat, area)
@@ -663,10 +665,6 @@ export default function DestinationTool() {
       }
       return next;
     });
-  };
-
-  const callHospitalNumber = async (phone: string) => {
-    await openPhoneNumber(phone).catch(() => false);
   };
 
   const getReverseGeocodeSafely = async (lat: number, lon: number) => {
@@ -873,42 +871,39 @@ export default function DestinationTool() {
     return false;
   };
 
-  const automaticHospitalCode = useMemo<HospitalCode | null | undefined>(() => {
-    if (area === "byen") {
-      if (!bydel) return undefined;
+  const route = useMemo<DestinationResolution>(() => {
+    if (area === "byen" && bydel) {
       const mapped = getCategoryForArea(regCat, "byen");
-      if (!mapped.available) return null;
-      const code = resolveHospitalCode({
-        area: "byen",
-        bydel: bydel as Bydel,
-        category: mapped.category,
-        map: BYEN_MAP,
-      });
-      return !code || code === "UNKNOWN" ? null : code;
+      if (!mapped.available) return { status: "unavailable" };
+      return resolveHospitalRoute({ area, bydel, category: mapped.category, map: BYEN_MAP });
     }
 
-    if (area === "region") {
-      if (!kommune) return undefined;
+    if (area === "region" && kommune) {
       const mapped = getCategoryForArea(regCat, "region");
-      if (!mapped.available) return null;
-      const code = resolveHospitalCode({
-        area: "region",
-        kommune: kommune as Kommune,
-        category: mapped.category,
-        map: REGION_ALL_MAP,
-      });
-      return !code || code === "UNKNOWN" ? null : code;
+      return resolveHospitalRoute({ area, kommune, category: mapped.category, map: REGION_ALL_MAP });
     }
 
-    return undefined;
+    return { status: "unlocated" };
   }, [area, bydel, kommune, regCat, BYEN_MAP, REGION_ALL_MAP]);
 
+  const automaticHospitalCode = route.status === "resolved" ? route.code : null;
+  const siteUnconfirmed = route.status === "verification_required";
   const categoryUnavailable =
-    !manualHospitalCode &&
-    !requiresAddressConfirmation &&
-    automaticHospitalCode === null;
+    !manualHospitalCode && !requiresAddressConfirmation && route.status === "unavailable";
+
+  useEffect(() => {
+    if (!siteUnconfirmed) return;
+    setManualHospitalCode("");
+    setManualHospitalOpen(false);
+    setManualHospitalSectionVisible(false);
+    setPhoneDropdownOpen(false);
+    if (!requiresAddressConfirmation) scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [siteUnconfirmed, requiresAddressConfirmation]);
 
   const resolvedHospital = useMemo<ResolvedHospital | null>(() => {
+    // A previous manual choice cannot override an unresolved site. Block on
+    // this render, before deriving a label, querying contacts or running effects.
+    if (siteUnconfirmed) return null;
     if (manualHospitalCode) {
       return {
         code: manualHospitalCode,
@@ -950,6 +945,7 @@ export default function DestinationTool() {
     houseNumberQ,
     postalCodeQ,
     automaticHospitalCode,
+    siteUnconfirmed,
     t,
     manualHospitalCode,
     requiresAddressConfirmation,
@@ -1014,6 +1010,18 @@ export default function DestinationTool() {
     if (phoneContextPending || loadingHospitalPhones || !requestedPhoneContext) return null;
     return hospitalPhones.find((item) => item.id === selectedPhoneId) ?? null;
   }, [hospitalPhones, selectedPhoneId, phoneContextPending, loadingHospitalPhones, requestedPhoneContext]);
+
+  // An old press callback must not dial after a route or contact changes.
+  const currentContact = useRef<HospitalPhoneNumber | null>(null);
+  useLayoutEffect(() => {
+    currentContact.current = selectedHospitalPhone;
+    return () => { currentContact.current = null; };
+  }, [selectedHospitalPhone]);
+
+  const callHospitalNumber = async (contact: HospitalPhoneNumber) => {
+    if (isReviewBuild || currentContact.current !== contact || hasConflictingContact(contact)) return;
+    await openPhoneNumber(contact.phone).catch(() => false);
+  };
 
   const phoneOptions = useMemo(() => {
     return hospitalPhones.map((item) => item.id);
@@ -1431,7 +1439,7 @@ export default function DestinationTool() {
   };
 
   const detectLocation = async () => {
-    if (locationInFlightRef.current) return;
+    if (isReviewBuild || locationInFlightRef.current) return;
     locationInFlightRef.current = true;
     const requestId = ++locationRequestRef.current;
 
@@ -1934,7 +1942,7 @@ export default function DestinationTool() {
   };
 
   useEffect(() => {
-    if (automaticGpsStartedRef.current) return;
+    if (isReviewBuild || automaticGpsStartedRef.current) return;
     automaticGpsStartedRef.current = true;
     void detectLocation();
     // One automatic lookup per mounted screen, not per state update.
@@ -1968,6 +1976,7 @@ export default function DestinationTool() {
         />
 
         <ScrollView
+          ref={scrollRef}
           style={{ flex: 1, minWidth: 0 }}
           contentContainerStyle={{
             width: "100%",
@@ -1977,7 +1986,33 @@ export default function DestinationTool() {
           }}
           keyboardShouldPersistTaps="handled"
         >
-          {!resolvedHospital && !requiresAddressConfirmation && (
+          {isReviewBuild && (
+            <Text testID="destination-review-location-note" style={{ color: theme.colors.warn, fontWeight: "700", fontSize: 14, lineHeight: 20 }}>
+              {lang === "da"
+                ? "Brug kun testadresser. GPS og opkald er slået fra."
+                : "Use test addresses only. GPS and calls are disabled."}
+            </Text>
+          )}
+
+          {siteUnconfirmed && !requiresAddressConfirmation && (
+            <ToolSurface tone="warning" style={{ gap: 6 }}>
+              <View testID="destination-source-warning" accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ gap: 6 }}>
+                <Text style={{ color: theme.colors.warn, fontWeight: "900", fontSize: 18, lineHeight: 24 }}>
+                  {lang === "da" ? "Modtagested ikke bekræftet" : "Receiving site unconfirmed"}
+                </Text>
+                <Text style={{ color: theme.colors.text, fontSize: 15, fontWeight: "700" }}>
+                  {selectedCategoryLabel}
+                </Text>
+                <Text style={{ color: theme.colors.text, fontSize: 14, lineHeight: 20 }}>
+                  {lang === "da"
+                    ? "Kilderne angiver forskellige hospitalskoder. Forslag og opkald er spærret. Afklar det fysiske modtagested i den gældende, godkendte lokale instruks."
+                    : "Sources list different hospital codes. Suggestions and calls are blocked. Check the physical receiving site in the current approved local instruction."}
+                </Text>
+              </View>
+            </ToolSurface>
+          )}
+
+          {!siteUnconfirmed && !resolvedHospital && !requiresAddressConfirmation && !isReviewBuild && (
             <View testID="destination-awaiting-result" style={{ paddingVertical: 10, gap: 4 }}>
               <Text style={{ color: theme.colors.text, fontWeight: "800", fontSize: 17 }}>
                 {detectingLocation || locationStatus === "initial"
@@ -2005,17 +2040,6 @@ export default function DestinationTool() {
               <Text style={{ color: theme.colors.text, fontSize: 15, fontWeight: "700" }}>
                 {selectedCategoryLabel}
               </Text>
-              {!manualHospitalCode && needsSiteConfirmation(regCat, resolvedHospital.code, kommune) ? (
-                <Text
-                  testID="destination-source-warning"
-                  accessibilityRole="alert"
-                  style={{ color: theme.colors.text, fontSize: 14, fontWeight: "700", lineHeight: 20 }}
-                >
-                  {lang === "da"
-                    ? "Kilderne angiver forskellige hospitalskoder. Bekræft modtagestedet i gældende lokal instruks før opkald og transport."
-                    : "Sources list different hospital codes. Confirm the receiving site in current local instructions before calling or transporting."}
-                </Text>
-              ) : null}
               {manualHospitalCode ? (
                 <Text style={{ color: theme.colors.mutedText, fontSize: 12 }}>
                   {lang === "da" ? "Manuelt valgt hospital" : "Manually selected hospital"}
@@ -2073,8 +2097,11 @@ export default function DestinationTool() {
                       <ToolActionButton
                         compact
                         tone="call"
-                        label={lang === "da" ? "Ring op" : "Call"}
-                        onPress={() => callHospitalNumber(selectedHospitalPhone.phone)}
+                        label={isReviewBuild
+                          ? lang === "da" ? "Opkald deaktiveret i test" : "Calls disabled in test mode"
+                          : lang === "da" ? "Ring op" : "Call"}
+                        disabled={isReviewBuild}
+                        onPress={() => callHospitalNumber(selectedHospitalPhone)}
                       />
                     </View>
                   )}
@@ -2169,7 +2196,7 @@ export default function DestinationTool() {
                   {lang === "da" ? "Skift" : "Change"}
                 </Text>
               </Pressable>
-              <View testID="destination-primary-gps">
+              {!isReviewBuild && <View testID="destination-primary-gps">
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={lang === "da" ? "Opdater GPS" : "Refresh GPS"}
@@ -2181,7 +2208,7 @@ export default function DestinationTool() {
                     {lang === "da" ? "Opdater GPS" : "Refresh GPS"}
                   </Text>
                 </Pressable>
-              </View>
+              </View>}
             </View>
 
             {categoryUnavailable && (
@@ -2473,7 +2500,7 @@ export default function DestinationTool() {
               </View>
             </MotionPresence>
 
-            {!detectingLocation &&
+            {!isReviewBuild && !detectingLocation &&
               [
                 "permission_denied",
                 "services_disabled",
@@ -2544,7 +2571,9 @@ export default function DestinationTool() {
             <View style={{ gap: 12, paddingVertical: 8 }}>
               <View style={{ gap: 5 }}>
                 <Title style={{ fontSize: 20 }}>
-                  {lang === "da" ? "Patientens placering" : "Patient location"}
+                  {isReviewBuild
+                    ? lang === "da" ? "Testadresse" : "Test address"
+                    : lang === "da" ? "Patientens placering" : "Patient location"}
                 </Title>
                 <Subtle>
                   {lang === "da"
@@ -2718,7 +2747,7 @@ export default function DestinationTool() {
             testID="destination-secondary-column"
             style={{ width: "100%", minWidth: 0, gap: 12 }}
           >
-          <View style={{ gap: 5, paddingVertical: 4 }}>
+          {!siteUnconfirmed && <View style={{ gap: 5, paddingVertical: 4 }}>
             <Pressable
               testID="destination-manual-hospital-toggle"
               accessibilityRole="button"
@@ -2808,7 +2837,7 @@ export default function DestinationTool() {
                 )}
               </View>
             </MotionPresence>
-          </View>
+          </View>}
 
           {__DEV__ && Object.keys(diagnostics).length > 0 && (
             <CollapsibleCard

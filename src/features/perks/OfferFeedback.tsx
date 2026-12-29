@@ -12,12 +12,16 @@ import {
   type DemoVotes,
   type Vote,
 } from "./feedback";
-import { isDemo } from "./mode";
+import { isDemoCatalogue } from "./mode";
 
 // Deliberately isolated browser-memory fixture. No Portal identity, network,
 // client storage, location or merchant information. Refresh clears the votes.
 let votes: DemoVotes = emptyDemoVotes;
 const listeners = new Set<() => void>();
+export function resetReviewVotes() {
+  votes = emptyDemoVotes;
+  listeners.forEach((listener) => listener());
+}
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
@@ -25,14 +29,14 @@ function subscribe(listener: () => void) {
 const snapshot = () => votes;
 const serverSnapshot = () => emptyDemoVotes;
 function press(branchId: string, vote: Vote) {
-  if (!isDemo || typeof window === "undefined" || !isFictionalOffer(branchId)) return;
+  if (!isDemoCatalogue || typeof window === "undefined" || !isFictionalOffer(branchId)) return;
   votes = toggleDemoVote(votes, branchId, vote);
   listeners.forEach((listener) => listener());
 }
 
 export function DemoOfferFeedback({ branchId, lang }: { branchId: string; lang: Language }) {
   const values = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
-  if (!isDemo || !isFictionalOffer(branchId)) return null;
+  if (!isDemoCatalogue || !isFictionalOffer(branchId)) return null;
   const { myVote, positiveCount } = demoFeedback(values, branchId);
   const tr = (da: string, en: string) => lang === "da" ? da : en;
   const status = myVote === "worked"

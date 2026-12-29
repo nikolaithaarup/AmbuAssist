@@ -51,6 +51,7 @@ if (process.env.EXPO_PUBLIC_CREW_PERKS_FEEDBACK === "1" && process.env.EXPO_PUBL
   if (checked.status !== 0) process.exit(checked.status ?? 1);
 }
 
+crewPerksBuild.configureReviewSession(process.env);
 const buildId = resolveBuildId();
 const versionPath = resolve("public", "version.json");
 const expoCliPath = resolve("node_modules", "expo", "bin", "cli");

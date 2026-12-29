@@ -37,3 +37,22 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Browser navigation and recovery smoke tests
         run: node scripts/testBrowserAudit.mjs
+
+  firestore-policy-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      - name: Verify default deny rules against local synthetic data
+        run: npx --yes firebase-tools@16.0.1 emulators:exec --project demo-ambuassist-rules --only firestore "node scripts/testFirestorePolicy.mjs deny-all"
+      - name: Verify compatibility proposal against local synthetic data
+        run: npx --yes firebase-tools@16.0.1 emulators:exec --config firebase.compatibility-review.json --project demo-ambuassist-rules --only firestore "node scripts/testFirestorePolicy.mjs compatibility"

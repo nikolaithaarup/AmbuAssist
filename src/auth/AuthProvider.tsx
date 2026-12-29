@@ -1,3 +1,5 @@
+import { isReviewBuild, reviewSession, verifyReviewDeployment } from "./reviewSession";
+import { resetReviewVotes } from "../features/perks/OfferFeedback";
 import {
   createContext,
   type PropsWithChildren,
@@ -41,6 +43,65 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: PropsWithChildren) {
+  return isReviewBuild
+    ? <ReviewProvider>{children}</ReviewProvider>
+    : <PortalProvider>{children}</PortalProvider>;
+}
+
+// The simulator never enters the Portal/offline provider. Its lifetime is
+// bounded even when a tab stays open. Rechecking cannot renew a session.
+function ReviewProvider({ children }: PropsWithChildren) {
+  const [state, setState] = useState<AuthState>({ status: "checking" });
+  const sequence = useRef(0);
+  const session = state.status === "authorized" ? state.session : null;
+  const stop = useCallback(async () => {
+    sequence.current++;
+    resetReviewVotes();
+    setState({ status: "unauthenticated" });
+  }, []);
+  const refresh = useCallback(async () => {
+    const current = ++sequence.current;
+    if (!session) setState({ status: "checking" });
+    const verified = await verifyReviewDeployment();
+    if (sequence.current !== current) return;
+    if (!verified || (session && Date.parse(session.expiresAt) <= Date.now())) {
+      resetReviewVotes();
+      setState({ status: "error", message: "Åbn det beskyttede testlink igen, og kontrollér din Vercel-adgang." });
+      return;
+    }
+    if (!session) setState({ status: "authorized", session: reviewSession() });
+  }, [session]);
+  useEffect(() => {
+    setState({ status: "unauthenticated" });
+    return () => { sequence.current++; };
+  }, []);
+  useEffect(() => {
+    if (!session) return;
+    const remaining = Date.parse(session.expiresAt) - Date.now();
+    const expiry = setTimeout(stop, Math.max(0, remaining));
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    const check = setInterval(onVisible, 60_000);
+    window.addEventListener("offline", stop);
+    window.addEventListener("pageshow", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(expiry);
+      clearInterval(check);
+      window.removeEventListener("offline", stop);
+      window.removeEventListener("pageshow", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [session, refresh, stop]);
+
+  return <AuthContext.Provider value={{
+    state, refresh, logout: stop, accessCheck: session ? "local" : "not-authorized",
+    verifiedAt: null, authorizeLegacyNativeProfile: stop, portalLoginUrl: () => "/",
+  }}>{children}</AuthContext.Provider>;
+}
+
+function PortalProvider({ children }: PropsWithChildren) {
   const [state, setState] = useState<AuthState>({ status: "checking" });
   const [accessCheck, setAccessCheck] = useState<AccessCheck>("checking");
   const [verifiedAt, setVerifiedAt] = useState<number | null>(null);

@@ -9,6 +9,13 @@ const mockGetCurrentPosition = jest.fn();
 const mockGetLastKnownPosition = jest.fn();
 const mockReverseGeocode = jest.fn();
 const mockSetSettings = jest.fn();
+let mockReviewBuild = false;
+jest.mock("../../auth/reviewSession", () => ({
+  get isReviewBuild() { return mockReviewBuild; },
+}));
+jest.mock("../../services/phoneAction", () => ({
+  openPhoneNumber: jest.fn().mockResolvedValue(true),
+}));
 let mockSettings = {
   language: "da",
   destinationCategoryFavourites: null,
@@ -132,6 +139,7 @@ function gpsChoiceButton(root, testID) {
 describe("DestinationTool simplified entry flow", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockReviewBuild = false;
     jest.requireMock("../../dev/hospitalNumbers").getHospitalPhoneNumbersByCode.mockResolvedValue([]);
     mockSettings = {
       language: "da",
@@ -170,6 +178,144 @@ describe("DestinationTool simplified entry flow", () => {
         .props.onPress();
     });
     expect(renderedText(root)).toContain("Hospital");
+  });
+
+  test.each([
+    ["BBH_neuro", "neurology", "+45 38 64 73 60", true],
+    ["BBH_psykiatri", "psykiatri", "+4538647360", false],
+    ["BBH_neuro", "neurology", "+4512345678", false],
+  ])("checks conflicts before offering a call for %s (%s, %s)", async (id, specialtyKey, phone, conflicted) => {
+    jest.requireMock("../../dev/hospitalNumbers").getHospitalPhoneNumbersByCode.mockResolvedValue([{
+      hospitalCode: "BBH", id, specialtyKey, phone, displayNameDa: specialtyKey, source: "bundled",
+    }]);
+    mockReverseGeocode.mockResolvedValue([{
+      street: "Jagtvej", streetNumber: "119", postalCode: "2200", city: "København N",
+      subregion: "København", region: "Region Hovedstaden", formattedAddress: null,
+    }]);
+    const renderer = await renderTool();
+    await pressGps(renderer.root);
+    expect(renderedText(renderer.root)).toContain("BBH");
+    const has = (testID) => renderer.root.findAllByProps({ testID }).length > 0;
+    expect(has("destination-contact-conflict")).toBe(conflicted);
+    expect(has("destination-phone-call")).toBe(!conflicted);
+  });
+
+  describe("receiving site confirmation", () => {
+    const phones = jest.requireMock("../../dev/hospitalNumbers").getHospitalPhoneNumbersByCode;
+    const dial = jest.requireMock("../../services/phoneAction").openPhoneNumber;
+    const contact = {
+      id: "test-main", specialtyKey: "main", displayNameDa: "Hovednummer",
+      displayNameEn: "Main number", phone: "+4512345678", source: "remote",
+    };
+    const press = async (root, id) => {
+      await act(async () => { gpsChoiceButton(root, id).props.onPress(); });
+    };
+    const enter = async (root, address) => {
+      await act(async () => {
+        root.findAllByType(TextInput).find(n => ["Adresse eller kommune", "Address or municipality"]
+          .includes(n.props.accessibilityLabel)).props.onChangeText(address);
+      });
+    };
+    const select = async (root, category) => {
+      await press(root, "destination-department-toggle");
+      await press(root, "destination-all-categories-toggle");
+      await press(root, "destination-category-option-" + category);
+    };
+    const expectBlocked = (root) => {
+      expect(root.findByProps({ testID: "destination-source-warning" }).props.accessibilityRole).toBe("alert");
+      for (const id of ["destination-result", "destination-phone-type", "destination-phone-call",
+        "destination-manual-hospital-toggle", "destination-category-unavailable", "destination-awaiting-result"]) {
+        expect(root.findAllByProps({ testID: id })).toHaveLength(0);
+      }
+      expect(renderedText(root)).not.toMatch(/\b(GLO|HVH|HEH|BBH|NOH|FRH|AMH|RH)\b|Ring op|Hovednummer/);
+    };
+
+    beforeEach(() => {
+      phones.mockResolvedValue([contact]);
+    });
+
+    test.each([
+      ["Hvidovre", "neurologi_ekskl_apopleksi"],
+      ["Hvidovre", "apopleksi_ekskl_trombolyse"],
+      ["Hillerød", "reumatologi"],
+      ["Rudersdal (Birkerød)", "billeddiagnostik"],
+      ["Brønshøj/Husum", "billeddiagnostik"],
+      ["Jagtvej 119, 2200 København N", "reumatologi"],
+      ["Frederiksberg Allé 13A, 1621 København V", "neurologi_ekskl_apopleksi"],
+    ])("withholds the suggestion and contact lookup for %s / %s", async (location, category) => {
+      const { root } = await renderTool();
+      await select(root, category);
+      await press(root, "destination-manual-address-toggle");
+      await enter(root, location);
+      expectBlocked(root);
+      expect(renderedText(root)).toContain("Modtagested ikke bekræftet");
+      expect(phones).not.toHaveBeenCalled();
+      await select(root, "skadestue");
+      expect(root.findAllByProps({ testID: "destination-source-warning" })).toHaveLength(0);
+      expect(root.findByProps({ testID: "destination-phone-call" })).toBeDefined();
+      expect(phones).toHaveBeenCalledTimes(1);
+    });
+
+    test("a manual choice and stale call handler cannot override a disputed result", async () => {
+      const { root } = await renderTool();
+      await press(root, "destination-manual-address-toggle");
+      await enter(root, "Hvidovre");
+      await press(root, "destination-manual-hospital-toggle");
+      const chooser = root.find(n => n.props.label === "Hospital" && typeof n.props.onSelect === "function");
+      await act(async () => { chooser.props.onSelect("RH"); });
+      expect(renderedText(root)).toContain("Manuelt valgt hospital");
+      const oldCall = root.findByProps({ testID: "destination-phone-call" })
+        .find(n => typeof n.props.onPress === "function").props.onPress;
+      await oldCall();
+      expect(dial).toHaveBeenCalledTimes(1);
+      const lookups = phones.mock.calls.length;
+      await select(root, "neurologi_ekskl_apopleksi");
+      expectBlocked(root);
+      await oldCall();
+      expect(dial).toHaveBeenCalledTimes(1);
+      expect(phones).toHaveBeenCalledTimes(lookups);
+      await enter(root, "Hillerød");
+      expect(renderedText(root)).toContain("NOH");
+      expect(renderedText(root)).not.toContain("Manuelt valgt hospital");
+    });
+
+    test("a late contact from a previous GPS result cannot reopen the call action", async () => {
+      let resolve;
+      phones.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+      mockReverseGeocode.mockResolvedValue([{
+        street: "Frederiksberg Allé", streetNumber: "13A", postalCode: "1621",
+        city: "København V", district: "Vesterbro", subregion: "København",
+      }]);
+      const { root } = await renderTool();
+      await pressGps(root);
+      expect(phones).toHaveBeenCalledWith("HVH");
+      await select(root, "neurologi_ekskl_apopleksi");
+      expectBlocked(root);
+      await act(async () => { resolve([contact]); });
+      expectBlocked(root);
+      expect(phones).toHaveBeenCalledTimes(1);
+    });
+
+    test.each(["da", "en"])("protected test session in %s skips GPS and never dials", async (language) => {
+      mockReviewBuild = true;
+      mockSettings.language = language;
+      const { root } = await renderTool();
+      expect(mockHasServicesEnabled).not.toHaveBeenCalled();
+      expect(mockGetPermissions).not.toHaveBeenCalled();
+      expect(mockReverseGeocode).not.toHaveBeenCalled();
+      expect(root.findAllByProps({ testID: "destination-primary-gps" })).toHaveLength(0);
+      expect(renderedText(root)).toContain(language === "da" ? "Brug kun testadresser" : "Use test addresses only");
+      await press(root, "destination-manual-address-toggle");
+      await enter(root, "Hvidovre");
+      const button = root.findByProps({ testID: "destination-phone-call" })
+        .find(n => typeof n.props.onPress === "function");
+      expect(button.props.disabled).toBe(true);
+      await button.props.onPress();
+      expect(dial).not.toHaveBeenCalled();
+      await select(root, "neurologi_ekskl_apopleksi");
+      expectBlocked(root);
+      expect(renderedText(root)).toContain(language === "da" ? "Modtagested ikke bekræftet" : "Receiving site unconfirmed");
+    });
   });
 
   // destination-compact-call-regression-v1
@@ -970,6 +1116,81 @@ describe("DestinationTool simplified entry flow", () => {
     expect(renderedText(renderer.root)).toContain("Prøv GPS igen");
     expect(renderedText(renderer.root)).toContain("Søg adresse manuelt");
     expect(renderedText(renderer.root)).toContain("Vælg hospital manuelt");
+  });
+
+  test("an out-of-scope edit clears the hospital, phone and misleading street suggestions", async () => {
+    const phones = jest.requireMock("../../dev/hospitalNumbers").getHospitalPhoneNumbersByCode;
+    phones.mockResolvedValue([{
+      id: "test-main", specialtyKey: "main", displayNameDa: "Hovednummer",
+      displayNameEn: "Main number", phone: "+4512345678", source: "remote",
+    }]);
+    const { root } = await renderTool();
+    expect(renderedText(root)).toContain("Resten af Region Østdanmark er ikke dækket");
+    act(() => gpsChoiceButton(root, "destination-manual-address-toggle").props.onPress());
+    const enter = (value) => act(async () => {
+      root.findAllByType(TextInput).find(n => n.props.accessibilityLabel === "Adresse eller kommune")
+        .props.onChangeText(value);
+    });
+    await enter("Jagtvej 119, 2200 København N");
+    expect(root.findAllByProps({ testID: "destination-phone-call" }).length).toBeGreaterThan(0);
+    await enter("Jagtvej 119, 4000 Roskilde");
+    expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+    expect(root.findAllByProps({ testID: "destination-phone-call" })).toHaveLength(0);
+    expect(renderedText(root)).toContain("Følg den lokale visitationsvejledning");
+    expect(renderedText(root)).not.toContain("Gader i København");
+    await enter("Hillerød");
+    expect(root.findAllByProps({ testID: "destination-result" }).length).toBeGreaterThan(0);
+  });
+
+  test("a late GPS answer cannot override a newer out-of-scope address", async () => {
+    let finish;
+    mockReverseGeocode.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    const { root } = await renderTool();
+    expect(mockReverseGeocode).toHaveBeenCalledTimes(1);
+    act(() => gpsChoiceButton(root, "destination-manual-address-toggle").props.onPress());
+    act(() => root.findByType(TextInput).props.onChangeText("Jagtvej 119, 4000 Roskilde"));
+    await act(async () => {
+      finish([{ street: "Jagtvej", streetNumber: "119", city: "København N", postalCode: "2200" }]);
+    });
+    expect(renderedText(root)).toContain("Følg den lokale visitationsvejledning");
+    expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+  });
+
+  test("a boundary-crossing GPS result does not offer a nearby covered address alone", async () => {
+    const originalOs = Object.getOwnPropertyDescriptor(Platform, "OS");
+    Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
+    try {
+      mockReverseGeocode.mockResolvedValue([
+        { street: "Testvej", streetNumber: "1", city: "Ishøj", postalCode: "2635", municipalityCode: "0183" },
+        { street: "Testvej", streetNumber: "2", city: "Greve", postalCode: "2670", municipalityCode: "0253" },
+      ]);
+      const { root } = await renderTool();
+      await pressGps(root);
+      expect(renderedText(root)).toContain("Følg den lokale visitationsvejledning");
+      expect(root.findAllByProps({ testID: "destination-gps-confirmation" })).toHaveLength(0);
+      expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+    } finally {
+      if (originalOs) Object.defineProperty(Platform, "OS", originalOs);
+    }
+  });
+
+  test.each(["web", "ios"])("GPS in a municipality outside the tables on %s fails safely", async (platform) => {
+    const originalOs = Object.getOwnPropertyDescriptor(Platform, "OS");
+    Object.defineProperty(Platform, "OS", { configurable: true, value: platform });
+    try {
+      mockReverseGeocode.mockResolvedValue([{
+        street: "Jagtvej", streetNumber: "119", city: "Roskilde", postalCode: "4000",
+        municipalityCode: "0265", region: "Region Østdanmark",
+      }]);
+      const { root } = await renderTool();
+      await pressGps(root);
+      expect(renderedText(root)).toContain("Følg den lokale visitationsvejledning");
+      expect(root.findAllByProps({ testID: "destination-gps-confirmation" })).toHaveLength(0);
+      expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+      expect(renderedText(root)).toContain("Søg adresse manuelt");
+    } finally {
+      if (originalOs) Object.defineProperty(Platform, "OS", originalOs);
+    }
   });
 
   test("keeps the typed street, house number and postcode while resolving a city address", async () => {

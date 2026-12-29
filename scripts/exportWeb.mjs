@@ -1,5 +1,6 @@
+import crewPerksBuild from "./crewPerksBuild.cjs";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync, copyFileSync, cpSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync, cpSync } from "node:fs";
 import { resolve } from "node:path";
 
 function resolveBuildId() {
@@ -39,6 +40,18 @@ if (process.env.EXPO_PUBLIC_VGAS_SCAN_PREVIEW === "1") {
   if (ocr.status !== 0) process.exit(ocr.status ?? 1);
 }
 
+crewPerksBuild.configureCrewPerks(
+  process.env,
+  JSON.parse(readFileSync(resolve("src/features/perks/published.json"), "utf8")),
+);
+
+if (process.env.EXPO_PUBLIC_CREW_PERKS_FEEDBACK === "1" && process.env.EXPO_PUBLIC_CREW_PERKS_DEMO !== "1") {
+  const checked = spawnSync(process.execPath, ["--import", "tsx", resolve("scripts", "crewPerksFeedbackManifest.ts"), "--validate"], { stdio: "inherit" });
+  if (checked.error) throw checked.error;
+  if (checked.status !== 0) process.exit(checked.status ?? 1);
+}
+
+crewPerksBuild.configureReviewSession(process.env);
 const buildId = resolveBuildId();
 const versionPath = resolve("public", "version.json");
 const expoCliPath = resolve("node_modules", "expo", "bin", "cli");

@@ -86,6 +86,43 @@ describe("visitation data schema", () => {
     });
   });
 
+  test("a larger region cannot extend the current geography through a publication or cache", () => {
+    const local = makeValidData("local");
+    const cached = makeValidData("cached");
+    const extendedRegion = makeValidData("another-region");
+    Object.assign(extendedRegion.region.map, { Roskilde: { akutmodtagelse: "UNKNOWN" } });
+    const extendedCity = makeValidData("another-city");
+    Object.assign(extendedCity.byen.map, { Køge: { hospital: "UNKNOWN" } });
+    for (const extended of [extendedRegion, extendedCity]) {
+      expect(resolveVisitationUpdate(extended, cached, local)).toEqual({ data: cached, dataToCache: null });
+      expect(resolveVisitationUpdate(null, extended, local)).toEqual({ data: local, dataToCache: null });
+    }
+  });
+
+  test("truncated street tables and incomplete or dangling aliases never replace a complete cache", () => {
+    const local = makeValidData("local");
+    const rows = local.byen.streetSample;
+    rows.push({ street: "Splitvej", bydel: "Bispebjerg", side: "odd" },
+      { street: "Splitvej", bydel: "Bispebjerg", side: "even" });
+    local.byen.aliases = { prøvevej: "testvej" };
+    const cached = { ...local, version: "cached" };
+    const patches: Partial<BackendVisitationData["byen"]>[] = [
+      { streetSample: rows.slice(1) },
+      { streetSample: rows.slice(0, 2) },
+      { streetSample: [rows[0], rows[1], rows[1]] },
+      { aliases: {} },
+      { aliases: { prøvevej: "splitvej" } },
+      { aliases: { prøvevej: "testvej", alias: "missing" } },
+    ];
+    for (const patch of patches) {
+      const bad = { ...local, version: "bad", byen: { ...local.byen, ...patch } };
+      expect(resolveVisitationUpdate(bad, cached, local)).toEqual({ data: cached, dataToCache: null });
+      expect(resolveVisitationUpdate(null, bad, local)).toEqual({ data: local, dataToCache: null });
+    }
+    const legacy = { ...local, version: "legacy", byen: { ...local.byen, aliases: undefined } };
+    expect(resolveVisitationUpdate(legacy, cached, local)).toEqual({ data: legacy, dataToCache: legacy });
+  });
+
   test("rejects missing category cells and an empty street table", () => {
     const local = makeValidData("local");
     const emptyStreetTable = {

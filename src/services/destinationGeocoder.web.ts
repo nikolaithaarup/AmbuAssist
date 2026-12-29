@@ -1,3 +1,4 @@
+import { isReviewBuild } from "../auth/reviewSession";
 import {
   DestinationGeocoderError,
   type DestinationGeocodedAddress,
@@ -55,6 +56,7 @@ export async function reverseGeocodeDestination(
   { latitude, longitude }: ReverseGeocodeCoordinates,
   fetcher: typeof fetch = fetch,
 ): Promise<DestinationGeocodedAddress[]> {
+  if (isReviewBuild) return [];
   let response: Response;
   try {
     response = await fetcher(DESTINATION_GEOCODER_ENDPOINT, {

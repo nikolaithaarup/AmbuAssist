@@ -24,7 +24,7 @@ export type AmbuAssistSession = {
   identity: PortalIdentity;
   entitlements: { [key: string]: ProductEntitlement | undefined };
   expiresAt: string;
-  assurance: "portal-session" | "legacy-native-profile" | "offline-cache";
+  assurance: "portal-session" | "legacy-native-profile" | "offline-cache" | "review";
 };
 
 export type SessionLookupResult =

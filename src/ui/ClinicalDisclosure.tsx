@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { useT } from "../i18n/useT";
+import { externalLink } from "./externalLink";
 import { Subtle, Title } from "./Ui";
 import { ToolSectionLabel } from "./ToolSurface";
 import { theme } from "./theme";
@@ -161,7 +162,7 @@ export function ClinicalDisclosure({
                     accessibilityRole={source.url ? "link" : undefined}
                     accessibilityLabel={source.subtitle ? `${source.title}. ${source.subtitle}` : source.title}
                     disabled={!source.url}
-                    onPress={async () => {
+                    {...externalLink(source.url, async () => {
                       if (!source.url) return;
                       try {
                         if (!(await Linking.canOpenURL(source.url))) throw new Error("unsupported");
@@ -169,7 +170,7 @@ export function ClinicalDisclosure({
                       } catch {
                         Alert.alert(t("clinical_disclosure_link_error"), source.url);
                       }
-                    }}
+                    })}
                     style={({ pressed }) => ({
                       minHeight: 48,
                       paddingVertical: 10,

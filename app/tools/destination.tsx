@@ -1,5 +1,5 @@
 import * as Location from "expo-location";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -10,9 +10,12 @@ import {
   View,
 } from "react-native";
 
+import { DESTINATION_CONTEXT, DESTINATION_COPIES, describeCopies, withPublicContext } from "../../src/data/regionalSources";
+import { isReviewBuild } from "../../src/auth/reviewSession";
+import { hasConflictingContact } from "../../src/features/destination/sourceReview";
 import { useT } from "../../src/i18n/useT";
 import { rankLocationSuggestions } from "../../src/domain/destination/locationSuggestions";
-import { resolveHospitalCode } from "../../src/domain/destination/resolution";
+import { resolveHospitalRoute, type DestinationResolution } from "../../src/domain/destination/resolution";
 import {
   parseHouseNumber,
   parseReverseGeocodedHouseNumber,
@@ -74,6 +77,7 @@ import type {
 } from "../../src/features/destination/types";
 
 import {
+  conflictsWithByenPostcode,
   hospitalLabel,
   norm,
   resolveStreetRoute,
@@ -85,6 +89,7 @@ import {
   getRegionalLocalitySuggestions,
   getConfidenceUx,
   matchManualLocation,
+  outsideVisitationScope,
   type ManualLocationMatch,
 } from "../../src/domain/destination/automaticRouting";
 import {
@@ -120,6 +125,7 @@ type LocationStatus =
   | "poor_accuracy"
   | "geocode_failed"
   | "not_found"
+  | "unverified_area"
   | "error";
 
 type GeocodeResolutionContext = {
@@ -132,12 +138,6 @@ type GeocodeResolutionContext = {
 const MANUAL_HOSPITAL_CODES: HospitalCode[] = [
   "AMH", "BBH", "FRH", "GEH", "GLO", "HEH", "HVH", "NOH", "RH",
 ];
-
-const VISITATION_BYEN_URL =
-  "https://drive.google.com/file/d/18gnYztqAw40PxuGuP5N_iEDmksYk-eIX/view?usp=sharing";
-
-const VISITATION_REGIONEN_URL =
-  "https://drive.google.com/file/d/1HS25c5EPt1oP3WbzT6jA99TMiprOgvVh/view?usp=sharing";
 
 const REGION_CATEGORY_LABEL_KEYS: Record<DestinationCategoryIntent, string> = {
   traumecenter: "dest_reg_traumecenter",
@@ -471,6 +471,10 @@ export default function DestinationTool() {
   const { isCompact } = useResponsiveLayout();
   const lang = settings.language === "da" ? "da" : "en";
 
+  const scopeWarning = lang === "da"
+    ? "Adressen kan ikke bekræftes i dækningsområdet. Følg den lokale visitationsvejledning."
+    : "This address could not be verified in the service area. Follow local referral guidance.";
+
   const [visitationData, setVisitationData] = useState<BackendVisitationData>(
     LOCAL_VISITATION_DATA,
   );
@@ -548,6 +552,7 @@ export default function DestinationTool() {
   const [loadedPhoneContext, setLoadedPhoneContext] = useState("");
   const [departmentChooserVisible, setDepartmentChooserVisible] = useState(false);
   const automaticGpsStartedRef = useRef(false);
+  const scrollRef = useRef<ScrollView>(null);
 
   const selectedGeographicCategory = area
     ? getCategoryForArea(regCat, area)
@@ -563,9 +568,6 @@ export default function DestinationTool() {
 
   const lastGeocodeAtRef = useRef(0);
   const geocodeBlockedUntilRef = useRef(0);
-  const geocodeInFlightRef = useRef<Promise<DestinationGeocodedAddress[]> | null>(
-    null,
-  );
 
   const GEOCODE_COOLDOWN_MS = 20_000;
   const GEOCODE_BLOCK_MS = 90_000;
@@ -665,10 +667,6 @@ export default function DestinationTool() {
     });
   };
 
-  const callHospitalNumber = async (phone: string) => {
-    await openPhoneNumber(phone).catch(() => false);
-  };
-
   const getReverseGeocodeSafely = async (lat: number, lon: number) => {
     const now = Date.now();
 
@@ -679,10 +677,6 @@ export default function DestinationTool() {
       throw new Error(
         `Adresseopslag er midlertidigt blokeret. Vent ca. ${secondsLeft} sekunder og prøv igen.`,
       );
-    }
-
-    if (geocodeInFlightRef.current) {
-      return geocodeInFlightRef.current;
     }
 
     if (now - lastGeocodeAtRef.current < GEOCODE_COOLDOWN_MS) {
@@ -696,7 +690,9 @@ export default function DestinationTool() {
 
     lastGeocodeAtRef.current = now;
 
-    const promise = reverseGeocodeDestination({
+    // detectLocation already serializes requests. Never reuse a pending
+    // reverse lookup after a timeout or manual edit at a different location.
+    return reverseGeocodeDestination({
       latitude: lat,
       longitude: lon,
     })
@@ -712,31 +708,26 @@ export default function DestinationTool() {
         }
 
         throw error;
-      })
-      .finally(() => {
-        geocodeInFlightRef.current = null;
       });
-
-    geocodeInFlightRef.current = promise;
-    return promise;
   };
 
   const streetOptions = useMemo(() => {
+    if (locationStatus === "unverified_area") return [];
     const all = uniqueStrings(
       STREET_SAMPLE.map((r) => getCanonicalStreetLabel(r.street)),
     ).sort((a, b) => a.localeCompare(b, "da"));
 
     return rankLocationSuggestions(all, streetQ);
-  }, [STREET_SAMPLE, streetQ]);
+  }, [STREET_SAMPLE, streetQ, locationStatus]);
 
   const kommuneOptions = useMemo(() => {
     const all = [...ALL_KOMMUNER].sort((a, b) => a.localeCompare(b, "da"));
 
     return [...new Set([
       ...getRegionalLocalitySuggestions(streetQ, all),
-      ...rankLocationSuggestions(all, streetQ),
+      ...(locationStatus === "unverified_area" ? [] : rankLocationSuggestions(all, streetQ)),
     ])];
-  }, [ALL_KOMMUNER, streetQ]);
+  }, [ALL_KOMMUNER, streetQ, locationStatus]);
 
   const manualLocationSections = useMemo<
     DropdownSection<ManualLocationOption>[]
@@ -867,8 +858,10 @@ export default function DestinationTool() {
     setBydel("");
     setStreetRouteNeedsHouseNumber(false);
     setStreetRouteNeedsSide(false);
-    setStreetRouteNeedsPostalCode(false);
+    const postcodeConflict = conflictsWithByenPostcode(postalCode);
+    setStreetRouteNeedsPostalCode(postcodeConflict);
     setLocationStatus("not_found");
+    if (postcodeConflict) setLocationMessage(postalCode?.length === 4 ? scopeWarning : "");
     setDiagnostics((current) => ({
       ...current,
       normalizedStreetKey: norm(street),
@@ -878,42 +871,39 @@ export default function DestinationTool() {
     return false;
   };
 
-  const automaticHospitalCode = useMemo<HospitalCode | null | undefined>(() => {
-    if (area === "byen") {
-      if (!bydel) return undefined;
+  const route = useMemo<DestinationResolution>(() => {
+    if (area === "byen" && bydel) {
       const mapped = getCategoryForArea(regCat, "byen");
-      if (!mapped.available) return null;
-      const code = resolveHospitalCode({
-        area: "byen",
-        bydel: bydel as Bydel,
-        category: mapped.category,
-        map: BYEN_MAP,
-      });
-      return !code || code === "UNKNOWN" ? null : code;
+      if (!mapped.available) return { status: "unavailable" };
+      return resolveHospitalRoute({ area, bydel, category: mapped.category, map: BYEN_MAP });
     }
 
-    if (area === "region") {
-      if (!kommune) return undefined;
+    if (area === "region" && kommune) {
       const mapped = getCategoryForArea(regCat, "region");
-      if (!mapped.available) return null;
-      const code = resolveHospitalCode({
-        area: "region",
-        kommune: kommune as Kommune,
-        category: mapped.category,
-        map: REGION_ALL_MAP,
-      });
-      return !code || code === "UNKNOWN" ? null : code;
+      return resolveHospitalRoute({ area, kommune, category: mapped.category, map: REGION_ALL_MAP });
     }
 
-    return undefined;
+    return { status: "unlocated" };
   }, [area, bydel, kommune, regCat, BYEN_MAP, REGION_ALL_MAP]);
 
+  const automaticHospitalCode = route.status === "resolved" ? route.code : null;
+  const siteUnconfirmed = route.status === "verification_required";
   const categoryUnavailable =
-    !manualHospitalCode &&
-    !requiresAddressConfirmation &&
-    automaticHospitalCode === null;
+    !manualHospitalCode && !requiresAddressConfirmation && route.status === "unavailable";
+
+  useEffect(() => {
+    if (!siteUnconfirmed) return;
+    setManualHospitalCode("");
+    setManualHospitalOpen(false);
+    setManualHospitalSectionVisible(false);
+    setPhoneDropdownOpen(false);
+    if (!requiresAddressConfirmation) scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [siteUnconfirmed, requiresAddressConfirmation]);
 
   const resolvedHospital = useMemo<ResolvedHospital | null>(() => {
+    // A previous manual choice cannot override an unresolved site. Block on
+    // this render, before deriving a label, querying contacts or running effects.
+    if (siteUnconfirmed) return null;
     if (manualHospitalCode) {
       return {
         code: manualHospitalCode,
@@ -955,6 +945,7 @@ export default function DestinationTool() {
     houseNumberQ,
     postalCodeQ,
     automaticHospitalCode,
+    siteUnconfirmed,
     t,
     manualHospitalCode,
     requiresAddressConfirmation,
@@ -1019,6 +1010,18 @@ export default function DestinationTool() {
     if (phoneContextPending || loadingHospitalPhones || !requestedPhoneContext) return null;
     return hospitalPhones.find((item) => item.id === selectedPhoneId) ?? null;
   }, [hospitalPhones, selectedPhoneId, phoneContextPending, loadingHospitalPhones, requestedPhoneContext]);
+
+  // An old press callback must not dial after a route or contact changes.
+  const currentContact = useRef<HospitalPhoneNumber | null>(null);
+  useLayoutEffect(() => {
+    currentContact.current = selectedHospitalPhone;
+    return () => { currentContact.current = null; };
+  }, [selectedHospitalPhone]);
+
+  const callHospitalNumber = async (contact: HospitalPhoneNumber) => {
+    if (isReviewBuild || currentContact.current !== contact || hasConflictingContact(contact)) return;
+    await openPhoneNumber(contact.phone).catch(() => false);
+  };
 
   const phoneOptions = useMemo(() => {
     return hospitalPhones.map((item) => item.id);
@@ -1130,11 +1133,23 @@ export default function DestinationTool() {
     setDetectedArea(null);
     setRequiresAddressConfirmation(false);
     resetStreetRouteState();
-    setLocationStatus("initial");
-    setLocationMessage("");
+    setLocationStatus(match.unverifiedArea ? "unverified_area" : "initial");
+    setLocationMessage(match.confirmMunicipality
+      ? lang === "da"
+        ? "Postnummeret kan ikke bekræfte kommunen. Vælg kun en kommune, hvis du har kontrolleret den."
+        : "The postcode cannot confirm the municipality. Only choose a municipality you have verified."
+      : match.unverifiedArea ? scopeWarning : "");
+  };
+
+  const cancelPendingGps = () => {
+    // A previous GPS fix must never replace a newer manual selection.
+    locationRequestRef.current += 1;
+    locationInFlightRef.current = false;
+    setDetectingLocation(false);
   };
 
   const handleStreetChange = (text: string) => {
+    cancelPendingGps();
     setGpsStreetNeedsDetails(false);
     setPendingAddressCandidates([]);
     pendingGeocodeContextRef.current = null;
@@ -1151,7 +1166,10 @@ export default function DestinationTool() {
       STREET_ALIASES,
     );
     applyManualLocationMatch(match, text);
-    if (match.area !== "unresolved") setStreetOpen(false);
+    if (match.area !== "unresolved" || (match.unverifiedArea &&
+        !getRegionalLocalitySuggestions(text, ALL_KOMMUNER).length)) {
+      setStreetOpen(false);
+    }
   };
 
   const applyGeocodedAddress = (
@@ -1224,6 +1242,7 @@ export default function DestinationTool() {
         subregion,
         region,
         municipalityCode: first.municipalityCode,
+        isoCountryCode: first.isoCountryCode,
       },
       STREET_SAMPLE,
       STREET_ALIASES,
@@ -1420,12 +1439,17 @@ export default function DestinationTool() {
   };
 
   const detectLocation = async () => {
-    if (locationInFlightRef.current) return;
+    if (isReviewBuild || locationInFlightRef.current) return;
     locationInFlightRef.current = true;
     const requestId = ++locationRequestRef.current;
 
     try {
       setDetectingLocation(true);
+      setSelectedStreet("");
+      setStreetQ("");
+      setHouseNumberQ("");
+      setPostalCodeQ("");
+      resetStreetRouteState();
       setArea(null);
       setBydel("");
       setKommune("");
@@ -1475,6 +1499,7 @@ export default function DestinationTool() {
         }
       }
 
+      if (requestId !== locationRequestRef.current) return;
       setLocationStatus("locating");
       const locationStartedAt = Date.now();
       let pos: Location.LocationObject | null = null;
@@ -1486,9 +1511,11 @@ export default function DestinationTool() {
           const candidate = await withTimeout(
             Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
           );
+          if (requestId !== locationRequestRef.current) return;
           pos = candidate;
           if (isAccurateEnough(candidate)) break;
         } catch (error) {
+          if (requestId !== locationRequestRef.current) return;
           timedOut = String((error as Error)?.message).includes("LOCATION_TIMEOUT");
         }
       }
@@ -1498,6 +1525,7 @@ export default function DestinationTool() {
           maxAge: LOCATION_POLICY.maximumCachedAgeMs,
           requiredAccuracy: LOCATION_POLICY.maximumAccuracyMeters,
         });
+        if (requestId !== locationRequestRef.current) return;
         if (cached && isAcceptableCachedLocation(cached)) {
           pos = cached;
           locationSource = "cached";
@@ -1568,6 +1596,13 @@ export default function DestinationTool() {
         return;
       }
 
+      // The GPS uncertainty area may straddle a boundary. Do not silently drop
+      // an unsupported candidate and offer only the nearby covered address.
+      if (geocoded.some(outsideVisitationScope)) {
+        setLocationStatus("not_found");
+        setLocationMessage(scopeWarning);
+        return;
+      }
       if (Platform.OS === "web") {
         const context: GeocodeResolutionContext = {
           accuracy,
@@ -1643,7 +1678,8 @@ export default function DestinationTool() {
           district,
           subregion,
           region,
-        municipalityCode: first.municipalityCode,
+          municipalityCode: first.municipalityCode,
+          isoCountryCode: first.isoCountryCode,
         },
         STREET_SAMPLE,
         STREET_ALIASES,
@@ -1869,8 +1905,8 @@ export default function DestinationTool() {
     } finally {
       if (locationMountedRef.current && requestId === locationRequestRef.current) {
         setDetectingLocation(false);
+        locationInFlightRef.current = false;
       }
-      locationInFlightRef.current = false;
     }
   };
 
@@ -1906,7 +1942,7 @@ export default function DestinationTool() {
   };
 
   useEffect(() => {
-    if (automaticGpsStartedRef.current) return;
+    if (isReviewBuild || automaticGpsStartedRef.current) return;
     automaticGpsStartedRef.current = true;
     void detectLocation();
     // One automatic lookup per mounted screen, not per state update.
@@ -1921,53 +1957,11 @@ export default function DestinationTool() {
   const showNeurokirNote = area === "region" && regCat === "neurokirurgi";
   const neurokirNote = t("dest_region_neurokir_note" as any);
 
-  const fallbackSources = [
-    {
-      id: "dest-fallback-1",
-      title:
-        lang === "da"
-          ? "Visitationsoversigt – Byen"
-          : "Destination overview – Byen",
-      subtitle:
-        lang === "da"
-          ? "Kildegrundlag for visitation i København/Byen. Gældende detaljer, version og revisionsoplysninger fremgår af kildedokumentet."
-          : "Source basis for destination guidance in Copenhagen/Byen. Current details, version, and revision information are shown in the source document.",
-      url: VISITATION_BYEN_URL,
-    },
-    {
-      id: "dest-fallback-2",
-      title:
-        lang === "da"
-          ? "Visitationsoversigt – Regionen"
-          : "Destination overview – Regionen",
-      subtitle:
-        lang === "da"
-          ? "Kildegrundlag for visitation i regionen uden for Byen. Gældende detaljer, version og revisionsoplysninger fremgår af kildedokumentet."
-          : "Source basis for destination guidance in the wider region outside Byen. Current details, version, and revision information are shown in the source document.",
-      url: VISITATION_REGIONEN_URL,
-    },
-    {
-      id: "dest-fallback-3",
-      title:
-        lang === "da"
-          ? "Klinisk verifikation kræves"
-          : "Clinical verification required",
-      subtitle:
-        lang === "da"
-          ? "Resultater i dette værktøj er vejledende og skal altid verificeres mod gældende officielle visitationsretningslinjer, lokale instrukser og klinisk vurdering."
-          : "Results in this tool are advisory and must always be verified against current official destination guidance, local instructions, and clinical judgement.",
-    },
-  ];
-
-  const renderedSources =
-    reference?.sources && reference.sources.length > 0
-      ? reference.sources.map((source) => ({
-          id: source.id,
-          title: source.title[lang],
-          subtitle: source.subtitle[lang],
-          url: (source as any).url?.[lang] ?? (source as any).url ?? undefined,
-        }))
-      : fallbackSources;
+  const renderedSources = withPublicContext(
+    lang,
+    DESTINATION_CONTEXT,
+    describeCopies(lang, DESTINATION_COPIES, reference?.sources),
+  );
 
   return (
     <Background>
@@ -1976,12 +1970,13 @@ export default function DestinationTool() {
           title={t("dest_title")}
           subtitle={
             lang === "da"
-              ? "Hospital, visitation og opkald samlet ét sted."
-              : "Hospital, department and calling in one place."
+              ? "Kun adresser i Region Hovedstadens hidtidige område. Resten af Region Østdanmark er ikke dækket."
+              : "Only the former Region Hovedstaden area is covered. The rest of Region Østdanmark is outside the service area."
           }
         />
 
         <ScrollView
+          ref={scrollRef}
           style={{ flex: 1, minWidth: 0 }}
           contentContainerStyle={{
             width: "100%",
@@ -1991,7 +1986,33 @@ export default function DestinationTool() {
           }}
           keyboardShouldPersistTaps="handled"
         >
-          {!resolvedHospital && !requiresAddressConfirmation && (
+          {isReviewBuild && (
+            <Text testID="destination-review-location-note" style={{ color: theme.colors.warn, fontWeight: "700", fontSize: 14, lineHeight: 20 }}>
+              {lang === "da"
+                ? "Brug kun testadresser. GPS og opkald er slået fra."
+                : "Use test addresses only. GPS and calls are disabled."}
+            </Text>
+          )}
+
+          {siteUnconfirmed && !requiresAddressConfirmation && (
+            <ToolSurface tone="warning" style={{ gap: 6 }}>
+              <View testID="destination-source-warning" accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ gap: 6 }}>
+                <Text style={{ color: theme.colors.warn, fontWeight: "900", fontSize: 18, lineHeight: 24 }}>
+                  {lang === "da" ? "Modtagested ikke bekræftet" : "Receiving site unconfirmed"}
+                </Text>
+                <Text style={{ color: theme.colors.text, fontSize: 15, fontWeight: "700" }}>
+                  {selectedCategoryLabel}
+                </Text>
+                <Text style={{ color: theme.colors.text, fontSize: 14, lineHeight: 20 }}>
+                  {lang === "da"
+                    ? "Kilderne angiver forskellige hospitalskoder. Forslag og opkald er spærret. Afklar det fysiske modtagested i den gældende, godkendte lokale instruks."
+                    : "Sources list different hospital codes. Suggestions and calls are blocked. Check the physical receiving site in the current approved local instruction."}
+                </Text>
+              </View>
+            </ToolSurface>
+          )}
+
+          {!siteUnconfirmed && !resolvedHospital && !requiresAddressConfirmation && !isReviewBuild && (
             <View testID="destination-awaiting-result" style={{ paddingVertical: 10, gap: 4 }}>
               <Text style={{ color: theme.colors.text, fontWeight: "800", fontSize: 17 }}>
                 {detectingLocation || locationStatus === "initial"
@@ -2061,14 +2082,29 @@ export default function DestinationTool() {
                         : getPhoneDisplayName(selectedHospitalPhone)}
                     </Text>
                   )}
-                  <View testID="destination-phone-call">
-                    <ToolActionButton
-                      compact
-                      tone="call"
-                      label={lang === "da" ? "Ring op" : "Call"}
-                      onPress={() => callHospitalNumber(selectedHospitalPhone.phone)}
-                    />
-                  </View>
+                  {hasConflictingContact(selectedHospitalPhone) ? (
+                    <Text
+                      testID="destination-contact-conflict"
+                      accessibilityRole="alert"
+                      style={{ color: theme.colors.text, fontSize: 14, lineHeight: 20, fontWeight: "700" }}
+                    >
+                      {lang === "da"
+                        ? "Nummeret er også angivet til psykiatrisk akutmodtagelse. Find N10A i den gældende lokale kontaktliste."
+                        : "This number is also listed for psychiatric emergency care. Check N10A in the current local directory."}
+                    </Text>
+                  ) : (
+                    <View testID="destination-phone-call">
+                      <ToolActionButton
+                        compact
+                        tone="call"
+                        label={isReviewBuild
+                          ? lang === "da" ? "Opkald deaktiveret i test" : "Calls disabled in test mode"
+                          : lang === "da" ? "Ring op" : "Call"}
+                        disabled={isReviewBuild}
+                        onPress={() => callHospitalNumber(selectedHospitalPhone)}
+                      />
+                    </View>
+                  )}
                 </View>
               ) : (
                 <Text style={{ color: theme.colors.mutedText, fontSize: 13 }}>
@@ -2160,7 +2196,7 @@ export default function DestinationTool() {
                   {lang === "da" ? "Skift" : "Change"}
                 </Text>
               </Pressable>
-              <View testID="destination-primary-gps">
+              {!isReviewBuild && <View testID="destination-primary-gps">
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={lang === "da" ? "Opdater GPS" : "Refresh GPS"}
@@ -2172,7 +2208,7 @@ export default function DestinationTool() {
                     {lang === "da" ? "Opdater GPS" : "Refresh GPS"}
                   </Text>
                 </Pressable>
-              </View>
+              </View>}
             </View>
 
             {categoryUnavailable && (
@@ -2383,6 +2419,7 @@ export default function DestinationTool() {
                   <View style={{ gap: 6 }}>
                     <Label>{lang === "da" ? "Husnummer" : "House number"}</Label>
                     <Input
+                      accessibilityLabel={lang === "da" ? "Husnummer" : "House number"}
                       value={houseNumberQ}
                       onChangeText={value => setHouseNumberQ(value.replace(/[^0-9a-zæøå]/giu, "").slice(0, 5))}
                       placeholder="Fx 13A"
@@ -2410,6 +2447,7 @@ export default function DestinationTool() {
                   <View style={{ gap: 6 }}>
                     <Label>{lang === "da" ? "Postnummer" : "Postcode"}</Label>
                     <Input
+                      accessibilityLabel={lang === "da" ? "Postnummer" : "Postal code"}
                       value={postalCodeQ}
                       onChangeText={value => {
                         const postcode = value.replace(/\D/g, "").slice(0, 4);
@@ -2462,7 +2500,7 @@ export default function DestinationTool() {
               </View>
             </MotionPresence>
 
-            {!detectingLocation &&
+            {!isReviewBuild && !detectingLocation &&
               [
                 "permission_denied",
                 "services_disabled",
@@ -2533,12 +2571,14 @@ export default function DestinationTool() {
             <View style={{ gap: 12, paddingVertical: 8 }}>
               <View style={{ gap: 5 }}>
                 <Title style={{ fontSize: 20 }}>
-                  {lang === "da" ? "Patientens placering" : "Patient location"}
+                  {isReviewBuild
+                    ? lang === "da" ? "Testadresse" : "Test address"
+                    : lang === "da" ? "Patientens placering" : "Patient location"}
                 </Title>
                 <Subtle>
                   {lang === "da"
-                    ? "Skriv en adresse i København eller en kommune i regionen."
-                    : "Enter a Copenhagen address or a municipality in the region."}
+                    ? "Skriv en adresse i København eller vælg en kommune fra listen."
+                    : "Enter a Copenhagen address or choose a municipality from the list."}
                 </Subtle>
               </View>
 
@@ -2570,6 +2610,7 @@ export default function DestinationTool() {
                 options={[]}
                 sections={manualLocationSections}
                 onSelect={(option) => {
+                  cancelPendingGps();
                   const separator = option.indexOf(":");
                   const kind = option.slice(0, separator);
                   const value = option.slice(separator + 1);
@@ -2636,6 +2677,7 @@ export default function DestinationTool() {
                   <View style={{ gap: 8 }}>
                     <Label>{lang === "da" ? "Husnummer" : "House number"}</Label>
                     <Input
+                      accessibilityLabel={lang === "da" ? "Husnummer" : "House number"}
                       value={houseNumberQ}
                       onChangeText={(value) => {
                         const displayed = value
@@ -2670,6 +2712,7 @@ export default function DestinationTool() {
                   <View style={{ gap: 8 }}>
                     <Label>{lang === "da" ? "Postnummer" : "Postal code"}</Label>
                     <Input
+                      accessibilityLabel={lang === "da" ? "Postnummer" : "Postal code"}
                       value={postalCodeQ}
                       onChangeText={(value) => {
                         const digits = value.replace(/\D/g, "").slice(0, 4);
@@ -2704,7 +2747,7 @@ export default function DestinationTool() {
             testID="destination-secondary-column"
             style={{ width: "100%", minWidth: 0, gap: 12 }}
           >
-          <View style={{ gap: 5, paddingVertical: 4 }}>
+          {!siteUnconfirmed && <View style={{ gap: 5, paddingVertical: 4 }}>
             <Pressable
               testID="destination-manual-hospital-toggle"
               accessibilityRole="button"
@@ -2749,6 +2792,7 @@ export default function DestinationTool() {
                   }}
                   options={MANUAL_HOSPITAL_CODES}
                   onSelect={(value) => {
+                    cancelPendingGps();
                     setManualHospitalCode(value);
                     setManualHospitalOpen(false);
                   }}
@@ -2793,7 +2837,7 @@ export default function DestinationTool() {
                 )}
               </View>
             </MotionPresence>
-          </View>
+          </View>}
 
           {__DEV__ && Object.keys(diagnostics).length > 0 && (
             <CollapsibleCard
@@ -2818,8 +2862,8 @@ export default function DestinationTool() {
           </View>
 
           <ClinicalDisclosure
-            disclaimer={reference?.disclaimer[lang] ?? t("dest_page_disclaimer")}
-            sourcesIntro={reference?.sourcesSub[lang] ?? t("dest_sources_sub")}
+            disclaimer={reference?.disclaimer[lang] || t("dest_page_disclaimer")}
+            sourcesIntro={reference?.sourcesSub[lang] || t("dest_sources_sub")}
             sources={renderedSources}
           />
         </ScrollView>

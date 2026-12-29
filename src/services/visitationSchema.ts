@@ -184,7 +184,8 @@ export type VisitationUpdate = {
  * A structurally valid but partial snapshot must not silently erase the
  * reviewed bundled matrix. Require every baseline geography/category cell;
  * explicit UNKNOWN remains a valid, intentional value. Do not mix individual
- * cells from different publication versions.
+ * cells from different publication versions. The existing Region H namespace
+ * must not introduce additional geographies into the manual selector.
  */
 export function hasVisitationCoverage(
   data: BackendVisitationData,
@@ -193,14 +194,16 @@ export function hasVisitationCoverage(
   const covers = (
     candidate: Record<string, Partial<Record<string, HospitalCode>> | undefined>,
     required: Record<string, Partial<Record<string, HospitalCode>> | undefined>,
-  ) => Object.entries(required).every(([geography, cells]) =>
-    Object.keys(cells ?? {}).every((category) =>
-      candidate[geography]?.[category] !== undefined,
-    ),
-  );
+  ) => Object.keys(candidate).length === Object.keys(required).length &&
+    Object.entries(required).every(([geography, cells]) =>
+      Object.prototype.hasOwnProperty.call(candidate, geography) &&
+      Object.keys(cells ?? {}).every((category) =>
+        candidate[geography]?.[category] !== undefined,
+      ),
+    );
   return covers(data.byen.map, baseline.byen.map) &&
     covers(data.region.map, baseline.region.map) &&
-    (baseline.byen.streetSample.length === 0 || data.byen.streetSample.length > 0);
+    coversStreetTable(data.byen, baseline.byen);
 }
 
 // These are the exact old rules from the shipped dataset and Portal bootstrap.
@@ -231,6 +234,45 @@ function sameStreetRules(left: StreetSampleRow[], right: StreetSampleRow[]): boo
   const signatures = new Set(left.map(streetRuleSignature));
   const required = new Set(right.map(streetRuleSignature));
   return signatures.size === required.size && [...required].every((rule) => signatures.has(rule));
+}
+
+// A single valid street is not a complete publication. Reject missing streets,
+// truncated splits and dangling aliases, while allowing reassigned destinations
+// and the exact older representations repaired below. Keep the stored data raw.
+function coversStreetTable(
+  candidate: BackendVisitationData["byen"],
+  baseline: BackendVisitationData["byen"],
+): boolean {
+  const groupRules = (rows: StreetSampleRow[]) => {
+    const groups = new Map<string, StreetSampleRow[]>();
+    for (const row of rows) {
+      const key = norm(row.street);
+      const group = groups.get(key);
+      if (group) group.push(row);
+      else groups.set(key, [row]);
+    }
+    return groups;
+  };
+  // Only split streets need canonical signatures. Avoid repeated district
+  // normalization for the thousands of single-row entries during startup.
+  const distinctCount = (rows: StreetSampleRow[]) =>
+    rows.length > 1 ? new Set(rows.map(streetRuleSignature)).size : rows.length;
+  const actual = groupRules(candidate.streetSample);
+  for (const [street, expected] of groupRules(baseline.streetSample)) {
+    if (distinctCount(actual.get(street) ?? []) >= distinctCount(expected)) continue;
+    const legacy = LEGACY_STREET_RULES.find((group) => norm(group[0].street) === street);
+    if (!legacy) return false;
+    const keys = new Set(legacy.map((row) => norm(row.street)));
+    if (!sameStreetRules([...keys].flatMap((key) => actual.get(key) ?? []), legacy)) {
+      return false;
+    }
+  }
+
+  // Legacy snapshots can omit the entire alias field. The reader already uses
+  // the bundled aliases in that case, so validate those targets too.
+  const aliases = candidate.aliases ?? baseline.aliases ?? {};
+  return Object.values(aliases).every((target) => actual.has(target)) &&
+    Object.entries(baseline.aliases ?? {}).every(([alias, target]) => aliases[alias] === target);
 }
 
 /** Repair only known legacy rules. Never discard an otherwise valid published

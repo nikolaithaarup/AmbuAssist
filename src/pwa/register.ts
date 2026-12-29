@@ -1,4 +1,6 @@
+import { isReviewBuild } from "../auth/reviewSession";
 if (
+  !isReviewBuild &&
   typeof window !== "undefined" &&
   "serviceWorker" in navigator &&
   window.location.protocol === "https:"

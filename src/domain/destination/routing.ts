@@ -52,6 +52,14 @@ export type StreetRouteResult =
     }
   | { status: "needs_side" | "needs_house_number" | "needs_postal_code" | "still_ambiguous" | "not_found"; message: string };
 
+// A rejection guard only. Central Copenhagen and Frederiksberg include
+// street-specific 1xxx postcodes (e.g. 1621, 1799). Outside those, use the
+// existing Byen postcode evidence. Never infer a municipality from a postcode.
+export function conflictsWithByenPostcode(postcode?: string): boolean {
+  const code = String(postcode ?? "").trim();
+  return !!code && !/^1\d{3}$/u.test(code) && !mapByenGeocodeToOfficialBydel({ postcode: code });
+}
+
 export function resolveStreetRoute(
   rows: RawStreetRow[],
   street: string,
@@ -60,6 +68,9 @@ export function resolveStreetRoute(
   postalCode?: string,
   aliases: StreetAliasMap = {},
 ): StreetRouteResult {
+  if (conflictsWithByenPostcode(postalCode)) {
+    return { status: "not_found", message: "Postal code is outside the Byen lookup." };
+  }
   const canonicalKey = getStreetLookupKey(rows, street, aliases);
   const matches = rows.filter((row) => norm(row.street) === canonicalKey);
   if (matches.length === 0) {
@@ -520,9 +531,8 @@ export function mapRegionCityToKommune(
   city?: string,
   subregion?: string,
 ): Kommune | "" {
-  const c = norm(city);
-  const s = norm(subregion);
-  const text = `${c} ${s}`;
+  // A substring such as "Valby" in "Store Valby" is not municipality evidence.
+  const text = [city, subregion].map((value) => norm(value).replace(/ kommune$/u, ""));
 
   // -------- NORD --------
   if (text.includes("allerød") || text.includes("alleroed")) return "Allerød";
@@ -576,6 +586,10 @@ export function mapRegionCityToKommune(
 
   if (
     text.includes("lyngby") ||
+    text.includes("lyngby-taarbæk") ||
+    text.includes("kongens lyngby") ||
+    text.includes("kgs. lyngby") ||
+    text.includes("kgs lyngby") ||
     text.includes("taarbæk") ||
     text.includes("taarbaek") ||
     text.includes("tårbæk") ||

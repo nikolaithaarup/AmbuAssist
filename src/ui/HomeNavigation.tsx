@@ -5,6 +5,12 @@ import { theme } from "./theme";
 import { useReducedMotionPreference } from "./motion";
 
 const shapes = {
+  tag: [[[3,3],[13,3],[22,12],[12,22],[3,13],[3,3]],[[7,8],[8,7],[9,8],[8,9],[7,8]]],
+  thumb: [[[2,10],[6,10],[6,21],[2,21],[2,10]],[[6,10],[10,4],[12,2],[14,3],[14,6],[12,10],[20,10],[22,12],[20,20],[18,21],[6,21]]],
+  search: [[[18,18],[22,22]],[[11,3],[15,4],[18,7],[19,11],[18,15],[15,18],[11,19],[7,18],[4,15],[3,11],[4,7],[7,4],[11,3]]],
+  near: [[[3,11],[21,3],[13,21],[11,13],[3,11]]],
+  down: [[[6,9],[12,15],[18,9]]],
+  up: [[[6,15],[12,9],[18,15]]],
   home: [[[3,11],[12,3],[21,11]],[[5,10],[5,21],[10,21],[10,14],[14,14],[14,21],[19,21],[19,10]]],
   star: [[[12,2],[15,9],[22,9],[17,14],[19,22],[12,17],[5,22],[7,14],[2,9],[9,9],[12,2]]],
   settings: [[[4,6],[20,6]],[[4,12],[20,12]],[[4,18],[20,18]],[[8,3],[8,9]],[[16,9],[16,15]],[[10,15],[10,21]]],
@@ -32,6 +38,7 @@ export function iconForTool(path:string):HomeIconName {
   if(path.endsWith("/trombolysis"))return "drop";
   if(path.includes("/bloodgas"))return "vial";
   if(path.endsWith("/support-numbers"))return "phone";
+  if(path.endsWith("/crew-perks") || path.endsWith("/crew-perk"))return "tag";
   if(path.endsWith("/exams"))return "clipboard";
   return "grid";
 }

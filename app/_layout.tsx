@@ -1,4 +1,6 @@
+import { isReviewBuild } from "../src/auth/reviewSession";
 // app/_layout.tsx
+import { isDemo } from "../src/features/perks/mode";
 import { Stack, usePathname } from "expo-router";
 import { useEffect } from "react";
 import { Animated, Platform, View } from "react-native";
@@ -36,6 +38,7 @@ function AppStack() {
       }}
     >
       <Stack.Screen name="index" />
+      <Stack.Protected guard={false}><Stack.Screen name="crew-demo" /></Stack.Protected>
       <Stack.Protected guard={authorized}>
         <Stack.Screen name="home" />
         <Stack.Screen name="tools" />
@@ -74,11 +77,22 @@ function AppStack() {
 }
 
 export default function RootLayout() {
+  const pathname = usePathname();
+  if (isDemo && Platform.OS === "web" && pathname === "/crew-demo") {
+    return <Stack screenOptions={{ headerShown: false, animation: "none" }}>
+      <Stack.Screen name="crew-demo" />
+      <Stack.Protected guard={false}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="home" />
+        <Stack.Screen name="tools" />
+      </Stack.Protected>
+    </Stack>;
+  }
   return (
     <AuthProvider>
       <SettingsProvider>
         <FavouritesProvider>
-          <PwaUpdateManager />
+          {!isReviewBuild && <PwaUpdateManager />}
           <StatusBar style="light" translucent backgroundColor="transparent" />
           <AppStack />
         </FavouritesProvider>

@@ -21,8 +21,8 @@ const reportingGuidance = "https://www.ast.dk/er-du-bekymret-for-et-barn-eller-e
 const municipality = "https://www.borger.dk/familie-og-boern/udsatte-boern-og-unge/boern-i-mistrivsel";
 
 const sepura = { label: "Sepura SC21", url: "https://fccid.io/XX6SC2124W/User-Manual/MOD-17-2158-User-Guide-SC21-Series-v7-0-5322595" };
-const firstAmbulance = { label: "SINE-håndbogen · Første ambulance, s. 45–46", url: "https://sikkerhedsnet.dk/-/media/mediefiler/sikkerhedsnet/dokumenter/undervisning/hndbog-i-sine-20-web.pdf#page=45" };
-const radioExercises = { label: "CFB · SINE-radioøvelser, øvelse 11", url: "https://sikkerhedsnet.dk/-/media/mediefiler/sikkerhedsnet/dokumenter/undervisning/oevelseskatalog-sundhedsberedskab.pdf#page=8" };
+const firstAmbulance = { label: "SINE-håndbogen · Første ambulance, s. 45–46", url: "https://sikkerhedsnet.dk/media/j42neboc/hndbog-i-sine-20-web.pdf#page=45" };
+const radioExercises = { label: "CFB · SINE-radioøvelser, øvelse 11", url: "https://sikkerhedsnet.dk/media/lcgbnvik/oevelseskatalog-sundhedsberedskab-a.pdf#page=8" };
 const escort = { label: "Politieskorte · SINE", url: "https://sikkerhedsnet.dk/media/owwlqeqh/netskitse-sund-ambulance-med-politieskorte.pdf" };
 
 const radioDa: FieldReference = {

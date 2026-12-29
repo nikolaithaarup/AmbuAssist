@@ -5,6 +5,8 @@ import {
   View,
 } from "react-native";
 
+import { CONTACT_CONTEXT, withPublicContext } from "../../src/data/regionalSources";
+import { TROMBOLYSIS_CONTEXT } from "../../src/data/trombolysisSources";
 import { SUPPORT_NUMBERS_FALLBACK } from "../../src/data/supportNumbersFallback";
 import { useT } from "../../src/i18n/useT";
 import { openPhoneNumber } from "../../src/services/phoneAction";
@@ -63,14 +65,13 @@ export default function SupportNumbersPage() {
 
         if (!active) return;
 
-        if (backendNumbers.length > 0) {
-          setNumbers(
-            backendNumbers.map((item) => ({
-              ...item,
-              phone: normalizePhone(item.phone),
-            })),
-          );
-        }
+        // An explicitly disabled directory is a valid, empty result.
+        setNumbers(
+          backendNumbers.map((item) => ({
+            ...item,
+            phone: normalizePhone(item.phone),
+          })),
+        );
       } catch (error) {
         console.error("Error refreshing support numbers:", error);
       } finally {
@@ -114,45 +115,16 @@ export default function SupportNumbersPage() {
     await openPhoneNumber(phone).catch(() => false);
   };
 
-  const fallbackSources = [
-    {
-      id: "support-fallback-1",
-      title:
-        lang === "da"
-          ? "Lokale operative kontaktlister"
-          : "Local operational contact lists",
-      subtitle:
-        lang === "da"
-          ? "Telefonnumre skal altid verificeres mod gældende lokale instrukser og officielle kontaktlister."
-          : "Phone numbers must always be verified against current local procedures and official contact lists.",
-    },
-    {
-      id: "support-fallback-2",
-      title:
-        lang === "da"
-          ? "Klinisk og operativ verifikation kræves"
-          : "Clinical and operational verification required",
-      subtitle:
-        lang === "da"
-          ? "Numre i dette værktøj er vejledende hjælpemidler og skal bruges sammen med gældende retningslinjer og lokal praksis."
-          : "Numbers in this tool are advisory aids and must be used together with current guidance and local practice.",
-    },
-  ];
-
-  const renderedSources: Array<{
-    id: string;
-    title: string;
-    subtitle: string;
-    url?: string;
-  }> =
-    reference?.sources && reference.sources.length > 0
-      ? reference.sources.map((source) => ({
-          id: source.id,
-          title: source.title[lang],
-          subtitle: source.subtitle[lang],
-          url: (source as any).url?.[lang] ?? (source as any).url ?? undefined,
-        }))
-      : fallbackSources;
+  const renderedSources = withPublicContext(
+    lang,
+    [...CONTACT_CONTEXT, ...TROMBOLYSIS_CONTEXT.filter((source) => source.id === "nnbv-paediatric-stroke")],
+    (reference?.sources ?? []).map((source) => ({
+      id: source.id,
+      title: source.title[lang],
+      subtitle: source.subtitle[lang],
+      url: source.url?.[lang],
+    })),
+  );
 
   return (
     <Background>
@@ -227,10 +199,12 @@ export default function SupportNumbersPage() {
           </ToolSurface>
 
           <ClinicalDisclosure
-            disclaimer={reference?.disclaimer[lang] ??
-              "Numrene i dette værktøj er vejledende og skal altid verificeres mod gældende lokale instrukser, officielle kontaktlister og klinisk/operativ vurdering."}
-            sourcesIntro={reference?.sourcesSub[lang] ??
-              "Kilder og lokale kontaktgrundlag for supportnumre."}
+            disclaimer={reference?.disclaimer[lang] || (lang === "da"
+              ? "Kontrollér numrene i den gældende lokale kontaktliste før opkald."
+              : "Check numbers against the current local contact list before calling.")}
+            sourcesIntro={reference?.sourcesSub[lang] || (lang === "da"
+              ? "De offentlige kilder dækker udvalgte kontakter. Interne numre kræver lokal bekræftelse."
+              : "Public sources cover selected contacts. Internal numbers need local confirmation.")}
             sources={renderedSources}
           />
         </ScrollView>

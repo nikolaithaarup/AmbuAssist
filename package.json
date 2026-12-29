@@ -13,6 +13,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
+    "perks:update": "node --import tsx scripts/updateCrewPerks.ts",
+    "perks:feedback-manifest": "node --import tsx scripts/crewPerksFeedbackManifest.ts",
     "visitation:generate": "tsx scripts/generateVisitationData.ts",
     "visitation:verify": "jest src/features/destination/data/visitationLedgerIntegrity.test.ts --runInBand",
     "visitation:export-admin": "tsx scripts/exportVisitationAdminBootstrap.ts",

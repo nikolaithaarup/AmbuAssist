@@ -1,4 +1,6 @@
+import { isReviewBuild } from "../auth/reviewSession";
 export async function openPhoneNumber(phone: string): Promise<boolean> {
+  if (isReviewBuild) return false;
   if (typeof window === "undefined" || typeof navigator === "undefined") {
     return false;
   }

@@ -1,0 +1,80 @@
+import { mergePerks, withdrawPerk } from "./updateCrewPerks";
+import { assignFeedbackRevision } from "./crewPerksFeedbackManifest";
+import { readPublished } from "../src/features/perks/directory";
+
+const branch = {
+  id: "north",
+  area: "rh",
+  address: "Testgade 2",
+  status: "confirmed",
+  listingApproved: true,
+  verified: true,
+  approved: true,
+  offer: "Kaffe",
+  scope: "Sort kaffe",
+  purchase: "I butikken",
+  instructions: "Vis ID",
+};
+const shop = { id: "a", name: "Teststed", categories: ["coffee"], branches: [branch] };
+const sibling = { ...branch, id: "south", instructions: "Kom i uniform" };
+const other = { ...shop, id: "b", name: "Teststed B", branches: [{ ...branch, id: "b-1" }] };
+const current = [{ ...shop, branches: [branch, sibling] }, other];
+const changes = (...upserts: unknown[]) => ({ format: "ambuassist-perks-updates-v1", upserts });
+const patch = (fields: object) => changes({ ...shop, branches: [{ ...branch, ...fields }] });
+const today = "2028-04-04";
+
+test("partial corrections preserve every other branch, business, and stable ID", () => {
+  const update = patch({ offer: "Te" });
+  const result = mergePerks(current, update, today);
+  expect(result).toEqual([{ ...shop, branches: [assignFeedbackRevision({ ...branch, offer: "Te" } as Parameters<typeof assignFeedbackRevision>[0]), sibling] }, other]);
+  expect(mergePerks(result, update, today)).toEqual(result);
+  expect(current[0].branches[0].offer).toBe("Kaffe");
+});
+
+test("inserts a branch and a shop without dropping past offers from the source", () => {
+  const old = { ...branch, endsOn: "2027-01-01" };
+  const result = mergePerks(
+    [{ ...shop, branches: [old] }],
+    changes({ ...shop, branches: [sibling] }, other),
+    today,
+  );
+  expect(result[0].branches).toEqual([old, assignFeedbackRevision(sibling as Parameters<typeof assignFeedbackRevision>[0])]);
+  expect(readPublished(result, today)).toEqual([{ ...shop, branches: [assignFeedbackRevision(sibling as Parameters<typeof assignFeedbackRevision>[0])] }, { ...other, branches: other.branches.map((b) => assignFeedbackRevision(b as Parameters<typeof assignFeedbackRevision>[0])) }]);
+});
+
+test.each([
+  changes(),
+  [],
+  { format: "ambuassist-perks-private-v1", businesses: current },
+  { ...changes(shop), withdrawals: ["south"] },
+  changes(shop, shop),
+  changes({ ...shop, id: "another" }),
+  changes({ ...shop, id: "south" }),
+  changes({ ...shop, website: "https://example.invalid" }),
+  changes({ ...shop, name: "Nyt navn" }),
+  patch({ status: "pending" }),
+  patch({ approved: false }),
+  patch({ verified: false }),
+  patch({ listingApproved: false }),
+  patch({ startsOn: "2028-04-05" }),
+  patch({ endsOn: "2028-04-03" }),
+  patch({ sourceRef: "internal" }),
+  patch({ notes: "private" }),
+])("rejects unsafe updates %#", (update) => {
+  expect(() => mergePerks(current, update, today)).toThrow();
+});
+
+test("a broken baseline cannot be mistaken for an empty catalogue", () => {
+  for (const invalid of [null, [...current, shop], [{ ...shop, notes: "private" }]]) {
+    expect(() => mergePerks(invalid, changes(shop), today)).toThrow();
+    expect(() => withdrawPerk(invalid, "north")).toThrow();
+  }
+});
+
+test("only explicit withdrawals remove a branch and the last one removes its business", () => {
+  const first = withdrawPerk(current, "south");
+  expect(first).toEqual([shop, other]);
+  expect(withdrawPerk(first, "north")).toEqual([other]);
+  expect(() => withdrawPerk(current, "a")).toThrow();
+  expect(() => withdrawPerk(current, "unknown")).toThrow();
+});

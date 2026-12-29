@@ -45,6 +45,11 @@ export async function getSupportNumbers(): Promise<SupportNumber[]> {
 
   try {
     const snapshot = await getDocs(collection(db, "support_numbers"));
+    // A cold Firestore cache can return an empty query while offline. It says
+    // nothing about whether records were disabled on the server.
+    if (snapshot.metadata?.fromCache && snapshot.docs.length === 0) {
+      return prepareSupportNumbers(cached ? withNewContacts(cached) : BUNDLED_SUPPORT_NUMBERS);
+    }
     const remotePayload = snapshot.docs.map((supportDoc) => ({
       id: supportDoc.id,
       ...supportDoc.data(),

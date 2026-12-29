@@ -24,6 +24,10 @@ export const en = {
   no: "No",
   answer: "Answer",
   back: "Back",
+  addFavourite: "Add favourite",
+  removeFavourite: "Remove favourite",
+  tool_crewPerks_title: "Crew perks",
+  tool_crewPerks_demo_title: "Crew perks · DEMO",
 
   clinicalReminder:
     "Clinical reminder: This tool supports assessment only. Always follow local guidelines and clinical judgment.",
@@ -1106,11 +1110,11 @@ export const en = {
   // =========================================================
   trombolysis_title: "Thrombolysis",
   trombolysis_sub:
-    "Automatically shows who is responsible for thrombolysis visitation right now.",
+    "Adults · Capital Region of Denmark before 2027. Follow local instructions for children and EVT.",
   trombolysis_current_title: "Current responsibility",
   trombolysis_contact_title: "Contact",
   trombolysis_responsible: "Responsible",
-  trombolysis_next_switch: "Next switch:",
+  trombolysis_next_switch: "Next duty starts",
   trombolysis_loading_number: "Loading phone number...",
   trombolysis_number_label: "Phone number:",
   trombolysis_number_not_found: "No phone number found.",
@@ -1124,9 +1128,9 @@ export const en = {
   trombolysis_rh: "Rigshospitalet",
   trombolysis_bbh: "Bispebjerg Hospital",
   trombolysis_current_time: "Current time",
-  trombolysis_info_title: "Information",
+  trombolysis_info_title: "Copenhagen time",
   trombolysis_rule:
-    "RH covers odd dates, and BBH covers even dates. Responsibility changes every day at 08:00.",
+    "The duty starts at 08:00. RH takes odd start dates and BBH even start dates.",
 
   // =========================================================
   // CFS
@@ -1577,6 +1581,10 @@ export const da: typeof en = {
   no: "Nej",
   answer: "Svar",
   back: "Tilbage",
+  addFavourite: "Tilføj favorit",
+  removeFavourite: "Fjern favorit",
+  tool_crewPerks_title: "Mandskabsfordele",
+  tool_crewPerks_demo_title: "Mandskabsfordele · DEMO",
 
   clinicalReminder:
     "Klinisk note: Dette værktøj understøtter vurderingen, men erstatter ikke klinisk skøn. Følg altid lokale retningslinjer.",
@@ -2661,11 +2669,11 @@ export const da: typeof en = {
   // =========================================================
   trombolysis_title: "Trombolyse",
   trombolysis_sub:
-    "Viser automatisk hvem der har trombolysevisitation lige nu.",
+    "Voksne · Region Hovedstadens område før 2027. Følg lokal instruks for børn og EVT.",
   trombolysis_current_title: "Aktuel visitation",
   trombolysis_contact_title: "Kontakt",
   trombolysis_responsible: "Ansvarlig",
-  trombolysis_next_switch: "Næste skift:",
+  trombolysis_next_switch: "Ny vagt fra",
   trombolysis_loading_number: "Henter telefonnummer...",
   trombolysis_number_label: "Telefonnummer:",
   trombolysis_number_not_found: "Intet telefonnummer fundet.",
@@ -2679,9 +2687,9 @@ export const da: typeof en = {
   trombolysis_rh: "Rigshospitalet",
   trombolysis_bbh: "Bispebjerg Hospital",
   trombolysis_current_time: "Aktuel tid",
-  trombolysis_info_title: "Information",
+  trombolysis_info_title: "Dansk tid · København",
   trombolysis_rule:
-    "RH har ulige datoer, og BBH har lige datoer. Skift sker hver dag kl. 08:00.",
+    "Vagten starter kl. 08.00. RH har vagter med start på ulige datoer og BBH på lige datoer.",
 
   // =========================================================
   // CFS

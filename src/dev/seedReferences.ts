@@ -1,3 +1,7 @@
+import { DESTINATION_CONTEXT, DESTINATION_COPIES } from "../data/regionalSources";
+import { MEDICATION_COPIES } from "../data/medicationSources";
+import { TROMBOLYSIS_CONTEXT, TROMBOLYSIS_COPIES } from "../data/trombolysisSources";
+
 const admin = require("firebase-admin");
 const serviceAccount = require("../../secrets/firebase-service-account.json");
 
@@ -147,7 +151,7 @@ function validateSeedData(data: SeedReferenceDoc[]) {
 const REFERENCE_SEED_DATA: SeedReferenceDoc[] = [
   {
     key: "trombolysis",
-    version: 1,
+    version: 2,
     disclaimer: {
       en: "This page is a logistical support tool only. It does not replace current regional stroke/trombolysis instructions, direct physician guidance, clinical judgement, or real-time operational coordination. Always verify the current pathway and contact route against local instructions.",
       da: "Denne side er kun et logistisk støtteværktøj. Den erstatter ikke gældende regionale instrukser for stroke/trombolyse, direkte lægefaglig vejledning, klinisk vurdering eller operativ koordinering i realtid. Kontrollér altid gældende forløb og kontaktvej mod lokale instrukser.",
@@ -156,22 +160,7 @@ const REFERENCE_SEED_DATA: SeedReferenceDoc[] = [
       en: "Thrombolysis logistics and contact pathways should be checked against the current regional stroke/apoplexy instruction.",
       da: "Trombolyse-logistik og kontaktveje bør kontrolleres mod den gældende regionale instruks for stroke/apopleksi.",
     },
-    sources: [
-      {
-        id: "1",
-        title: {
-          en: "Cerebral apoplexy, prehospital management and destination",
-          da: "Cerebral apopleksi, præhospital håndtering og visitation",
-        },
-        subtitle: {
-          en: "Regional source document for prehospital stroke handling, visitation, and thrombolysis pathway.",
-          da: "Regionalt kildedokument for præhospital strokehåndtering, visitation og trombolyseforløb.",
-        },
-        url: both(
-          "https://drive.google.com/file/d/1OkBVMtLW6QJ30AYCjIQZc7YFNNlOMpmV/view?usp=sharing",
-        ),
-      },
-    ],
+    sources: [...TROMBOLYSIS_COPIES, ...TROMBOLYSIS_CONTEXT],
   },
   {
     key: "abcstamp",
@@ -363,7 +352,7 @@ const REFERENCE_SEED_DATA: SeedReferenceDoc[] = [
   },
   {
     key: "dest",
-    version: 1,
+    version: 2,
     disclaimer: {
       en: "This destination tool is a logistical support tool only. It does not replace local destination rules, current hospital capacity, specialty-specific pathways, medical triage, or real-time operational leadership. Always verify the destination against current local instructions before transport.",
       da: "Dette destinationsværktøj er kun et logistisk støtteværktøj. Det erstatter ikke lokale visitationsregler, aktuel hospitalskapacitet, specialespecifikke forløb, lægefaglig visitation eller realtidsmæssig operativ ledelse. Kontrollér altid destinationen op mod gældende lokale instrukser før transport.",
@@ -373,36 +362,8 @@ const REFERENCE_SEED_DATA: SeedReferenceDoc[] = [
       da: "Destinationsforslag bør baseres på gældende lokale visitationsdokumenter, specialepathways og operative retningslinjer.",
     },
     sources: [
-      {
-        id: "1",
-        title: {
-          en: "City visitation (Region H - internal)",
-          da: "Visitering i Byen (Region H - intern)",
-        },
-        subtitle: {
-          en: "Internal regional guidance for destination and hospital choice.",
-          da: "Intern regional vejledning for visitation og destinationsvalg.",
-        },
-        url: {
-          en: "https://drive.google.com/file/d/18gnYztqAw40PxuGuP5N_iEDmksYk-eIX/view?usp=sharing",
-          da: "https://drive.google.com/file/d/18gnYztqAw40PxuGuP5N_iEDmksYk-eIX/view?usp=sharing",
-        },
-      },
-      {
-        id: "2",
-        title: {
-          en: "Communal visitation (Region H - internal)",
-          da: "Visitering i kommuner (Region H - intern)",
-        },
-        subtitle: {
-          en: "Internal regional guidance for destination and hospital choice.",
-          da: "Intern regional vejledning for visitation og destinationsvalg.",
-        },
-        url: {
-          en: "https://drive.google.com/file/d/1HS25c5EPt1oP3WbzT6jA99TMiprOgvVh/view?usp=sharing",
-          da: "https://drive.google.com/file/d/1HS25c5EPt1oP3WbzT6jA99TMiprOgvVh/view?usp=sharing",
-        },
-      },
+      ...DESTINATION_CONTEXT,
+      ...DESTINATION_COPIES,
       {
         id: "3",
         title: {
@@ -794,7 +755,7 @@ const REFERENCE_SEED_DATA: SeedReferenceDoc[] = [
   },
   {
     key: "wjd",
-    version: 1,
+    version: 2,
     disclaimer: {
       en: "This tool is intended as calculation support only. It must not be used as the sole basis for medication administration, choosing defibrillation energy, or other treatment decisions. Always verify dose, concentration, indication, route, contraindications, local instructions, and clinical responsibility before treatment.",
       da: "Dette værktøj er kun tænkt som beregningsstøtte. Det må ikke bruges som eneste grundlag for medicingivning, valg af defibrilleringsenergi eller andre behandlingsbeslutninger. Verificér altid dosis, koncentration, indikation, administrationsvej, kontraindikationer, lokale instrukser og klinisk ansvar før behandling.",
@@ -803,83 +764,7 @@ const REFERENCE_SEED_DATA: SeedReferenceDoc[] = [
       en: "Weight estimates, energy choices, and medication data should be checked against approved pediatric and local treatment references.",
       da: "Vægtestimater, energivalg og medicindata bør kontrolleres mod godkendte pædiatriske og lokale behandlingsreferencer.",
     },
-    sources: [
-      {
-        id: "1",
-        title: {
-          en: "Adrenaline – medication instruction",
-          da: "Adrenalin – medicininstruks",
-        },
-        subtitle: {
-          en: "Region Hovedstaden source document.",
-          da: "Kildedokument fra Region Hovedstaden.",
-        },
-        url: {
-          en: "https://drive.google.com/file/d/16c6SlduR87W5q6HYHIeDN5YHq_66QeI1/view?usp=sharing",
-          da: "https://drive.google.com/file/d/16c6SlduR87W5q6HYHIeDN5YHq_66QeI1/view?usp=sharing",
-        },
-      },
-      {
-        id: "2",
-        title: {
-          en: "Amiodarone – medication instruction",
-          da: "Amiodaron – medicininstruks",
-        },
-        subtitle: {
-          en: "Region Hovedstaden source document.",
-          da: "Kildedokument fra Region Hovedstaden.",
-        },
-        url: {
-          en: "https://drive.google.com/file/d/1XRcxE4FfTeQi-GhOVi-AnuMfSOMeBpve/view?usp=sharing",
-          da: "https://drive.google.com/file/d/1XRcxE4FfTeQi-GhOVi-AnuMfSOMeBpve/view?usp=sharing",
-        },
-      },
-      {
-        id: "3",
-        title: {
-          en: "Fentanyl – medication instruction",
-          da: "Fentanyl – medicininstruks",
-        },
-        subtitle: {
-          en: "Region Hovedstaden source document.",
-          da: "Kildedokument fra Region Hovedstaden.",
-        },
-        url: {
-          en: "https://drive.google.com/file/d/1nOvdom_I7opEDVIJNyBIlOFekYNTBrve/view?usp=sharing",
-          da: "https://drive.google.com/file/d/1nOvdom_I7opEDVIJNyBIlOFekYNTBrve/view?usp=sharing",
-        },
-      },
-      {
-        id: "4",
-        title: {
-          en: "Heparin – medication instruction",
-          da: "Heparin – medicininstruks",
-        },
-        subtitle: {
-          en: "Region Hovedstaden source document.",
-          da: "Kildedokument fra Region Hovedstaden.",
-        },
-        url: {
-          en: "https://drive.google.com/file/d/11oxmBDzYN_dMW1QNT2FM8Hp63pnTSH2W/view?usp=sharing",
-          da: "https://drive.google.com/file/d/11oxmBDzYN_dMW1QNT2FM8Hp63pnTSH2W/view?usp=sharing",
-        },
-      },
-      {
-        id: "5",
-        title: {
-          en: "S-ketamine – medication instruction",
-          da: "S-ketamin – medicininstruks",
-        },
-        subtitle: {
-          en: "Region Hovedstaden source document.",
-          da: "Kildedokument fra Region Hovedstaden.",
-        },
-        url: {
-          en: "https://drive.google.com/file/d/1qs-4YA5GqsrKTkKI2alWHGTk_4O4dH5W/view?usp=sharing",
-          da: "https://drive.google.com/file/d/1qs-4YA5GqsrKTkKI2alWHGTk_4O4dH5W/view?usp=sharing",
-        },
-      },
-    ],
+    sources: MEDICATION_COPIES,
   },
   // Add more tools below
   // {

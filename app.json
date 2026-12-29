@@ -18,7 +18,7 @@
       "bundleIdentifier": "dk.ambuassist.app",
       "icon": "./assets/icon.png",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Allow AmbuAssist to use your location to suggest the correct destination hospital and estimate driving time to selected hospitals.",
+        "NSLocationWhenInUseUsageDescription": "Allow AmbuAssist to use your location to suggest the correct destination hospital and estimate driving time to selected hospitals, or to sort crew perks by distance on your device.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -49,7 +49,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow AmbuAssist to use your location to suggest the correct destination hospital and estimate driving time to selected hospitals."
+          "locationWhenInUsePermission": "Allow AmbuAssist to use your location to suggest the correct destination hospital and estimate driving time to selected hospitals, or to sort crew perks by distance on your device."
         }
       ]
     ],

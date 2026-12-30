@@ -1,9 +1,11 @@
+import { useDialogInsets } from "../../ui/useDialogInsets";
 import { useState } from "react";
 import { Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { theme } from "../../ui/theme";
 import { makeVgasQr } from "./ppjQr";
 
 export function VgasPpjQr({ note, isDa }: { note: string; isDa: boolean }) {
+  const dialogInsets = useDialogInsets(16);
   const [open, setOpen] = useState(false);
   const [qrUri, setQrUri] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -28,7 +30,7 @@ export function VgasPpjQr({ note, isDa }: { note: string; isDa: boolean }) {
       <Text style={{ color: theme.colors.mutedText, fontSize: 10, fontWeight: "700" }}>TEST</Text>
     </Pressable>
     <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.65)", justifyContent: "center", alignItems: "center", padding: 16 }}>
+      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.65)", justifyContent: "center", alignItems: "center", padding: 16, ...dialogInsets }}>
         <View accessibilityViewIsModal style={{ width: "100%", maxWidth: 440, maxHeight: "90%", backgroundColor: theme.colors.card, borderRadius: 18, padding: 16, gap: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text accessibilityRole="header" style={{ color: theme.colors.text, fontSize: 19, fontWeight: "900" }}>PPJ QR</Text>
@@ -38,7 +40,7 @@ export function VgasPpjQr({ note, isDa }: { note: string; isDa: boolean }) {
             <Text style={{ color: theme.colors.warn, fontWeight: "800" }}>{tr("Kun anonymiseret test - ikke til patientjournal.", "De-identified test only - not for patient records.")}</Text>
             {qrUri ? <>
               <View style={{ alignSelf: "center", backgroundColor: "#fff", borderRadius: 8, overflow: "hidden" }}>
-                <Image accessibilityLabel={tr("QR-kode med testværdier", "QR code containing test readings")} source={{ uri: qrUri }} resizeMode="contain" style={{ width: qrSize, height: qrSize }} />
+                <Image accessibilityLabel={tr("QR-kode med testværdier", "QR code containing test readings")} source={{ uri: qrUri }} resizeMode="contain" style={{ width: qrSize, maxWidth: "100%", height: qrSize }} />
               </View>
               <Text style={{ color: theme.colors.text, textAlign: "center" }}>{tr("Scan i et PPJ-testnotat og kontrollér den indsatte tekst.", "Scan into a PPJ test note and check the inserted text.")}</Text>
             </> : <Text style={{ color: theme.colors.text }}>{tr("Kontrollér alle værdier og enheder mod apparatet, før du viser QR-koden.", "Check every reading and unit against the analyser before displaying the QR code.")}</Text>}

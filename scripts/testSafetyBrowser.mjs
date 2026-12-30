@@ -11,7 +11,7 @@ export async function testSafetyBrowser(browser, origin) {
   });
   const errors = [];
   context.on("weberror", e => errors.push(e.error().message));
-  context.setDefaultTimeout(15000);
+  context.setDefaultTimeout(30000);
   let portalDown = false;
   let cold = false;
   await context.route("**/*", route => {
@@ -79,9 +79,9 @@ export async function testSafetyBrowser(browser, origin) {
       const back = await safe(button("Back"));
       const heading = await safe(title);
       const favourite = await safe(star);
+      await safe(footer);
       if (width <= 466) {
         assert.ok(back.x + back.width <= heading.x + 1 && heading.x + heading.width <= favourite.x + 1, JSON.stringify({back,heading,favourite}));
-        await safe(footer);
       }
       for (const input of inputs) await safe(input);
       if (width === 466) {

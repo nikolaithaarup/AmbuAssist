@@ -1,3 +1,4 @@
+import { useDialogInsets } from "../../src/ui/useDialogInsets";
 import { useState, type ReactNode } from "react";
 import {
   Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
@@ -83,8 +84,9 @@ function ActionRow({ title, detail, onPress, warning = false, testID }: { title:
 }
 
 function Sheet({ title, close, children, lang }: { title: string; close: () => void; children: ReactNode; lang: Lang }) {
+  const dialogInsets = useDialogInsets(0);
   return <Modal transparent animationType="fade" visible onRequestClose={close}>
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.overlay}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={[styles.overlay, dialogInsets]}>
       <Pressable accessibilityRole="button" accessibilityLabel={lang === "da" ? "Luk" : "Close"} onPress={close} style={StyleSheet.absoluteFill} />
       <View accessibilityViewIsModal style={styles.sheet}>
         <View style={styles.handle}/>

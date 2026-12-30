@@ -1,3 +1,4 @@
+import { testOfflineBrowser } from "./testOfflineBrowser.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -130,6 +131,7 @@ async function run() {
   await new Promise((ok, reject) => { server.once("error", reject); server.listen(4173, "127.0.0.1", ok); });
   const browser = await chromium.launch({ headless: true });
   try {
+    await testOfflineBrowser(browser,origin);
     await testSafetyBrowser(browser,origin);
     await testAuthBrowser(browser,origin);
     const safari = await webkit.launch();

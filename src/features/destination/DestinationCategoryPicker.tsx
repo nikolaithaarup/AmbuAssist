@@ -1,3 +1,4 @@
+import { useDialogInsets } from "../../ui/useDialogInsets";
 import { useMemo, useState } from "react";
 import {
   Animated,
@@ -91,6 +92,7 @@ export function DestinationCategoryPicker({
   onSelect,
   onToggleFavourite,
 }: Props) {
+  const dialogInsets = useDialogInsets(0);
   const pwa = Platform.OS === "web";
   const reducedMotion = useReducedMotionPreference(true);
   const openFeedback = usePressFeedback();
@@ -203,7 +205,7 @@ export function DestinationCategoryPicker({
         presentationStyle="overFullScreen"
         onRequestClose={close}
       >
-        <View style={{ flex: 1, justifyContent: "flex-end" }}>
+        <View style={{ flex: 1, justifyContent: "flex-end", ...dialogInsets }}>
           <Pressable
             accessibilityLabel={lang === "da" ? "Luk" : "Close"}
             onPress={close}

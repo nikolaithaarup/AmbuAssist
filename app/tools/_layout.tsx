@@ -178,12 +178,12 @@ export default function ToolsLayout() {
             position: "absolute",
             top: 0,
             bottom: 0,
-            left: 0,
+            left: side("left"),
             width: EXPANDED_TOOL_RAIL_WIDTH,
             zIndex: 1000,
             paddingTop: statusBarH + 14,
             paddingBottom: insets.bottom + 14,
-            paddingLeft: insets.left + 10,
+            paddingLeft: 10,
             paddingRight: 10,
             borderRightWidth: 1,
             borderRightColor: theme.colors.divider,
@@ -344,7 +344,7 @@ export default function ToolsLayout() {
       />
       </ScreenFooterContext.Provider>
       </View>
-      {showFooter && <View testID="tools-navigation-footer" style={{ flexShrink: 0, paddingLeft: showExpandedRail ? EXPANDED_TOOL_RAIL_WIDTH + 12 : side("left",4), paddingRight: side("right",4), backgroundColor: theme.colors.backgroundBase }}>
+      {showFooter && <View testID="tools-navigation-footer" style={{ flexShrink: 0, paddingLeft: side("left",showExpandedRail ? EXPANDED_TOOL_RAIL_WIDTH + 12 : 4), paddingRight: side("right",4), backgroundColor: theme.colors.backgroundBase }}>
         <HomeBottomBar active={pathname === "/tools/contact" ? "contact" : "home"} isDa={lang === "da"} onSelect={selectTab}/>
       </View>}
     </Background>

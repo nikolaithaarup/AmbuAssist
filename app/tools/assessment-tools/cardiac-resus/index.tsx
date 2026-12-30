@@ -1,3 +1,4 @@
+import { useDialogInsets } from "../../../../src/ui/useDialogInsets";
 import { type Href, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
@@ -19,6 +20,7 @@ import { theme } from "../../../../src/ui/theme";
 const SAFETY_TEXT = "Hjertestop er et tids- og hændelsesstøtteværktøj. Brug godkendt dokumentation. Kun denne åbne session har adgang til registreringerne. En midlertidig oversigt udløber efter 15 minutter. Lukning, genindlæsning eller kontoskift sletter adgangen. Foropladning kræver træning og lokal instruks. Timere og påmindelser er baseret på dine registreringer og skal kontrolleres mod gældende lokale retningslinjer, klinisk vurdering og medicinsk ledelse.";
 
 export default function CardiacResusLanding() {
+  const dialogInsets = useDialogInsets(18);
   const router = useRouter();
   const { snapshot, captureFocus } = useArrestSession();
   const activeSession = snapshot.active?.session ?? null;
@@ -118,13 +120,13 @@ export default function CardiacResusLanding() {
           </View>
         </ScrollView>
         <Modal visible={showSafetyInformation} transparent animationType="fade" onRequestClose={() => setShowSafetyInformation(false)}>
-          <View style={{ flex: 1, justifyContent: "center", padding: 18, backgroundColor: "rgba(5,7,5,0.86)" }}>
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", ...dialogInsets, paddingVertical: 18, backgroundColor: "rgba(5,7,5,0.86)" }}>
             <View accessibilityViewIsModal style={{ width: "100%", maxWidth: 520, alignSelf: "center", borderRadius: 18, borderWidth: 1, borderColor: theme.colors.cardBorder, backgroundColor: theme.colors.card, padding: 20, gap: 14 }}>
               <Title style={{ fontSize: 21 }}>Om Hjertestop</Title>
               <Text style={{ color: theme.colors.mutedText, fontSize: 14, lineHeight: 21 }}>{SAFETY_TEXT}</Text>
               <ToolActionButton tone="secondary" label="Luk" onPress={() => setShowSafetyInformation(false)} />
             </View>
-          </View>
+          </ScrollView>
         </Modal>
         {snapshot.active && snapshot.active.revision === clearRevision ? (
           <ActionOverlay>

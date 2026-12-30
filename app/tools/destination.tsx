@@ -1423,14 +1423,6 @@ function DestinationLookup({ snapshot, regCat, setRegCat }: {
 
     try {
       setDetectingLocation(true);
-      const available=await geocodeAvailable();
-      if(!ownsRequest()) return;
-      if(!available){
-        setSearchVisible(true);
-        setLocationStatus("not_found");
-        setLocationMessage(lang==="da"?"GPS-opslag er ikke tilgængeligt. Vælg adressen manuelt.":"GPS lookup unavailable. Select the address manually.");
-        return;
-      }
       setUnconfirmedStreet(false);
       setSelectedStreet(""); setHouseNumberQ(""); setPostalCodeQ(""); setStreetQ("");
       resetStreetRouteState();
@@ -1448,6 +1440,14 @@ function DestinationLookup({ snapshot, regCat, setRegCat }: {
       setLocationMessage("");
       setLocationStatus("permission");
 
+      const available=await geocodeAvailable();
+      if(!ownsRequest()) return;
+      if(!available){
+        setSearchVisible(true);
+        setLocationStatus("not_found");
+        setLocationMessage(lang==="da"?"GPS-opslag er ikke tilgængeligt. Vælg adressen manuelt.":"GPS lookup unavailable. Select the address manually.");
+        return;
+      }
       const servicesEnabled = await Location.hasServicesEnabledAsync();
       if (!ownsRequest()) return;
       if (!servicesEnabled) {

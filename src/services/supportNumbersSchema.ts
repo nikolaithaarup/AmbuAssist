@@ -45,28 +45,3 @@ export function prepareSupportNumbers(numbers: SupportNumber[]): SupportNumber[]
       return a.nameDa.localeCompare(b.nameDa, "da");
     });
 }
-
-export type SupportNumbersUpdate = {
-  data: SupportNumber[];
-  dataToCache: SupportNumber[] | null;
-};
-
-export function resolveSupportNumbersUpdate(
-  remote: unknown,
-  cached: SupportNumber[] | null,
-  bundled: SupportNumber[],
-): SupportNumbersUpdate {
-  const validatedRemote = parseSupportNumbersPayload(remote);
-
-  if (validatedRemote) {
-    return {
-      data: prepareSupportNumbers(validatedRemote),
-      dataToCache: validatedRemote,
-    };
-  }
-
-  return {
-    data: prepareSupportNumbers(cached ?? bundled),
-    dataToCache: null,
-  };
-}

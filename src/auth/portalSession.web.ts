@@ -14,6 +14,9 @@ let memorySignout: "pending" | "done" | null = null;
 type Signout = "pending" | "done" | null;
 const CHANNEL = "ambuassist.session-control.v1";
 function localSignout(): Signout {
+  // A read-only store may still return "done" from an earlier revocation.
+  // Never let that suppress a new revocation attempt in this runtime.
+  if (memorySignout === "pending") return "pending";
   if (typeof window === "undefined") return memorySignout;
   try {
     const value = window.localStorage.getItem(LOCAL_SIGNOUT_KEY);

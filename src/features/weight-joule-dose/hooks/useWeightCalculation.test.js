@@ -50,6 +50,16 @@ describe("ambulance fixed age-based weight rule", () => {
     },
   );
 
+  test.each(["0", " ", "0,0", "-1", "3 4", "3,", "6kg", "Infinity", "0x14", "1e2"])(
+    "invalid measured weight %s blocks age fallback",
+    (weight) => {
+      const result = calculate("5", weight);
+      expect(result.invalidWeight).toBe(true);
+      expect(result.estimated).toBe(false);
+      expect(result.weightKg).toBeNaN();
+    },
+  );
+
   test("a measured weight overrides the estimated weight and accepts decimal comma", () => {
     const result = calculate("2", "7,2");
     expect(result.estKg).toBe(12);

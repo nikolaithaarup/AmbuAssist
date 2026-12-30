@@ -10,11 +10,12 @@ export function useWeightCalculation(
 ) {
   return useMemo(() => {
     const years = parseAgeYears(ageYears);
-    // Ambulance quick estimate: (age in years × 2) + 8, only ages 1–12.
-    // Outside that range a measured weight is required for energy/doses.
     const estKg = canEstimateWeightFromAge(years) ? years * 2 + 8 : NaN;
-    const overrideKg = toNum(weightKgOverride);
-    const weightKg = Number.isFinite(overrideKg) && overrideKg > 0 ? overrideKg : estKg;
-    return { estKg, weightKg };
+    const measured = toNum(weightKgOverride);
+    const hasEntry = weightKgOverride !== "";
+    const invalidWeight = hasEntry && !(Number.isFinite(measured) && measured > 0);
+    const weightKg = invalidWeight ? NaN : hasEntry ? measured : estKg;
+    const estimated = !hasEntry && Number.isFinite(estKg);
+    return { estKg, weightKg, estimated, invalidWeight };
   }, [ageYears, weightKgOverride]);
 }

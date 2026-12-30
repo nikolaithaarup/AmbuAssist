@@ -1,41 +1,15 @@
 import { useMemo } from "react";
 import { calculateMedicationDose } from "../../../domain/medication/calculations";
-import type { DoseUnit, MedConfig } from "../../../state/settings";
-import type { CalculatedMedicationRow } from "../types";
-import { toNum } from "../utils/parsing";
+import type { Language, MedConfig } from "../../../state/settings";
+import { medicationHold } from "../utils/medicationReview";
 
-export function useDoseCalculation(weightKg: number, meds: MedConfig[]) {
-  return useMemo<CalculatedMedicationRow[]>(
-    () =>
-      (Array.isArray(meds) ? meds : [])
-        .filter((med) => med.enabled !== false)
-        .map((med) => {
-          const dosePerKg = toNum(String(med.dosePerKg));
-          const doseUnit = (med.doseUnit ?? "mg") as DoseUnit;
-          const maxDose = toNum(String(med.maxDose));
-          const concentration = toNum(String(med.concentration));
-          const concUnit = ((med.concUnit ?? doseUnit) as DoseUnit) ?? doseUnit;
-          const calculation = calculateMedicationDose({
-            weightKg,
-            dosePerKg,
-            doseUnit,
-            maxDose,
-            concentration,
-            concUnit,
-          });
-
-          return {
-            ...med,
-            dosePerKg,
-            doseUnit,
-            maxDose: Number.isFinite(maxDose) ? maxDose : undefined,
-            concentration: Number.isFinite(concentration)
-              ? concentration
-              : undefined,
-            concUnit,
-            ...calculation,
-          };
-        }),
-    [weightKg, meds],
-  );
+// Confirmations belong only to the current calculation and never enter storage.
+export function useDoseCalculation(weightKg: number, med: MedConfig, lang: Language, confirmed: boolean) {
+  return useMemo(() => {
+    const hold = medicationHold(med, lang);
+    const result = !hold && confirmed && med.enabled === true
+      ? calculateMedicationDose({ ...med, weightKg })
+      : null;
+    return { hold, result };
+  }, [weightKg, med, lang, confirmed]);
 }

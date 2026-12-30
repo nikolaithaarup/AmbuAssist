@@ -1,3 +1,5 @@
+import { createGeocodeQuota, verifiedGeocodeSubject } from "../src/server/geocodeAccess";
+const takeQuota = createGeocodeQuota();
 import { reverseGeocodeCandidatesWithDar } from "../src/server/destinationGeocoder";
 
 type HeaderValue = string | string[] | undefined;
@@ -66,6 +68,11 @@ export default async function handler(
   request: VercelRequestLike,
   response: VercelResponseLike,
 ): Promise<void> {
+  if(request.method==="GET"){
+    const subject=await verifiedGeocodeSubject(request.headers).catch(()=>null);
+    json(response,{enabled:!!subject && !!process.env.DATAFORDELER_CLIENT_ID && !!process.env.DATAFORDELER_CLIENT_SECRET},200);
+    return;
+  }
   if (request.method !== "POST") {
     json(response, { error: "method_not_allowed" }, 405);
     return;
@@ -79,6 +86,9 @@ export default async function handler(
     return;
   }
 
+  const subject=await verifiedGeocodeSubject(request.headers).catch(()=>null);
+  if(!subject) return json(response,{error:"entitlement_required"},403);
+  if(!takeQuota(subject)) return json(response,{error:"rate_limited"},429);
   let body: unknown;
   try {
     body = requestBody(request);
@@ -87,9 +97,9 @@ export default async function handler(
     return;
   }
 
-  const latitude = Number((body as Record<string, unknown>)?.latitude);
-  const longitude = Number((body as Record<string, unknown>)?.longitude);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+  const latitude = (body as Record<string, unknown>)?.latitude;
+  const longitude = (body as Record<string, unknown>)?.longitude;
+  if (typeof latitude!=="number" || typeof longitude!=="number" || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude)>90 || Math.abs(longitude)>180 || Object.keys(body as object).length!==2) {
     json(response, { error: "invalid_coordinates" }, 400);
     return;
   }

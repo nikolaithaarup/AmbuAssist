@@ -3,7 +3,7 @@ import {
   HOSPITAL_PHONE_FALLBACK,
 } from "./hospitalNumbersFallback";
 
-test("bundled hospital fallback has unique, callable numbers", () => {
+test("legacy main entries have unique hospital IDs and valid syntax only", () => {
   expect(new Set(HOSPITAL_MAIN_NUMBER_FALLBACK.map(([code]) => code)).size).toBe(
     HOSPITAL_MAIN_NUMBER_FALLBACK.length,
   );
@@ -12,7 +12,7 @@ test("bundled hospital fallback has unique, callable numbers", () => {
   }
 });
 
-test("every bundled operational number is unique by id and callable", () => {
+test("every historical record has a unique ID and valid syntax only", () => {
   expect(HOSPITAL_PHONE_FALLBACK.length).toBeGreaterThan(
     HOSPITAL_MAIN_NUMBER_FALLBACK.length,
   );

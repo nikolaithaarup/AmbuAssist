@@ -22,6 +22,86 @@ const municipalities = Object.keys(REGION_NORD_MAP) as Kommune[];
 const AMAGER_BYDEL = "Amager (2300, 2770 og 2791)";
 
 describe("automatic Destination routing strategy", () => {
+  // Region Sjælland municipal roster and DAR codes, reviewed 2026-12-29.
+  // https://www.regionsjaelland.dk/servicemenu/om-os/om-region-sjaelland/fakta-om-region-sjaelland
+  // https://danmarksadresser.dk/adressedata/kodelister/kommunekodeliste
+  test.each([
+    ["0253", "Greve"], ["0259", "Køge"], ["0265", "Roskilde"], ["0269", "Solrød"],
+    ["0306", "Odsherred"], ["0316", "Holbæk"], ["0320", "Faxe"], ["0326", "Kalundborg"],
+    ["0329", "Ringsted"], ["0330", "Slagelse"], ["0336", "Stevns"], ["0340", "Sorø"],
+    ["0350", "Lejre"], ["0360", "Lolland"], ["0370", "Næstved"], ["0376", "Guldborgsund"],
+    ["0390", "Vordingborg"],
+  ])("does not extend the clinical matrix to DAR %s (%s) after the merger", (municipalityCode, city) => {
+    const address = { street: "Jagtvej", houseNumber: 119, municipalityCode, region: "Region Østdanmark" };
+    expect(deriveAutomaticRoutingStrategy({ ...address, city }, STREET_SAMPLE).area).toBe("unresolved");
+    for (const fields of [{ city, district: "Valby" }, { city: "Sundby", subregion: `${city} Kommune` }]) {
+      expect(deriveAutomaticRoutingStrategy({
+        ...fields, street: "Jagtvej", houseNumber: 119, region: "Region Østdanmark",
+      }, STREET_SAMPLE).area).toBe("unresolved");
+    }
+    // Neither a matching street nor Amager's fallback can override an outside DAR code.
+    for (const postcode of ["2200", "2300"]) {
+      expect(deriveAutomaticRoutingStrategy(
+        { ...address, city: "København", postcode }, STREET_SAMPLE,
+      ).area).toBe("unresolved");
+    }
+    expect(matchManualLocation(
+      `Jagtvej 119, ${city}`, STREET_SAMPLE, Object.keys(regionalMatrix) as Kommune[],
+    ).area).toBe("unresolved");
+  });
+
+  test.each([
+    "Jagtvej 119, 4000 Roskilde", "Jagtvej 119 4600 Køge", "Jagtvej 119 Roskilde",
+    "Jagtvej 119, 4000", "Jagtvej 119 4000", "Jagtvej 119, Roskilde, DK",
+    "Jagtvej 119, 2200 Roskilde", "Jagtvej 119, 4180 Frederiksberg",
+    "Jagtvej 119 4000 Roskilde, Hillerød", "Jagtvej 119 4000, Valby",
+    "Gammeltorv 1, 4200 Slagelse", "Hf. Musikbyen 12, 2670 Greve",
+  ])("does not discard an unverified locality and return a Copenhagen match for %s", (query) => {
+    expect(matchManualLocation(query, STREET_SAMPLE, Object.keys(regionalMatrix) as Kommune[],
+      BYEN_STREET_ALIASES)).toMatchObject({ area: "unresolved", unverifiedArea: true });
+  });
+
+  test.each([
+    { city: "København", isoCountryCode: "SE", municipalityCode: "0101" },
+    { city: "Frederiksberg", postcode: "4180", region: "Region Østdanmark" },
+    { city: "Roskilde", district: "Vesterbro", region: "Region Østdanmark" },
+    { city: "Store Valby", postcode: "4000", region: "Region Østdanmark" },
+    { city: "Nørre Lyngby", postcode: "9480" },
+    { city: "Roskilde", district: "Lyngby", postcode: "4000" },
+    { city: "Roskilde", subregion: "Hillerød", postcode: "4000" },
+    { city: "Hillerød", subregion: "Ballerup Kommune" },
+    { city: "Hillerød", postcode: "4000", region: "Region Østdanmark" },
+    { city: "Lyngby", postcode: "9480" },
+    { city: "Sundby", subregion: "Guldborgsund", region: "Region Østdanmark" },
+    { city: "Sundby", region: "Region Sjælland" },
+    { city: "Hillerød", region: "Region Sjælland" },
+    { city: "København", municipalityCode: "0411" },
+  ])("rejects foreign, outside or conflicting geocoder evidence %o", (evidence) => {
+    expect(deriveAutomaticRoutingStrategy({
+      ...evidence, street: "Jagtvej", houseNumber: 119,
+    }, STREET_SAMPLE).area).toBe("unresolved");
+  });
+
+  test("explicit mapped municipalities still work under the new regional label", () => {
+    expect(deriveAutomaticRoutingStrategy({
+      city: "Hillerød", subregion: "Hillerød Kommune", postcode: "3400", region: "Region Østdanmark",
+    }, STREET_SAMPLE)).toEqual({ area: "region", kommune: "Hillerød" });
+    expect(deriveAutomaticRoutingStrategy({
+      city: "Roskilde", municipalityCode: "0219", region: "Region Østdanmark",
+    }, STREET_SAMPLE)).toEqual({ area: "region", kommune: "Hillerød" });
+  });
+
+  test("postal code plus a regional municipality is not proof of municipal coverage", () => {
+    const available = Object.keys(regionalMatrix) as Kommune[];
+    const query = "Slotsgade 10, 4000 Hillerød";
+    expect(matchManualLocation(query, STREET_SAMPLE, available))
+      .toMatchObject({ area: "unresolved", confirmMunicipality: true });
+    expect(getRegionalLocalitySuggestions(query, available)).toEqual(["Hillerød"]);
+    expect(getRegionalLocalitySuggestions("Holte Allé 10, 4000 Roskilde", available)).toEqual([]);
+    expect(matchManualLocation("Hillerød", STREET_SAMPLE, available))
+      .toEqual({ area: "region", kommune: "Hillerød" });
+  });
+
   test("GPS selects Copenhagen street routing without a mode choice", () => {
     const strategy = deriveAutomaticRoutingStrategy(
       {
@@ -666,4 +746,17 @@ describe("automatic Destination routing strategy", () => {
       expect(getConfidenceUx(confidence)).toBe(expected);
     },
   );
+});
+
+test.each(["Sankt Peders Stræde", "Skt. Peders Stræde"])("unverified %s never gains a district", street => {
+  const unexpected = [{ street, bydel: "Bispebjerg" }];
+  expect(matchManualLocation(street, unexpected, [])).toMatchObject({
+    area: "byen", route: { status: "still_ambiguous" },
+  });
+  expect(deriveAutomaticRoutingStrategy({ street, postcode: "2300" }, unexpected).area).toBe("unresolved");
+});
+
+test("postcode recovery cannot bypass an uncovered number band", () => {
+  expect(deriveAutomaticRoutingStrategy({ street: "Syntetisk testvej", postcode: "2300", houseNumber: 3 },
+    [{ street: "Syntetisk testvej", bydel: "Bispebjerg", from: 6 }]).area).toBe("unresolved");
 });

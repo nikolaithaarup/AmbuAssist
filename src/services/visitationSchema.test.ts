@@ -146,6 +146,8 @@ test("repairs known old Jagtvej rows without losing published changes elsewhere"
     { street: "Jagtvej (2-118)", bydel: "Nørrebro - indre" },
   ];
   const unrelated = { street: "Testvej", bydel: "Bispebjerg" };
+  local.byen.aliases = { testvej: "testvej" };
+  local.byen.streetSample.push(unrelated);
   for (const duplicates of [[], duplicateRows]) {
     const published = makeValidData("published");
     published.byen.aliases = { testvej: "testvej" };
@@ -156,7 +158,7 @@ test("repairs known old Jagtvej rows without losing published changes elsewhere"
     expect(update.data.region).toEqual(published.region);
     expect(update.data.byen.map).toEqual(published.byen.map);
     expect(update.data.byen.aliases).toEqual(published.byen.aliases);
-    expect(update.data.byen.streetSample).toEqual([unrelated, ...local.byen.streetSample]);
+    expect(update.data.byen.streetSample).toEqual([unrelated, ...local.byen.streetSample.slice(0, 3)]);
     expect(resolveVisitationUpdate(null, published, local)).toEqual({ data: update.data, dataToCache: null });
     const corrected = { ...published, byen: { ...published.byen, streetSample: update.data.byen.streetSample } };
     expect(resolveVisitationUpdate(corrected, null, local)).toEqual({ data: corrected, dataToCache: corrected });
@@ -165,7 +167,7 @@ test("repairs known old Jagtvej rows without losing published changes elsewhere"
 
 test("unknown changed rules block only the affected street", () => {
   const local = makeValidData("bundled");
-  local.byen.streetSample = [{ street: "Skellet", bydel: "Frederiksberg (post-nr.)", side: "odd" }];
+  local.byen.streetSample = [...local.byen.streetSample, { street: "Skellet", bydel: "Frederiksberg (post-nr.)", side: "odd" }];
   const published = makeValidData("published");
   published.byen.streetSample.push({ street: "Skellet", bydel: "Frederiksberg (post-nr.)", side: "even" });
   published.byen.aliases = { skellet: "testvej" };
@@ -176,4 +178,45 @@ test("unknown changed rules block only the affected street", () => {
     published.byen.streetSample[0],
     expect.objectContaining({ street: "Skellet", unresolvedReason: expect.stringContaining("officielle visitationsvejledning") }),
   ]);
+});
+
+describe("publication boundaries", () => {
+  const local = makeValidData("local");
+  local.byen.streetSample.push({ street: "Hold", bydel: "Bispebjerg", unresolvedReason: "pending" },
+    { street: "Split", bydel: "Bispebjerg", side: "odd" },
+    { street: "Split", bydel: "Bispebjerg", side: "even", from: 6 });
+  const snapshot = (version: string): BackendVisitationData => JSON.parse(JSON.stringify({ ...local, version }));
+  test.each([
+    ["single missing street", (next: BackendVisitationData): unknown => next.byen.streetSample.shift()],
+    ["truncated parity", (next: BackendVisitationData): unknown => next.byen.streetSample.pop()],
+    ["duplicate parity", (next: BackendVisitationData): unknown => next.byen.streetSample[3] = next.byen.streetSample[2]],
+    ["altered boundary", (next: BackendVisitationData): unknown => next.byen.streetSample[3].from = 2],
+    ["invalid number", (next: BackendVisitationData): unknown => next.byen.streetSample[3].from = 0],
+    ["unresolved lifted", (next: BackendVisitationData): unknown => delete next.byen.streetSample[1].unresolvedReason],
+    ["alias shortcut", (next: BackendVisitationData): unknown => next.byen.aliases = { hold: "testvej" }],
+    ["extra geography", (next: BackendVisitationData): unknown => next.region.map.Allerød = { akutmodtagelse: "HEH" }],
+    ["new assignment", (next: BackendVisitationData): unknown => next.region.map.Ballerup!.akutmodtagelse = "BBH"],
+    ["missing category", (next: BackendVisitationData): unknown => next.region.categories = []],
+    ["garbled date", (next: BackendVisitationData): unknown => next.effectiveFrom = "2026-02-31"],
+    ["future", (next: BackendVisitationData): unknown => next.effectiveFrom = "9999-01-01"],
+    ["expired", (next: BackendVisitationData): unknown => next.effectiveUntil = "2001-01-01"],
+  ] as const)("rejects %s from the network and cache", (_label, change) => {
+    const next = snapshot("v2");
+    change(next);
+    expect(resolveVisitationUpdate(next, null, local)).toEqual({ data: local, dataToCache: null });
+    expect(resolveVisitationUpdate(null, next, local)).toEqual({ data: local, dataToCache: null });
+  });
+  test("cannot roll back, change a revision in place or restore a withdrawn assignment", () => {
+    const previous = snapshot("published-v10");
+    const withdrawn = snapshot("published-v11");
+    withdrawn.region.map.Ballerup!.akutmodtagelse = "UNKNOWN";
+    const backdated = snapshot("published-v12");
+    backdated.updatedAt = "2026-07-01T00:00:00Z";
+    for (const candidate of [snapshot("published-v2"), snapshot("v1"), backdated,
+      { ...withdrawn, version: previous.version }]) {
+      expect(resolveVisitationUpdate(candidate, previous, local)).toEqual({ data: previous, dataToCache: null });
+    }
+    expect(resolveVisitationUpdate(withdrawn, previous, local).dataToCache).toEqual(withdrawn);
+    expect(resolveVisitationUpdate(snapshot("published-v12"), withdrawn, local).dataToCache).toBeNull();
+  });
 });

@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { collection, doc, getDoc, getDocs } from "firebase/firestore";
+import { collection, doc, getDocFromServer, getDocsFromServer } from "firebase/firestore";
 
 import { db } from "../lib/firebase";
 
@@ -13,12 +13,10 @@ import {
 export { BYEN_STREET_ALIASES };
 
 import { REGION_BYEN_MAP } from "../features/destination/data/regionByen";
-import { REGION_MIDT_MAP } from "../features/destination/data/regionMidt";
+import { REGION_MIDT_MAP, REGION_MIDT_CATEGORIES } from "../features/destination/data/regionMidt";
 import { REGION_NORD_MAP } from "../features/destination/data/regionNord";
 import { REGION_SYD_MAP } from "../features/destination/data/regionSyd";
 import {
-  applyReviewedStreetCorrections,
-  hasVisitationCoverage,
   parseVisitationData,
   resolveVisitationUpdate,
   type BackendVisitationData,
@@ -34,7 +32,7 @@ export type {
 const CACHE_KEY = "ambuassist_visitation_regionh_v1";
 
 export const LOCAL_VISITATION_DATA: BackendVisitationData = {
-  version: "local",
+  version: "c1043b7",
   byen: {
     categories: BYEN_CATEGORIES,
     map: BYEN_MAP,
@@ -42,7 +40,7 @@ export const LOCAL_VISITATION_DATA: BackendVisitationData = {
     streetSample: STREET_SAMPLE,
   },
   region: {
-    categories: [],
+    categories: REGION_MIDT_CATEGORIES,
     map: {
       ...REGION_NORD_MAP,
       ...REGION_MIDT_MAP,
@@ -52,108 +50,116 @@ export const LOCAL_VISITATION_DATA: BackendVisitationData = {
   },
 };
 
-function safeParseCached(value: string | null): BackendVisitationData | null {
-  if (!value) return null;
+export type VisitationSnapshot = {
+  data: BackendVisitationData;
+  source: "bundle" | "cache" | "portal" | "firestore";
+  notSaved?: boolean;
+};
 
-  try {
-    const parsed = parseVisitationData(JSON.parse(value));
-    return parsed && hasVisitationCoverage(parsed, LOCAL_VISITATION_DATA)
-      ? parsed
-      : null;
-  } catch {
-    return null;
+function fallback(cached: BackendVisitationData | null): VisitationSnapshot {
+  const { data } = resolveVisitationUpdate(null, cached, LOCAL_VISITATION_DATA);
+  return { data, source: data === LOCAL_VISITATION_DATA ? "bundle" : "cache" };
+}
+
+// Do not fill missing areas from a different revision. The legacy seeder
+// uses one exact ISO timestamp for the pointer and all five area documents.
+async function legacyPublication(): Promise<unknown> {
+  const ref = doc(db, "visitation_regions", "regionh");
+  const pointer = (await getDocFromServer(ref)).data();
+  const version = pointer?.activeVersion;
+  if (typeof version !== "string" || !/^[a-zA-Z0-9._-]{1,100}$/.test(version) ||
+      typeof pointer?.updatedAt !== "string") return null;
+  const snapshot = await getDocsFromServer(collection(ref, "versions", version, "areas"));
+  const areas = new Map(snapshot.docs.map(row => [row.id, row.data()]));
+  const city = areas.get("byen");
+  const keys = ["regionNord", "regionMidt", "regionSyd", "regionByen"];
+  if (areas.size !== 5 || !city || !keys.every(key => areas.has(key)) ||
+      [...areas.values()].some(area => area.updatedAt !== pointer.updatedAt)) return null;
+  const map: Record<string, unknown> = {};
+  for (const key of keys) {
+    const area = areas.get(key)!;
+    if (typeof area.map !== "object" || !area.map || Array.isArray(area.map) ||
+        !Object.keys(area.map).length ||
+        JSON.stringify(area.categories) !== JSON.stringify(areas.get("regionMidt")!.categories)) return null;
+    for (const [name, row] of Object.entries(area.map)) {
+      if (name in map) return null;
+      map[name] = row;
+    }
   }
+  const check = (await getDocFromServer(ref)).data();
+  if (check?.activeVersion !== version || check.updatedAt !== pointer.updatedAt) return null;
+  return {
+    version, updatedAt: pointer.updatedAt,
+    effectiveFrom: pointer.effectiveFrom, effectiveUntil: pointer.effectiveUntil,
+    byen: city, region: { categories: areas.get("regionMidt")!.categories, map },
+  };
+}
+
+async function commitPublication(
+  remote: unknown,
+  source: "portal" | "firestore",
+  canWrite: boolean,
+): Promise<VisitationSnapshot> {
+  let cached: BackendVisitationData | null = null;
+  try {
+    const raw = await AsyncStorage.getItem(CACHE_KEY);
+    if (raw !== null) {
+      cached = parseVisitationData(JSON.parse(raw));
+      // Do not overwrite an unreadable revision or its effective period.
+      if (!cached) return fallback(null);
+    }
+  } catch {
+    return fallback(null);
+  }
+  if (!remote) return fallback(cached);
+  const update = resolveVisitationUpdate(remote, cached, LOCAL_VISITATION_DATA);
+  if (!update.dataToCache) {
+    return { data: update.data, source: update.data === LOCAL_VISITATION_DATA ? "bundle" : "cache" };
+  }
+  if (canWrite) {
+    try {
+      await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(update.dataToCache));
+      return { data: update.data, source };
+    } catch { /* The in-memory version is usable but has not been saved. */ }
+  }
+  return { data: update.data, source, notSaved: true };
+}
+
+// Read prior withdrawals before exposing the first result. Do not have a
+// delayed network refresh race an already selected district or old snapshot.
+export function readVisitationCache(): Promise<VisitationSnapshot> {
+  return commitPublication(null, "portal", false);
+}
+
+let pending: Promise<VisitationSnapshot> | undefined;
+async function refresh(): Promise<VisitationSnapshot> {
+  let remote: unknown = null;
+  let source: "portal" | "firestore" = "portal";
+  try {
+    remote = await fetchPublishedVisitation();
+    if (remote === null) {
+      source = "firestore";
+      remote = await legacyPublication();
+    }
+  } catch { /* Offline / denied. Never patch together two remote sources. */ }
+
+  // Fetch outside the lock. Read and compare the latest cache inside it, so
+  // a delayed tab cannot roll back a newer completed update.
+  if (typeof window !== "undefined" && typeof document !== "undefined") {
+    try {
+      if (typeof navigator !== "undefined" && navigator.locks?.request) {
+        return await navigator.locks.request(CACHE_KEY, () => commitPublication(remote, source, true));
+      }
+    } catch { return commitPublication(null, source, false); }
+    return commitPublication(remote, source, false);
+  }
+  return commitPublication(remote, source, true);
+}
+
+export function loadVisitationSnapshot(): Promise<VisitationSnapshot> {
+  return pending ??= refresh().finally(() => { pending = undefined; });
 }
 
 export async function loadVisitationData(): Promise<BackendVisitationData> {
-  const cached = safeParseCached(await AsyncStorage.getItem(CACHE_KEY));
-  const fallback = () => cached ? applyReviewedStreetCorrections(cached, LOCAL_VISITATION_DATA) : LOCAL_VISITATION_DATA;
-
-  try {
-    const published = await fetchPublishedVisitation();
-    if (published) {
-      const update = resolveVisitationUpdate(
-        published,
-        cached,
-        LOCAL_VISITATION_DATA,
-      );
-      if (update.dataToCache) {
-        await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(update.dataToCache));
-        return update.data;
-      }
-    }
-
-    const regionRef = doc(db, "visitation_regions", "regionh");
-    const regionSnap = await getDoc(regionRef);
-
-    if (!regionSnap.exists()) {
-      return fallback();
-    }
-
-    const activeVersion = String(regionSnap.data()?.activeVersion || "v1");
-
-    const areasRef = collection(
-      db,
-      "visitation_regions",
-      "regionh",
-      "versions",
-      activeVersion,
-      "areas",
-    );
-
-    const areasSnap = await getDocs(areasRef);
-
-    const areas: Record<string, any> = {};
-    areasSnap.forEach((areaDoc) => {
-      areas[areaDoc.id] = areaDoc.data();
-    });
-
-    const byenArea = areas.byen;
-    const regionByenArea = areas.regionByen;
-    const regionMidtArea = areas.regionMidt;
-    const regionNordArea = areas.regionNord;
-    const regionSydArea = areas.regionSyd;
-
-    if (!byenArea || !regionMidtArea) {
-      return fallback();
-    }
-
-    const backendData: BackendVisitationData = {
-      version: activeVersion,
-      updatedAt: String(regionSnap.data()?.updatedAt ?? ""),
-      byen: {
-        categories: byenArea.categories ?? BYEN_CATEGORIES,
-        map: byenArea.map ?? BYEN_MAP,
-        aliases: byenArea.aliases ?? BYEN_STREET_ALIASES,
-        streetSample: byenArea.streetSample ?? STREET_SAMPLE,
-      },
-      region: {
-        categories:
-          regionMidtArea.categories ?? LOCAL_VISITATION_DATA.region.categories,
-        map: {
-          ...(regionNordArea?.map ?? {}),
-          ...(regionMidtArea?.map ?? {}),
-          ...(regionSydArea?.map ?? {}),
-          ...(regionByenArea?.map ?? {}),
-        },
-      },
-    };
-
-    const update = resolveVisitationUpdate(
-      backendData,
-      cached,
-      LOCAL_VISITATION_DATA,
-    );
-    if (!update.dataToCache) {
-      console.log("Could not use backend visitation data: validation or coverage failed");
-      return update.data;
-    }
-
-    await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(update.dataToCache));
-
-    return update.data;
-  } catch (error) {
-    console.log("Could not load backend visitation data:", error);
-    return fallback();
-  }
+  return (await loadVisitationSnapshot()).data;
 }

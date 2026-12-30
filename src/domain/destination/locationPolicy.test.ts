@@ -51,3 +51,11 @@ describe("location policy", () => {
     );
   });
 });
+
+test("invalid accuracy and future cache timestamps do not qualify", () => {
+  for (const accuracy of [-1, Number.NaN, Number.NEGATIVE_INFINITY]) {
+    expect(isAccurateEnough({ coords: { accuracy }, timestamp: 0 })).toBe(false);
+    expect(classifyLocationConfidence({ accuracy, hasStreet: true, hasCompleteRoutingAddress: true })).toBe("poor");
+  }
+  expect(isAcceptableCachedLocation({ coords: { accuracy: 5 }, timestamp: 2_000 }, 1_000)).toBe(false);
+});

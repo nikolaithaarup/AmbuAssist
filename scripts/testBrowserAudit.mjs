@@ -48,7 +48,29 @@ async function checkWatchQr(browser) {
       const page = await context.newPage();
       await page.goto(origin + "/watch" + (round ? "?shape=round" : ""));
       await page.addScriptTag({ path: resolve("src/vendor/jsQR.js") });
-      await page.locator("#previous-qr").click();
+      assert.equal(await page.locator("#previous-qr").isVisible(), false, "Never restore legacy content");
+      assert.match(await page.locator("#setup").innerText(), /Kun øvelse/);
+      const old = await page.evaluate(() => localStorage.getItem("ambuassist.watch.demo.v2"));
+      assert.ok(old, "Synthetic legacy item must still exist");
+      // Build two pages through real exercise controls. Timestamp steps keep the
+      // payload deterministic across engines. No instrumented production hooks.
+      await page.evaluate(() => {
+        const realNow = Date.now;
+        let now = realNow() - 132000;
+        Date.now = () => now;
+        document.querySelector("#sound-enabled").checked = false;
+        document.querySelector("#start").click();
+        for (let i = 0; i < 11; i++) {
+          now += 12000;
+          document.querySelector(i % 2 ? "#medicine-menu" : "#shock-menu").click();
+          document.querySelector(i % 2 ? "#medicine-adrenaline" : "#shock-vf").click();
+        }
+        Date.now = realNow;
+      });
+      await assertVisibleInViewport(page.locator("#session .exercise-flag"), { width, height: visibleHeight });
+      assert.match(await page.locator("#session .exercise-flag").innerText(), /SIMULATION/);
+      await page.locator("#finish").click();
+      await page.locator("#finish-yes").click();
       await page.locator("#export-ambu").click();
       const svg = page.locator("#qr svg");
       const check = async (viewportHeight, mode) => {
@@ -93,6 +115,11 @@ async function checkWatchQr(browser) {
       await page.locator("#export-back").click();
       await page.locator("#export-ppj").click();
       await check(round ? visibleHeight : visibleHeight - 14, "ppj");
+      assert.match(await page.locator("#raw").inputValue(), /^SIMULATION - KUN TEST - IKKE TIL PATIENTJOURNAL/);
+      assert.equal(await page.evaluate(() => localStorage.getItem("ambuassist.watch.demo.v2")), old);
+      await page.locator("#restart").click();
+      assert.equal(await page.locator("#raw").inputValue(), "");
+      assert.equal(await page.locator("#previous-qr").isVisible(), false);
     } finally { await context.close(); }
   }
 }
@@ -110,6 +137,13 @@ async function run() {
       let feedbackRequests = 0;
       // Synthetic GPS/address candidates only; never use a patient address.
       let destinationAddresses = [];
+      let geocodePosts = 0;
+      const requestGps = async () => {
+        const gps = page.getByTestId("destination-primary-gps").getByRole("button");
+        await gps.waitFor({ state: "visible" });
+        assert.equal(geocodePosts, 0, "Opening visitation must not send a location");
+        await gps.click();
+      };
       const makeAddress = (street, streetNumber, postalCode, city, distanceMeters = 5) => ({
         street, streetNumber, postalCode, city, municipalityCode: "0101",
         formattedAddress: `${street} ${streetNumber}, ${postalCode} ${city}`, distanceMeters,
@@ -118,6 +152,9 @@ async function run() {
         const url = new URL(route.request().url());
         if (url.pathname.includes("offer-feedback")) { feedbackRequests++; return route.abort(); }
         if (url.origin === origin && url.pathname === "/api/destination-geocode") {
+          if (route.request().method() === "GET") return route.fulfill({ json: { enabled: true } });
+          assert.equal(route.request().method(), "POST");
+          geocodePosts++;
           return route.fulfill({ json: { addresses: destinationAddresses } });
         }
         if (url.origin === origin) return route.continue();
@@ -335,9 +372,11 @@ async function run() {
       if (viewport.width <= 430) {
         // GPS routing geography only: synthetic candidates and mocked backend.
         await context.grantPermissions(["geolocation"], { origin });
-        await context.setGeolocation({ latitude: 55.67, longitude: 12.52, accuracy: 10 });
+        await context.setGeolocation({ latitude: 0, longitude: 0, accuracy: 10 });
         destinationAddresses = ["1", "3", "5"].map((n, i) => makeAddress("Gammel Torv", n, "1457", "København K", i+5));
+        geocodePosts = 0;
         await page.goto(origin + "/tools/destination");
+        await requestGps();
         const candidates = page.getByTestId("destination-gps-confirmation");
         const result = page.getByTestId("destination-result");
         const ordinary = candidates.getByTestId("destination-gps-choice-street-0");
@@ -348,7 +387,9 @@ async function run() {
         await result.waitFor({ state: "visible" });
         await page.getByText("Gammel Torv · Indre by", { exact: true }).waitFor();
         destinationAddresses = ["1", "3"].map(n => makeAddress("Uopfundet testgade", n, "1457", "København K"));
+        geocodePosts = 0;
         await page.reload();
+        await requestGps();
         const unknown = candidates.getByTestId("destination-gps-choice-unmapped-street-0");
         await unknown.waitFor({ state: "visible", timeout: 30000 });
         assert.equal(await candidates.getByTestId(/^destination-gps-choice-/).count(), 1);
@@ -356,14 +397,18 @@ async function run() {
         assert.equal(await result.isVisible(), false);
         await page.getByText(/Vejen findes ikke i den officielle visitationstabel/).first().waitFor();
         destinationAddresses = [makeAddress("Jagtvej", "119", "2200", "København N"), makeAddress("Jagtvej", "120", "2200", "København N")];
+        geocodePosts = 0;
         await page.reload();
+        await requestGps();
         await candidates.getByTestId("destination-gps-choice-address-0").waitFor({state:"visible",timeout:30000});
         assert.equal(await candidates.getByTestId(/^destination-gps-choice-address-/).count(), 2);
         assert.equal(await result.isVisible(), false);
         await candidates.getByTestId("destination-gps-choice-address-0").click();
         await result.waitFor({state:"visible"});
         destinationAddresses = [makeAddress("Jagtvej", "", "2200", "København N")];
+        geocodePosts = 0;
         await page.reload();
+        await requestGps();
         await candidates.getByTestId("destination-gps-choice-address-0").waitFor({state:"visible",timeout:30000});
         await candidates.getByTestId("destination-gps-choice-address-0").click();
         await page.getByTestId("destination-gps-street-details").waitFor({state:"visible"});
@@ -372,7 +417,9 @@ async function run() {
           { ...makeAddress("Testvej", "1", "2630", "Taastrup"), municipalityCode: "0169" },
           { ...makeAddress("Testvej", "3", "2650", "Hvidovre"), municipalityCode: "0167" },
         ];
+        geocodePosts = 0;
         await page.reload();
+        await requestGps();
         await candidates.getByTestId("destination-gps-choice-municipality-0").waitFor({state:"visible",timeout:30000});
         assert.equal(await candidates.getByTestId(/^destination-gps-choice-municipality-/).count(), 2);
         assert.equal(await result.isVisible(), false);
@@ -493,9 +540,11 @@ async function run() {
         await observationGuide.getByTestId("abcstamp-affect").waitFor({ state: "visible" });
         assert.equal(await observationGuide.getByText(/\d\s*\/\s*[78]/).count(), 0);
         await context.grantPermissions(["geolocation"], { origin });
-        await context.setGeolocation({ latitude: 55.67, longitude: 12.52, accuracy: 10 });
+        await context.setGeolocation({ latitude: 0, longitude: 0, accuracy: 10 });
         destinationAddresses = ["13", "15", "11", "9", "17"].map((n, i) => makeAddress("Valbyholm", n, "2500", "Valby", 5+i));
+        geocodePosts = 0;
         await page.goto(origin + "/tools/destination");
+        await requestGps();
         await page.getByText("Visitation", { exact: true }).first().waitFor({ state: "visible" });
         assert.equal(await page.getByText("Visitation", { exact: true }).count(), 1);
         const gpsChoices = page.getByTestId("destination-gps-confirmation");
@@ -525,7 +574,9 @@ async function run() {
         assert.equal(await warning.count(), 0);
 
         destinationAddresses = [makeAddress("Valby Langgade", "13", "1799", "København V")];
+        geocodePosts = 0;
         await page.reload();
+        await requestGps();
         const cityChoice = gpsChoices.getByRole("button", { name: "Valby Langgade 13, 1799 København V", exact: true });
         await cityChoice.waitFor({ state: "visible", timeout: 30000 });
         assert.equal(await destination.isVisible(), false);
@@ -534,7 +585,9 @@ async function run() {
         await page.getByText("Valby Langgade 13 · Vesterbro", { exact: true }).waitFor({ state: "visible" });
 
         destinationAddresses = [makeAddress("Jagtvej", "119", "2200", "København N")];
+        geocodePosts = 0;
         await page.reload();
+        await requestGps();
         const splitStreet = gpsChoices.getByRole("button", { name: "Jagtvej 119, 2200 København N", exact: true });
         await splitStreet.waitFor({ state: "visible", timeout: 30000 });
         assert.equal(await destination.isVisible(), false);
@@ -543,23 +596,17 @@ async function run() {
         await page.getByText("Jagtvej 119 · Nørrebro - ydre", { exact: true }).waitFor({ state: "visible" });
 
         destinationAddresses = [makeAddress("Haveforeningen 1907 Kongelundsvej", "12A", "2300", "København S")];
+        geocodePosts = 0;
         await page.reload();
+        await requestGps();
         const knownGarden = gpsChoices.getByRole("button", { name: /1907 Kongelundsvej 12A/ });
         await knownGarden.waitFor({ state: "visible", timeout: 30000 });
         assert.equal(await destination.isVisible(), false);
         await knownGarden.click();
         await destination.waitFor({ state: "visible" });
 
-        // Synthetic local test only: no production account, backend or patient data.
-        await page.goto(origin + "/tools/assessment-tools/cardiac-resus");
-        await page.getByRole("button", { name: "Start", exact: true }).click({ timeout: 30000 });
-        await page.getByRole("button", { name: "Afslut session", exact: true }).waitFor({ state: "visible" });
-        assert.equal(await toolFooter.count(),0,"Active resuscitation stays distraction-free");
-        portalDown = true;
-        await page.reload();
-        await page.getByRole("button", { name: "Afslut session", exact: true }).waitFor({ state: "visible", timeout: 30000 });
-        await page.goto(origin + "/tools/assessment-tools/cardiac-resus");
-        await page.getByRole("button", { name: "Fortsæt", exact: true }).waitFor({ state: "visible", timeout: 30000 });
+        const { testArrestBrowser } = await import("./testArrestBrowser.mjs");
+        await testArrestBrowser(page, origin, () => { portalDown = true; });
       }
       if (viewport.width <= 430) {
         await page.emulateMedia({ reducedMotion: "reduce" });

@@ -7,13 +7,21 @@ export type SupportNumber = {
   phone: string;
   sortOrder?: number;
   active?: boolean;
+  effectiveFrom?: string;
+  effectiveUntil?: string;
+  source?: string;
+  scope?: string;
 };
 
 export const supportNumberSchema = z.object({
   id: z.string().min(1),
   nameDa: z.string().min(1),
   nameEn: z.string().min(1),
-  phone: z.string().min(1),
+  phone: z.string().regex(/^(?:\+45)?\d{8}$/),
+  effectiveFrom: z.iso.date().optional(),
+  effectiveUntil: z.iso.date().optional(),
+  source: z.string().optional(),
+  scope: z.string().optional(),
   sortOrder: z.number().finite().optional(),
   active: z.boolean().optional(),
 });

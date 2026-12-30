@@ -17,7 +17,7 @@ export function classifyLocationConfidence(input: {
   hasCompleteRoutingAddress: boolean;
 }): LocationConfidence {
   if (
-    input.accuracy === null ||
+    input.accuracy === null || !Number.isFinite(input.accuracy) || input.accuracy < 0 ||
     input.accuracy > LOCATION_POLICY.maximumAccuracyMeters ||
     !input.hasStreet
   ) {
@@ -41,7 +41,7 @@ export type LocationCandidate = {
 
 export function isAccurateEnough(candidate: LocationCandidate): boolean {
   const accuracy = candidate.coords.accuracy;
-  return accuracy !== null && accuracy <= LOCATION_POLICY.maximumAccuracyMeters;
+  return accuracy !== null && Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= LOCATION_POLICY.maximumAccuracyMeters;
 }
 
 export function isAcceptableCachedLocation(
@@ -49,7 +49,7 @@ export function isAcceptableCachedLocation(
   now = Date.now(),
 ): boolean {
   return (
-    now - candidate.timestamp <= LOCATION_POLICY.maximumCachedAgeMs &&
+    now >= candidate.timestamp && now - candidate.timestamp <= LOCATION_POLICY.maximumCachedAgeMs &&
     isAccurateEnough(candidate)
   );
 }

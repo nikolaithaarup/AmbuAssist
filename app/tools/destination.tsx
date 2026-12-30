@@ -1,3 +1,4 @@
+import { geocodeAvailable } from "../../src/services/geocodeCapability";
 import * as Location from "expo-location";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -31,10 +32,10 @@ import {
   type ReferenceDoc,
 } from "../../src/services/referenceService";
 import {
-  BYEN_STREET_ALIASES,
-  loadVisitationData,
+  loadVisitationSnapshot,
+  readVisitationCache,
+  type VisitationSnapshot,
   LOCAL_VISITATION_DATA,
-  type BackendVisitationData,
 } from "../../src/services/visitationService";
 import {
   reverseGeocodeDestination,
@@ -44,7 +45,8 @@ import { buildGpsConfirmationChoices, getUnconditionalStreet, type GpsConfirmati
 import { useSettings } from "../../src/state/settings";
 import { Background } from "../../src/ui/Background";
 import { ClinicalDisclosure } from "../../src/ui/ClinicalDisclosure";
-import { CollapsibleCard } from "../../src/ui/CollapsibleCard";
+import { onClockMinute } from "../../src/lib/onClockMinute";
+import { copenhagenDay } from "../../src/lib/copenhagen";
 import {
   Input,
   Label,
@@ -81,7 +83,6 @@ import {
 } from "../../src/features/destination/helpers";
 import {
   deriveAutomaticRoutingStrategy,
-  getCanonicalRoutingRows,
   getCanonicalStreetLabel,
   getRegionalLocalitySuggestions,
   getConfidenceUx,
@@ -127,7 +128,6 @@ type GeocodeResolutionContext = {
   accuracy: number | null;
   cachedAgeMs: number;
   locationSource: "fresh" | "cached";
-  reverseGeocodeDurationMs: number;
 };
 
 const MANUAL_HOSPITAL_CODES: HospitalCode[] = [
@@ -467,25 +467,54 @@ function DestinationPrimaryButton({
 }
 
 export default function DestinationTool() {
+  const [snapshot, setSnapshot] = useState<VisitationSnapshot>();
+  const [regCat, setRegCat] = useState<DestinationCategoryIntent>("skadestue");
+  useEffect(() => {
+    let active = true;
+    readVisitationCache().then(cached => {
+      if (!active) return;
+      setSnapshot(cached);
+      return loadVisitationSnapshot().then(value => {
+        if (!active) return;
+        // A subsequent storage error must not roll a loaded cache back.
+        if (cached.source === "cache" && value.source === "bundle") return;
+        setSnapshot(value);
+      });
+    }).catch(() => {
+      if (active) setSnapshot(prev => prev ?? { data: LOCAL_VISITATION_DATA, source: "bundle" });
+    });
+    return () => { active = false; };
+  }, []);
+  if (!snapshot) return <Background><Screen><ActivityIndicator /></Screen></Background>;
+  // A published revision owns its entire form, GPS callbacks and contact
+  // state. Never reuse a previous district or phone under a new matrix.
+  return <DestinationLookup
+    key={JSON.stringify([snapshot.data.version, snapshot.data.updatedAt])}
+    snapshot={snapshot}
+    regCat={regCat}
+    setRegCat={setRegCat}
+  />;
+}
+
+function DestinationLookup({ snapshot, regCat, setRegCat }: {
+  snapshot: VisitationSnapshot;
+  regCat: DestinationCategoryIntent;
+  setRegCat: (category: DestinationCategoryIntent) => void;
+}) {
   const { t } = useT();
   const { settings, setSettings } = useSettings();
   const { isCompact } = useResponsiveLayout();
   const lang = settings.language === "da" ? "da" : "en";
 
-  const [visitationData, setVisitationData] = useState<BackendVisitationData>(
-    LOCAL_VISITATION_DATA,
-  );
-
+  const visitationData = snapshot.data;
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => onClockMinute(setClock), []);
+  const day = copenhagenDay(clock);
+  const expired = !!((visitationData.effectiveUntil && visitationData.effectiveUntil < day) ||
+    (visitationData.effectiveFrom && visitationData.effectiveFrom > day));
   const BYEN_MAP = visitationData.byen.map;
-  const STREET_ALIASES = visitationData.byen.aliases ?? BYEN_STREET_ALIASES;
-  const STREET_SAMPLE = useMemo(
-    () =>
-      getCanonicalRoutingRows(
-        visitationData.byen.streetSample,
-        LOCAL_VISITATION_DATA.byen.streetSample,
-      ),
-    [visitationData.byen.streetSample],
-  );
+  const STREET_ALIASES = useMemo(() => visitationData.byen.aliases ?? {}, [visitationData.byen.aliases]);
+  const STREET_SAMPLE = visitationData.byen.streetSample;
   const REGION_ALL_MAP = visitationData.region.map;
   const ALL_KOMMUNER = useMemo(
     () => Object.keys(REGION_ALL_MAP) as Kommune[],
@@ -521,9 +550,6 @@ export default function DestinationTool() {
   const [gpsStreetNeedsDetails, setGpsStreetNeedsDetails] = useState(false);
   const [streetRouteNeedsPostalCode, setStreetRouteNeedsPostalCode] = useState(false);
 
-  const [regCat, setRegCat] = useState<DestinationCategoryIntent>(
-    "skadestue",
-  );
 
   const [streetQ, setStreetQ] = useState("");
   const [houseNumberQ, setHouseNumberQ] = useState("");
@@ -533,10 +559,15 @@ export default function DestinationTool() {
   const [detectedArea, setDetectedArea] = useState<DetectedArea | null>(null);
   const [locationStatus, setLocationStatus] = useState<LocationStatus>("initial");
   const [locationMessage, setLocationMessage] = useState("");
-  const [diagnostics, setDiagnostics] = useState<Record<string, unknown>>({});
+  const [unconfirmedStreet, setUnconfirmedStreet] = useState(false);
   const locationRequestRef = useRef(0);
   const locationInFlightRef = useRef(false);
   const locationMountedRef = useRef(true);
+  const nativeConfirmation = useRef<DetectedArea | null>(null);
+  useLayoutEffect(() => {
+    nativeConfirmation.current = requiresAddressConfirmation ? detectedArea : null;
+    return () => { nativeConfirmation.current = null; };
+  }, [requiresAddressConfirmation, detectedArea]);
 
   const [streetOpen, setStreetOpen] = useState(false);
   const [regCatOpen, setRegCatOpen] = useState(false);
@@ -553,7 +584,6 @@ export default function DestinationTool() {
   const [loadingHospitalPhones, setLoadingHospitalPhones] = useState(false);
   const [loadedPhoneContext, setLoadedPhoneContext] = useState("");
   const [departmentChooserVisible, setDepartmentChooserVisible] = useState(false);
-  const automaticGpsStartedRef = useRef(false);
   const scrollRef = useRef<ScrollView>(null);
 
   const selectedGeographicCategory = area
@@ -570,35 +600,33 @@ export default function DestinationTool() {
 
   const lastGeocodeAtRef = useRef(0);
   const geocodeBlockedUntilRef = useRef(0);
-  const geocodeInFlightRef = useRef<Promise<DestinationGeocodedAddress[]> | null>(
-    null,
-  );
+  const invalidateLocation = () => {
+    ++locationRequestRef.current;
+    nativeConfirmation.current = null;
+    locationInFlightRef.current = false;
+    currentGpsChoices.current = [];
+    pendingGeocodeContextRef.current = null;
+    setPendingAddressCandidates([]);
+    setDetectingLocation(false);
+    setRequiresAddressConfirmation(false);
+    setLocationMessage("");
+    setLocationStatus("initial");
+    // Discard any native candidate awaiting confirmation. A manual action
+    // must not implicitly confirm its district.
+    if (requiresAddressConfirmation) {
+      setArea(null); setBydel(""); setKommune(""); setDetectedArea(null);
+    }
+  };
 
   const GEOCODE_COOLDOWN_MS = 20_000;
   const GEOCODE_BLOCK_MS = 90_000;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     locationMountedRef.current = true;
     return () => {
       locationMountedRef.current = false;
       locationRequestRef.current += 1;
       locationInFlightRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadData() {
-      const data = await loadVisitationData();
-      if (!active) return;
-      setVisitationData(data);
-    }
-
-    loadData();
-
-    return () => {
-      active = false;
     };
   }, []);
 
@@ -632,6 +660,7 @@ export default function DestinationTool() {
   };
 
   const toggleSearchVisible = () => {
+    if (!searchVisible) invalidateLocation();
     setSearchVisible((prev) => {
       const next = !prev;
       closeAllDropdowns();
@@ -672,7 +701,7 @@ export default function DestinationTool() {
     });
   };
 
-  const getReverseGeocodeSafely = async (lat: number, lon: number) => {
+  const getReverseGeocodeSafely = async (lat: number, lon: number, requestId: number) => {
     const now = Date.now();
 
     if (now < geocodeBlockedUntilRef.current) {
@@ -682,10 +711,6 @@ export default function DestinationTool() {
       throw new Error(
         `Adresseopslag er midlertidigt blokeret. Vent ca. ${secondsLeft} sekunder og prøv igen.`,
       );
-    }
-
-    if (geocodeInFlightRef.current) {
-      return geocodeInFlightRef.current;
     }
 
     if (now - lastGeocodeAtRef.current < GEOCODE_COOLDOWN_MS) {
@@ -699,11 +724,12 @@ export default function DestinationTool() {
 
     lastGeocodeAtRef.current = now;
 
-    const promise = reverseGeocodeDestination({
+    return reverseGeocodeDestination({
       latitude: lat,
       longitude: lon,
     })
       .catch((error: any) => {
+        if (requestId !== locationRequestRef.current || !locationInFlightRef.current) throw error;
         const message = String(error?.message ?? "").toLowerCase();
 
         if (
@@ -715,13 +741,7 @@ export default function DestinationTool() {
         }
 
         throw error;
-      })
-      .finally(() => {
-        geocodeInFlightRef.current = null;
       });
-
-    geocodeInFlightRef.current = promise;
-    return promise;
   };
 
   const streetOptions = useMemo(() => {
@@ -812,6 +832,7 @@ export default function DestinationTool() {
     houseNumber?: number,
     postalCode?: string,
   ) => {
+    invalidateLocation();
     const result = resolveStreetRoute(
       STREET_SAMPLE,
       street,
@@ -829,6 +850,7 @@ export default function DestinationTool() {
     setSelectedStreet(street);
     setStreetQ(street);
 
+    setUnconfirmedStreet(["still_ambiguous", "not_found"].includes(result.status));
     if (result.status === "single") {
       setBydel(result.officialBydel);
       setStreetRouteNeedsHouseNumber(false);
@@ -836,14 +858,6 @@ export default function DestinationTool() {
       setStreetRouteNeedsPostalCode(false);
       setLocationStatus("matched");
       setLocationMessage("");
-      setDiagnostics((current) => ({
-        ...current,
-        normalizedStreetKey: norm(street),
-        matchStatus: result.status,
-        matchType: result.matchType,
-        matchedRule: result.matchedRule,
-        destinationDistrict: result.officialBydel,
-      }));
       return true;
     }
 
@@ -858,12 +872,6 @@ export default function DestinationTool() {
       setStreetRouteNeedsSide(result.status === "needs_side");
       setStreetRouteNeedsPostalCode(result.status === "needs_postal_code");
       setLocationStatus("not_found");
-      setDiagnostics((current) => ({
-        ...current,
-        normalizedStreetKey: norm(street),
-        matchStatus: result.status,
-        matchFailure: result.message,
-      }));
       return false;
     }
 
@@ -872,12 +880,6 @@ export default function DestinationTool() {
     setStreetRouteNeedsSide(false);
     setStreetRouteNeedsPostalCode(false);
     setLocationStatus("not_found");
-    setDiagnostics((current) => ({
-      ...current,
-      normalizedStreetKey: norm(street),
-      matchStatus: result.status,
-      matchFailure: result.message,
-    }));
     return false;
   };
 
@@ -897,7 +899,7 @@ export default function DestinationTool() {
   }, [area, bydel, kommune, regCat, BYEN_MAP, REGION_ALL_MAP]);
 
   const automaticHospitalCode = route.status === "resolved" ? route.code : null;
-  const siteUnconfirmed = route.status === "verification_required";
+  const siteUnconfirmed = expired || unconfirmedStreet || route.status === "verification_required";
   const categoryUnavailable =
     !manualHospitalCode && !requiresAddressConfirmation && route.status === "unavailable";
 
@@ -964,7 +966,7 @@ export default function DestinationTool() {
 
   const requestedPhoneContext =
     resolvedHospital && resolvedHospital.code !== "UNKNOWN"
-      ? resolvedHospital.code + ":" + selectedSpecialtyKey
+      ? resolvedHospital.code + ":" + selectedSpecialtyKey + ":" + clock.getTime()
       : "";
   const phoneContextPending = !!requestedPhoneContext &&
     requestedPhoneContext !== loadedPhoneContext;
@@ -989,13 +991,15 @@ export default function DestinationTool() {
         );
         if (!active) return;
 
-        setHospitalPhones(results);
+        const matched = results.filter(item =>
+          item.active && item.hospitalCode === resolvedHospital.code &&
+          (item.specialtyKey === selectedSpecialtyKey || item.specialtyKey === "main"));
+        setHospitalPhones(matched);
         setLoadedPhoneContext(requestedPhoneContext);
 
         const preferred =
-          results.find((item) => item.specialtyKey === selectedSpecialtyKey) ??
-          results.find((item) => item.specialtyKey === "main") ??
-          results[0] ??
+          matched.find((item) => item.specialtyKey === selectedSpecialtyKey) ??
+          matched.find((item) => item.specialtyKey === "main") ??
           null;
 
         setSelectedPhoneId(preferred?.id ?? "");
@@ -1003,7 +1007,7 @@ export default function DestinationTool() {
         console.error("Error loading hospital phones:", error);
         if (!active) return;
         setHospitalPhones([]);
-        setLoadedPhoneContext("");
+        setLoadedPhoneContext(requestedPhoneContext);
         setSelectedPhoneId("");
       } finally {
         if (active) setLoadingHospitalPhones(false);
@@ -1029,7 +1033,12 @@ export default function DestinationTool() {
   }, [selectedHospitalPhone]);
 
   const callHospitalNumber = async (contact: HospitalPhoneNumber) => {
-    if (currentContact.current !== contact || hasConflictingContact(contact)) return;
+    const atCall = copenhagenDay();
+    if (currentContact.current !== contact || hasConflictingContact(contact) ||
+        (contact.effectiveUntil && contact.effectiveUntil < atCall) ||
+        (contact.effectiveFrom && contact.effectiveFrom > atCall) ||
+        (visitationData.effectiveUntil && visitationData.effectiveUntil < atCall) ||
+        (visitationData.effectiveFrom && visitationData.effectiveFrom > atCall)) return;
     await openPhoneNumber(contact.phone).catch(() => false);
   };
 
@@ -1100,6 +1109,9 @@ export default function DestinationTool() {
     match: ManualLocationMatch,
     rawInput: string,
   ) => {
+    invalidateLocation();
+    setGpsStreetNeedsDetails(false);
+    setUnconfirmedStreet(false);
     if (match.area === "byen") {
       setHouseNumberQ(match.displayedHouseNumber);
       setPostalCodeQ(match.postcode ?? "");
@@ -1121,6 +1133,7 @@ export default function DestinationTool() {
     }
 
     if (match.area === "region") {
+      setBydel("");
       setArea("region");
       setKommune(match.kommune);
       setSelectedStreet("");
@@ -1144,14 +1157,13 @@ export default function DestinationTool() {
     setRequiresAddressConfirmation(false);
     resetStreetRouteState();
     setLocationStatus("initial");
-    setLocationMessage("");
+    setUnconfirmedStreet(!!match.unverifiedArea);
+    setLocationMessage(match.unverifiedArea
+      ? lang === "da" ? "Kontrollér adresse og kommune. Vælg en bekræftet kommune." : "Check the address and choose a confirmed municipality."
+      : "");
   };
 
   const handleStreetChange = (text: string) => {
-    setGpsStreetNeedsDetails(false);
-    setPendingAddressCandidates([]);
-    pendingGeocodeContextRef.current = null;
-    setRequiresAddressConfirmation(false);
     setStreetQ(text);
     setStreetOpen(true);
     setRegCatOpen(false);
@@ -1195,6 +1207,12 @@ export default function DestinationTool() {
       context.accuracy ?? 0,
       geocoderDistance,
     );
+    if (confidenceAccuracy > LOCATION_POLICY.maximumAccuracyMeters) {
+      setLocationStatus("poor_accuracy");
+      setLocationMessage(lang === "da" ? "Placeringen er for usikker. Kontrollér adressen manuelt."
+        : "Location uncertainty is too high. Confirm the address manually.");
+      return;
+    }
     const requiresConfidenceConfirmation = (confidence: ReturnType<
       typeof classifyLocationConfidence
     >) =>
@@ -1202,15 +1220,6 @@ export default function DestinationTool() {
         ? !addressConfirmed
         : getConfidenceUx(confidence) === "confirm";
 
-    setDiagnostics((current) => ({
-      ...current,
-      reverseGeocodeDurationMs: context.reverseGeocodeDurationMs,
-      geocoderDistanceMeters: geocoderDistance,
-      parsedStreet: street,
-      parsedHouseNumber: parsedNumber.number,
-      parsedPostalCode: postcode,
-      normalizedStreetKey: norm(street),
-    }));
 
     const detectedAreaBase = {
       label: [street || name, district, city || subregion || region, postcode]
@@ -1237,13 +1246,15 @@ export default function DestinationTool() {
         subregion,
         region,
         municipalityCode: first.municipalityCode,
+        isoCountryCode: first.isoCountryCode,
       },
       STREET_SAMPLE,
       STREET_ALIASES,
     );
 
     if (strategy.area === "byen") {
-      if (!parsedNumber.number) {
+      if (Platform.OS === "web" && !parsedNumber.number &&
+          strategy.source === "street" && strategy.route.status !== "still_ambiguous") {
         setArea("byen");
         setBydel("");
         setKommune("");
@@ -1284,15 +1295,6 @@ export default function DestinationTool() {
         setDetectedArea({ ...detectedAreaBase, confidence });
         setManualHospitalCode("");
         setRequiresAddressConfirmation(needsConfirmation);
-        setDiagnostics((current) => ({
-          ...current,
-          confidence,
-          routingArea: "byen",
-          matchStatus: "postal_district_fallback",
-          matchSource: "postal_district_fallback",
-          fallbackPostcode: strategy.postcode,
-          destinationDistrict: strategy.officialBydel,
-        }));
         closeAllDropdowns();
         setLocationStatus("matched");
         setLocationMessage(
@@ -1328,15 +1330,6 @@ export default function DestinationTool() {
         setStreetRouteNeedsHouseNumber(false);
         setStreetRouteNeedsPostalCode(false);
         setRequiresAddressConfirmation(needsConfirmation);
-        setDiagnostics((current) => ({
-          ...current,
-          confidence,
-          routingArea: "byen",
-          matchStatus: routeResult.status,
-          matchType: routeResult.matchType,
-          matchedRule: routeResult.matchedRule,
-          destinationDistrict: routeResult.officialBydel,
-        }));
         closeAllDropdowns();
         setLocationStatus("matched");
         setLocationMessage(
@@ -1348,6 +1341,7 @@ export default function DestinationTool() {
       }
 
       setBydel("");
+      setUnconfirmedStreet(["still_ambiguous", "not_found"].includes(routeResult.status));
       setRequiresAddressConfirmation(false);
       setStreetRouteNeedsHouseNumber(
         routeResult.status === "needs_house_number" ||
@@ -1362,15 +1356,8 @@ export default function DestinationTool() {
           ? "Gaden er fundet. Indtast husnummeret for at finde den sikre destination."
           : routeResult.status === "needs_postal_code"
             ? "Gaden er fundet. Bekræft postnummeret for at finde den sikre destination."
-            : "Adressen kan ikke afgøres sikkert. Ret adressen, eller vælg hospital manuelt.",
+            : "Adressen kan ikke afgøres sikkert. Kontrollér den gældende lokale instruks.",
       );
-      setDiagnostics((current) => ({
-        ...current,
-        confidence,
-        routingArea: "byen",
-        matchStatus: routeResult.status,
-        matchFailure: routeResult.message,
-      }));
       closeAllDropdowns();
       return;
     }
@@ -1398,12 +1385,6 @@ export default function DestinationTool() {
       setDetectedArea({ ...detectedAreaBase, confidence });
       setManualHospitalCode("");
       setRequiresAddressConfirmation(needsConfirmation);
-      setDiagnostics((current) => ({
-        ...current,
-        confidence,
-        routingArea: "region",
-        destinationMunicipality: strategy.kommune,
-      }));
       closeAllDropdowns();
       setLocationStatus(confidence === "poor" ? "poor_accuracy" : "matched");
       setLocationMessage(
@@ -1417,6 +1398,7 @@ export default function DestinationTool() {
     }
 
     setArea(null);
+    setUnconfirmedStreet(strategy.reason === "unknown_city_street");
     setBydel("");
     setKommune("");
     setRequiresAddressConfirmation(false);
@@ -1425,7 +1407,7 @@ export default function DestinationTool() {
     setSearchVisible(true);
     setLocationMessage(
       strategy.reason === "unknown_city_street"
-        ? "Vejen findes ikke i den officielle visitationstabel. Ret adressen, prøv GPS igen, eller vælg hospital manuelt."
+        ? "Vejen findes ikke i den officielle visitationstabel. Kontrollér adressen i gældende lokal instruks."
         : strategy.reason === "missing_street"
           ? "Adresseopslaget returnerede ingen vej. Indtast adressen manuelt, eller prøv GPS igen."
           : t("dest_kommune_notmapped_body"),
@@ -1436,9 +1418,24 @@ export default function DestinationTool() {
     if (locationInFlightRef.current) return;
     locationInFlightRef.current = true;
     const requestId = ++locationRequestRef.current;
+    nativeConfirmation.current = null;
+    const ownsRequest = () => locationMountedRef.current && requestId === locationRequestRef.current;
 
     try {
       setDetectingLocation(true);
+      const available=await geocodeAvailable();
+      if(!ownsRequest()) return;
+      if(!available){
+        setSearchVisible(true);
+        setLocationStatus("not_found");
+        setLocationMessage(lang==="da"?"GPS-opslag er ikke tilgængeligt. Vælg adressen manuelt.":"GPS lookup unavailable. Select the address manually.");
+        return;
+      }
+      setUnconfirmedStreet(false);
+      setSelectedStreet(""); setHouseNumberQ(""); setPostalCodeQ(""); setStreetQ("");
+      resetStreetRouteState();
+      setSearchVisible(false);
+      closeAllDropdowns();
       setArea(null);
       setBydel("");
       setKommune("");
@@ -1452,7 +1449,7 @@ export default function DestinationTool() {
       setLocationStatus("permission");
 
       const servicesEnabled = await Location.hasServicesEnabledAsync();
-      if (!locationMountedRef.current || requestId !== locationRequestRef.current) return;
+      if (!ownsRequest()) return;
       if (!servicesEnabled) {
         setLocationStatus("services_disabled");
         setLocationMessage(
@@ -1464,13 +1461,13 @@ export default function DestinationTool() {
       }
 
       const existingPerm = await Location.getForegroundPermissionsAsync();
-      if (!locationMountedRef.current || requestId !== locationRequestRef.current) return;
+      if (!ownsRequest()) return;
       let granted = existingPerm.granted;
 
       if (!granted) {
         const requestedPerm =
           await Location.requestForegroundPermissionsAsync();
-        if (!locationMountedRef.current || requestId !== locationRequestRef.current) return;
+        if (!ownsRequest()) return;
         granted = requestedPerm.granted;
       }
 
@@ -1488,8 +1485,8 @@ export default function DestinationTool() {
         }
       }
 
+      if (!ownsRequest()) return;
       setLocationStatus("locating");
-      const locationStartedAt = Date.now();
       let pos: Location.LocationObject | null = null;
       let locationSource: "fresh" | "cached" = "fresh";
       let timedOut = false;
@@ -1499,9 +1496,11 @@ export default function DestinationTool() {
           const candidate = await withTimeout(
             Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
           );
+          if (!ownsRequest()) return;
           pos = candidate;
           if (isAccurateEnough(candidate)) break;
         } catch (error) {
+          if (!ownsRequest()) return;
           timedOut = String((error as Error)?.message).includes("LOCATION_TIMEOUT");
         }
       }
@@ -1511,6 +1510,7 @@ export default function DestinationTool() {
           maxAge: LOCATION_POLICY.maximumCachedAgeMs,
           requiredAccuracy: LOCATION_POLICY.maximumAccuracyMeters,
         });
+        if (!ownsRequest()) return;
         if (cached && isAcceptableCachedLocation(cached)) {
           pos = cached;
           locationSource = "cached";
@@ -1528,19 +1528,6 @@ export default function DestinationTool() {
       }
 
       if (!isAccurateEnough(pos)) {
-        setDiagnostics({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          accuracyMeters: pos.coords.accuracy,
-          locationSource,
-          cachedAgeMs:
-            locationSource === "cached"
-              ? Math.max(0, Date.now() - pos.timestamp)
-              : 0,
-          locationDurationMs: Date.now() - locationStartedAt,
-          confidence: "poor",
-          matchFailure: "GPS accuracy exceeds the safe reverse-geocoding gate.",
-        });
         setLocationStatus("poor_accuracy");
         setLocationMessage(
           `GPS-usikkerheden er ${Math.round(pos.coords.accuracy ?? 0)} meter. Det er for upræcist til sikker gadevisitation.`,
@@ -1548,27 +1535,23 @@ export default function DestinationTool() {
         return;
       }
 
-      if (requestId !== locationRequestRef.current) return;
+      if (!ownsRequest()) return;
 
       const lat = pos.coords.latitude;
       const lon = pos.coords.longitude;
+      if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) {
+        setLocationStatus("error");
+        setLocationMessage(t("dest_loc_error_body"));
+        return;
+      }
       const accuracy = pos.coords.accuracy;
       const cachedAgeMs =
         locationSource === "cached" ? Math.max(0, Date.now() - pos.timestamp) : 0;
 
-      setDiagnostics({
-        latitude: lat,
-        longitude: lon,
-        accuracyMeters: accuracy,
-        locationSource,
-        cachedAgeMs,
-        locationDurationMs: Date.now() - locationStartedAt,
-      });
 
       setLocationStatus("resolving");
-      const reverseGeocodeStartedAt = Date.now();
-      const geocoded = await withTimeout(getReverseGeocodeSafely(lat, lon));
-      if (!locationMountedRef.current || requestId !== locationRequestRef.current) return;
+      const geocoded = await withTimeout(getReverseGeocodeSafely(lat, lon, requestId));
+      if (!ownsRequest()) return;
       const first = geocoded[0];
 
       if (!first) {
@@ -1581,13 +1564,10 @@ export default function DestinationTool() {
         return;
       }
 
+      const context: GeocodeResolutionContext = {
+        accuracy, cachedAgeMs, locationSource,
+      };
       if (Platform.OS === "web") {
-        const context: GeocodeResolutionContext = {
-          accuracy,
-          cachedAgeMs,
-          locationSource,
-          reverseGeocodeDurationMs: Date.now() - reverseGeocodeStartedAt,
-        };
         // A capped set of nearby entrances cannot prove that the GPS fix
         // and its uncertainty footprint are inside the same municipality.
         // Confirm geography (not individual entrances) until an independent
@@ -1600,246 +1580,9 @@ export default function DestinationTool() {
         return;
       }
 
-      const postcode = String(first.postalCode ?? "").trim();
-      const city = String(first.city ?? "").trim();
-      const district = String(first.district ?? "").trim();
-      const subregion = String(first.subregion ?? "").trim();
-      const formattedAddress = String(first.formattedAddress ?? "").trim();
-      const street = parseStreetName(first.street, formattedAddress) ?? "";
-      const parsedNumber = parseReverseGeocodedHouseNumber({
-        streetNumber: first.streetNumber,
-        street: first.street,
-        name: first.name,
-        formattedAddress,
-      });
-      const region = String(first.region ?? "").trim();
-      const name = String(first.name ?? "").trim();
-      const geocoderDistance =
-        typeof first.distanceMeters === "number" &&
-        Number.isFinite(first.distanceMeters)
-          ? Math.max(0, first.distanceMeters)
-          : 0;
-      const confidenceAccuracy = Math.max(accuracy ?? 0, geocoderDistance);
-
-      setDiagnostics((current) => ({
-        ...current,
-        reverseGeocodeDurationMs: Date.now() - reverseGeocodeStartedAt,
-        rawReverseGeocode: first,
-        geocoderDistanceMeters: geocoderDistance,
-        parsedStreet: street,
-        parsedHouseNumber: parsedNumber.number,
-        parsedPostalCode: postcode,
-        normalizedStreetKey: norm(street),
-      }));
-
-      const detectedAreaBase = {
-        label: [street || name, district, city || subregion || region, postcode]
-          .filter(Boolean)
-          .join(", "),
-        street,
-        houseNumber: parsedNumber.number,
-        postcode,
-        city: city || subregion || region,
-        district,
-        subregion: subregion || region,
-        accuracyMeters: confidenceAccuracy || undefined,
-        locationSource,
-        cachedAgeMs,
-      } as const;
-
-      const strategy = deriveAutomaticRoutingStrategy(
-        {
-          street,
-          houseNumber: parsedNumber.number,
-          postcode,
-          city,
-          district,
-          subregion,
-          region,
-        municipalityCode: first.municipalityCode,
-        },
-        STREET_SAMPLE,
-        STREET_ALIASES,
-      );
-
-      if (strategy.area === "byen") {
-        if (strategy.source === "postal_district_fallback") {
-          const confidence = classifyLocationConfidence({
-            accuracy: confidenceAccuracy,
-            hasStreet: true,
-            hasCompleteRoutingAddress: true,
-          });
-          setArea("byen");
-          setKommune("");
-          setBydel(strategy.officialBydel);
-          setSelectedStreet(street);
-          setStreetQ(street);
-          setHouseNumberQ(
-            parsedNumber.number
-              ? String(parsedNumber.number) + (parsedNumber.suffix ?? "")
-              : "",
-          );
-          setPostalCodeQ(strategy.postcode);
-          resetStreetRouteState();
-          setDetectedArea({ ...detectedAreaBase, confidence });
-          setManualHospitalCode("");
-          setRequiresAddressConfirmation(
-            getConfidenceUx(confidence) === "confirm",
-          );
-          setDiagnostics((current) => ({
-            ...current,
-            confidence,
-            routingArea: "byen",
-            matchStatus: "postal_district_fallback",
-            matchSource: "postal_district_fallback",
-            fallbackPostcode: strategy.postcode,
-            destinationDistrict: strategy.officialBydel,
-          }));
-          closeAllDropdowns();
-          setLocationStatus("matched");
-          setLocationMessage(
-            confidence === "medium"
-              ? "Kontrollér den fundne adresse, før destinationen bruges."
-              : "",
-          );
-          return;
-        }
-
-        const routeResult = strategy.route;
-        const confidence = classifyLocationConfidence({
-          accuracy: confidenceAccuracy,
-          hasStreet: true,
-          hasCompleteRoutingAddress: routeResult.status === "single",
-        });
-        setArea("byen");
-        setKommune("");
-        setSelectedStreet(street);
-        setStreetQ(street);
-        setHouseNumberQ(
-          parsedNumber.number
-            ? String(parsedNumber.number) + (parsedNumber.suffix ?? "")
-            : "",
-        );
-        setPostalCodeQ(postcode);
-        setDetectedArea({ ...detectedAreaBase, confidence });
-        setManualHospitalCode("");
-
-        if (routeResult.status === "single") {
-          setBydel(routeResult.officialBydel);
-          setStreetRouteNeedsHouseNumber(false);
-          setStreetRouteNeedsPostalCode(false);
-          setRequiresAddressConfirmation(
-            getConfidenceUx(confidence) === "confirm",
-          );
-          setDiagnostics((current) => ({
-            ...current,
-            confidence,
-            routingArea: "byen",
-            matchStatus: routeResult.status,
-            matchType: routeResult.matchType,
-            matchedRule: routeResult.matchedRule,
-            destinationDistrict: routeResult.officialBydel,
-          }));
-          closeAllDropdowns();
-          setLocationStatus("matched");
-          setLocationMessage(
-            confidence === "medium"
-              ? "Kontrollér den fundne adresse, før destinationen bruges."
-              : "",
-          );
-          return;
-        }
-
-        setBydel("");
-        setRequiresAddressConfirmation(false);
-        setStreetRouteNeedsHouseNumber(
-          routeResult.status === "needs_house_number" ||
-            routeResult.status === "needs_side",
-        );
-        setStreetRouteNeedsPostalCode(
-          routeResult.status === "needs_postal_code",
-        );
-        setLocationStatus("not_found");
-        setSearchVisible(true);
-        setLocationMessage(
-          routeResult.status === "needs_house_number" ||
-            routeResult.status === "needs_side"
-            ? "Gaden er fundet. Indtast husnummeret for at finde den sikre destination."
-            : routeResult.status === "needs_postal_code"
-              ? "Gaden er fundet. Bekræft postnummeret for at finde den sikre destination."
-              : "Adressen kan ikke afgøres sikkert. Ret adressen, eller vælg hospital manuelt.",
-        );
-        setDiagnostics((current) => ({
-          ...current,
-          confidence,
-          routingArea: "byen",
-          matchStatus: routeResult.status,
-          matchFailure: routeResult.message,
-        }));
-        closeAllDropdowns();
-        return;
-      }
-
-      if (strategy.area === "region") {
-        const confidence = classifyLocationConfidence({
-          accuracy: confidenceAccuracy,
-          hasStreet: !!street,
-          hasCompleteRoutingAddress: true,
-        });
-        const confidenceUx = getConfidenceUx(confidence);
-        setArea(confidenceUx === "recovery" ? null : "region");
-        setBydel("");
-        setKommune(
-          confidenceUx === "recovery" ? "" : strategy.kommune,
-        );
-        setSelectedStreet(street);
-        setStreetQ(street || strategy.kommune);
-        setHouseNumberQ(
-          parsedNumber.number
-            ? String(parsedNumber.number) + (parsedNumber.suffix ?? "")
-            : "",
-        );
-        setPostalCodeQ(postcode);
-        resetStreetRouteState();
-        setDetectedArea({ ...detectedAreaBase, confidence });
-        setManualHospitalCode("");
-        setRequiresAddressConfirmation(
-          confidenceUx === "confirm",
-        );
-        setDiagnostics((current) => ({
-          ...current,
-          confidence,
-          routingArea: "region",
-          destinationMunicipality: strategy.kommune,
-        }));
-        closeAllDropdowns();
-        setLocationStatus(confidence === "poor" ? "poor_accuracy" : "matched");
-        setLocationMessage(
-          confidence === "medium"
-            ? "Kontrollér den fundne adresse, før destinationen bruges."
-            : confidence === "poor"
-              ? "Placeringen kan ikke bruges sikkert. Prøv GPS igen, eller indtast adressen manuelt."
-              : "",
-        );
-        return;
-      }
-
-      setArea(null);
-      setBydel("");
-      setKommune("");
-      setRequiresAddressConfirmation(false);
-      setDetectedArea({ ...detectedAreaBase, confidence: "poor" });
-      setLocationStatus("not_found");
-      setSearchVisible(true);
-      setLocationMessage(
-        strategy.reason === "unknown_city_street"
-          ? "Vejen findes ikke i den officielle visitationstabel. Ret adressen, prøv GPS igen, eller vælg hospital manuelt."
-          : strategy.reason === "missing_street"
-            ? "Adresseopslaget returnerede ingen vej. Indtast adressen manuelt, eller prøv GPS igen."
-            : t("dest_kommune_notmapped_body"),
-      );
+      applyGeocodedAddress(first, context);
     } catch (error: any) {
-      if (!locationMountedRef.current || requestId !== locationRequestRef.current) return;
+      if (!ownsRequest()) return;
       const message = String(error?.message ?? "");
       const lower = message.toLowerCase();
 
@@ -1855,7 +1598,7 @@ export default function DestinationTool() {
         setLocationMessage("Adresseopslaget er midlertidigt begrænset. Vent lidt, prøv igen, eller vælg manuelt.");
       } else if (lower.includes("cooldown") || lower.includes("på cooldown")) {
         setLocationStatus("geocode_failed");
-        setLocationMessage(message);
+        setLocationMessage(lang === "da" ? "Vent lidt og prøv igen." : "Wait a moment and retry.");
       } else if (error?.code === "offline") {
         setLocationStatus("geocode_failed");
         setLocationMessage(
@@ -1875,15 +1618,14 @@ export default function DestinationTool() {
         );
       } else {
         setLocationStatus("error");
-        setLocationMessage(message || t("dest_loc_error_body"));
+        setLocationMessage(t("dest_loc_error_body"));
       }
 
-      if (__DEV__) console.warn("GPS detection failed:", message);
     } finally {
-      if (locationMountedRef.current && requestId === locationRequestRef.current) {
+      if (ownsRequest()) {
+        locationInFlightRef.current = false;
         setDetectingLocation(false);
       }
-      locationInFlightRef.current = false;
     }
   };
 
@@ -1947,15 +1689,8 @@ export default function DestinationTool() {
     }
   };
 
-  useEffect(() => {
-    if (automaticGpsStartedRef.current) return;
-    automaticGpsStartedRef.current = true;
-    void detectLocation();
-    // One automatic lookup per mounted screen, not per state update.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const retryLocation = () => {
+    if (locationInFlightRef.current) return;
     lastGeocodeAtRef.current = 0;
     void detectLocation();
   };
@@ -2044,7 +1779,11 @@ export default function DestinationTool() {
                   {selectedCategoryLabel}
                 </Text>
                 <Text style={{ color: theme.colors.text, fontSize: 14, lineHeight: 20 }}>
-                  {lang === "da"
+                  {expired
+                    ? lang === "da" ? "Versionen er ikke gyldig nu. Brug gældende lokal instruks." : "This revision is outside its effective period. Use current local instructions."
+                    : unconfirmedStreet
+                      ? lang === "da" ? "Adressens tilknytning er ikke bekræftet. Kontrollér adressen i den lokale instruks." : "Unverified address mapping. Check the current local instructions."
+                      : lang === "da"
                     ? "Kilderne angiver forskellige hospitalskoder. Forslag og opkald er spærret. Afklar det fysiske modtagested i den gældende, godkendte lokale instruks."
                     : "Sources list different hospital codes. Suggestions and calls are blocked. Check the physical receiving site in the current approved local instruction."}
                 </Text>
@@ -2055,10 +1794,10 @@ export default function DestinationTool() {
           {!siteUnconfirmed && !resolvedHospital && !requiresAddressConfirmation && (
             <View testID="destination-awaiting-result" style={{ paddingVertical: 10, gap: 4 }}>
               <Text style={{ color: theme.colors.text, fontWeight: "800", fontSize: 17 }}>
-                {detectingLocation || locationStatus === "initial"
+                {detectingLocation
                   ? lang === "da" ? "Finder destination…" : "Finding destination…"
-                  : requiresAddressConfirmation
-                    ? lang === "da" ? "Bekræft placering" : "Confirm location"
+                  : locationStatus === "initial"
+                    ? lang === "da" ? "Vælg GPS eller manuel adresse" : "Choose GPS or enter an address"
                     : lang === "da" ? "Ingen sikker destination endnu" : "No confirmed destination yet"}
               </Text>
               <Text style={{ color: theme.colors.mutedText, fontSize: 13 }}>
@@ -2129,11 +1868,12 @@ export default function DestinationTool() {
                       style={{ color: theme.colors.text, fontSize: 14, lineHeight: 20, fontWeight: "700" }}
                     >
                       {lang === "da"
-                        ? "Nummeret er også angivet til psykiatrisk akutmodtagelse. Find N10A i den gældende lokale kontaktliste."
-                        : "This number is also listed for psychiatric emergency care. Check N10A in the current local directory."}
+                        ? "Kontaktfunktionen er omstridt. Brug gældende lokal kontaktliste."
+                        : "This contact role is disputed. Check the current local directory."}
                     </Text>
                   ) : (
-                    <View testID="destination-phone-call">
+                    <View testID="destination-phone-call" style={{ gap: 5 }}>
+                      <Text selectable style={{ color: theme.colors.text, fontSize: 16, fontWeight: "700" }}>{selectedHospitalPhone.phone}</Text>
                       <ToolActionButton
                         compact
                         tone="call"
@@ -2145,21 +1885,33 @@ export default function DestinationTool() {
                 </View>
               ) : (
                 <Text style={{ color: theme.colors.mutedText, fontSize: 13 }}>
-                  {lang === "da" ? "Intet telefonnummer fundet." : "No phone number found."}
+                  {lang === "da" ? "Ingen bekræftet kontakt. Brug lokal kontaktliste." : "No verified line. Use the local directory."}
                 </Text>
               )}
 
-              {!loadingHospitalPhones && !phoneContextPending &&
-                hospitalPhones.some((item) => item.source === "bundled") && (
-                  <Text style={{ color: theme.colors.warn, fontSize: 12, lineHeight: 17 }}>
-                    {lang === "da"
-                      ? "Offline-kontaktliste – verificér nummeret før opkald."
-                      : "Offline contact list – verify the number before calling."}
-                  </Text>
-                )}
             </ToolSurface>
           ) : null}
 
+          <View testID="destination-revision" style={{ gap: 3 }}>
+            <Text style={{ color: theme.colors.warn, fontSize: 13, fontWeight: "700" }}>
+              {lang === "da" ? "Vejledende · Kontrollér gældende lokal instruks" : "Advisory · Verify current local instructions"}
+            </Text>
+            <Text selectable style={{ color: theme.colors.mutedText, fontSize: 12 }}>
+              {snapshot.source === "bundle" ? lang === "da" ? "Medfølgende · Aktualitet ukendt" : "Bundled · Freshness unknown"
+                : snapshot.source === "cache" ? lang === "da" ? "Offlinekopi · Aktualitet ukendt" : "Cached · Freshness unknown"
+                : snapshot.source === "portal" ? "Portal" : "Firestore"}
+              {" · "}{visitationData.version}
+              {visitationData.updatedAt ? " · " + visitationData.updatedAt.slice(0, 10) : ""}
+              {lang === "da" ? " · Gældende fra " : " · Effective from "}
+              {visitationData.effectiveFrom ?? (lang === "da" ? "ukendt" : "unknown")}
+              {visitationData.effectiveUntil ? " – " + visitationData.effectiveUntil : ""}
+              {snapshot.notSaved ? lang === "da" ? " · Ikke gemt" : " · Not saved" : ""}
+            </Text>
+            {snapshot.data !== LOCAL_VISITATION_DATA && !area && !manualHospitalCode && !detectingLocation &&
+              !requiresAddressConfirmation && !streetQ && (
+              <Subtle>{lang === "da" ? "Ny version. Bekræft placeringen igen." : "New revision. Reconfirm location."}</Subtle>
+            )}
+          </View>
           <View style={{ width: "100%", minWidth: 0, gap: 10 }}>
             <View style={{ width: "100%", minWidth: 0 }}>
           <View
@@ -2199,7 +1951,7 @@ export default function DestinationTool() {
               }
               onOpen={toggleRegCatDropdown}
               onClose={() => setRegCatOpen(false)}
-              onSelect={(value) => { setRegCat(value); setDepartmentChooserVisible(false); }}
+              onSelect={(value) => { if (locationInFlightRef.current || requiresAddressConfirmation) invalidateLocation(); setRegCat(value); setDepartmentChooserVisible(false); }}
               onToggleFavourite={toggleCategoryFavourite}
             />}
 
@@ -2226,7 +1978,7 @@ export default function DestinationTool() {
               <Pressable
                 testID="destination-change-location"
                 accessibilityRole="button"
-                onPress={() => setSearchVisible(true)}
+                onPress={() => { invalidateLocation(); setSearchVisible(true); }}
                 style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 6 }}
               >
                 <Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>
@@ -2387,6 +2139,8 @@ export default function DestinationTool() {
                       <DestinationPrimaryButton
                         label={lang === "da" ? "Bekræft placering" : "Confirm location"}
                         onPress={() => {
+                          if (!detectedArea || nativeConfirmation.current !== detectedArea) return;
+                          nativeConfirmation.current = null;
                           setRequiresAddressConfirmation(false);
                           setLocationMessage("");
                         }}
@@ -2463,7 +2217,7 @@ export default function DestinationTool() {
                     <Label>{lang === "da" ? "Husnummer" : "House number"}</Label>
                     <Input
                       value={houseNumberQ}
-                      onChangeText={value => setHouseNumberQ(value.replace(/[^0-9a-zæøå]/giu, "").slice(0, 5))}
+                      onChangeText={value => { invalidateLocation(); setHouseNumberQ(value); }}
                       placeholder="Fx 13A"
                     />
                     <DestinationPrimaryButton
@@ -2491,7 +2245,7 @@ export default function DestinationTool() {
                     <Input
                       value={postalCodeQ}
                       onChangeText={value => {
-                        const postcode = value.replace(/\D/g, "").slice(0, 4);
+                        const postcode = value;
                         setPostalCodeQ(postcode);
                         if (applyStreetRoute(selectedStreet, "", parseHouseNumber(houseNumberQ).number, postcode || undefined))
                           setGpsStreetNeedsDetails(false);
@@ -2717,9 +2471,13 @@ export default function DestinationTool() {
                     <Input
                       value={houseNumberQ}
                       onChangeText={(value) => {
-                        const displayed = value
-                          .replace(/[^0-9a-zæøå]/giu, "")
-                          .slice(0, 6);
+                        const displayed = value;
+                        if (displayed && !/^[1-9]\d{0,3}[a-zæøå]?$/iu.test(displayed)) {
+                          invalidateLocation();
+                          setHouseNumberQ(value);
+                          setBydel(""); setManualHospitalCode(""); setUnconfirmedStreet(true);
+                          return;
+                        }
                         setHouseNumberQ(displayed);
                         applyStreetRoute(
                           selectedStreet,
@@ -2751,7 +2509,7 @@ export default function DestinationTool() {
                     <Input
                       value={postalCodeQ}
                       onChangeText={(value) => {
-                        const digits = value.replace(/\D/g, "").slice(0, 4);
+                        const digits = value;
                         setPostalCodeQ(digits);
                         applyStreetRoute(
                           selectedStreet,
@@ -2788,9 +2546,10 @@ export default function DestinationTool() {
               testID="destination-manual-hospital-toggle"
               accessibilityRole="button"
               accessibilityState={{ expanded: manualHospitalSectionVisible }}
-              onPress={() =>
-                setManualHospitalSectionVisible((current) => !current)
-              }
+              onPress={() => {
+                if (!manualHospitalSectionVisible) invalidateLocation();
+                setManualHospitalSectionVisible(current => !current);
+              }}
               style={({ pressed }) => ({
                 minHeight: 48,
                 alignItems: "center",
@@ -2828,6 +2587,7 @@ export default function DestinationTool() {
                   }}
                   options={MANUAL_HOSPITAL_CODES}
                   onSelect={(value) => {
+                    invalidateLocation();
                     setManualHospitalCode(value);
                     setManualHospitalOpen(false);
                   }}
@@ -2849,7 +2609,7 @@ export default function DestinationTool() {
                 {!!manualHospitalCode && (
                   <Pressable
                     accessibilityRole="button"
-                    onPress={() => setManualHospitalCode("")}
+                    onPress={() => { invalidateLocation(); setManualHospitalCode(""); }}
                     style={({ pressed }) => ({
                       minHeight: 48,
                       alignItems: "center",
@@ -2874,24 +2634,6 @@ export default function DestinationTool() {
             </MotionPresence>
           </View>}
 
-          {__DEV__ && Object.keys(diagnostics).length > 0 && (
-            <CollapsibleCard
-              title="GPS-diagnostik (kun udvikling)"
-              subtitle="Vises ikke i produktionsbuilds og sendes eller gemmes ikke."
-            >
-              <Text
-                selectable
-                style={{
-                  color: theme.colors.mutedText,
-                  fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
-                  fontSize: 12,
-                  lineHeight: 17,
-                }}
-              >
-                {JSON.stringify(diagnostics, null, 2)}
-              </Text>
-            </CollapsibleCard>
-          )}
           </View>
             </View>
           </View>
@@ -2899,7 +2641,13 @@ export default function DestinationTool() {
           <ClinicalDisclosure
             disclaimer={reference?.disclaimer[lang] ?? t("dest_page_disclaimer")}
             sourcesIntro={reference?.sourcesSub[lang] ?? t("dest_sources_sub")}
-            sources={renderedSources}
+            sources={[
+              { id: "regionh-acute-sites", title: "sundhed.dk · Akutte behandlingssteder",
+                subtitle: lang === "da" ? "22.10.2026 · Oversigt for praksis. Kontrollér den lokale præhospitale instruks."
+                  : "22.10.2026 · Primary care overview. Verify the local prehospital protocol.",
+                url: "https://www.sundhed.dk/sundhedsfaglig/information-til-praksis/hovedstaden/almen-praksis/patientbehandling/patientforloeb/visitation-hovedside/optageomraader-og-behandlingssteder-for-hovedfunktioner/behandlingssteder-akut/" },
+              ...renderedSources,
+            ]}
           />
         </ScrollView>
       </Screen>

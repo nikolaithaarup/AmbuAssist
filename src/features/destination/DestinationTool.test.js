@@ -20,6 +20,8 @@ const mountedRenderers = [];
 
 jest.setTimeout(15_000);
 
+jest.mock("../../services/geocodeCapability",()=>({geocodeAvailable:jest.fn().mockResolvedValue(true)}));
+
 jest.mock("expo-location", () => ({
   Accuracy: { Balanced: 3 },
   hasServicesEnabledAsync: (...args) => mockHasServicesEnabled(...args),
@@ -76,7 +78,8 @@ jest.mock("../../services/visitationService", () => {
   };
   return {
     LOCAL_VISITATION_DATA: data,
-    loadVisitationData: jest.fn().mockResolvedValue(data),
+    readVisitationCache: jest.fn().mockResolvedValue({ data, source: "bundle" }),
+    loadVisitationSnapshot: jest.fn().mockResolvedValue({ data, source: "bundle" }),
   };
 });
 
@@ -111,7 +114,7 @@ async function renderTool() {
 }
 
 async function pressGps(root) {
-  // Automatic lookup runs on mount. Flush completion without duplicating it.
+  // Start a single on-demand lookup and flush its pending callbacks.
   if (mockHasServicesEnabled.mock.calls.length === 0) {
     const container = root.findByProps({ testID: "destination-primary-gps" });
     const button = container.find(node => typeof node.props.onPress === "function");
@@ -179,9 +182,9 @@ describe("DestinationTool simplified entry flow", () => {
     ["BBH_neuro", "neurology", "+45 38 64 73 60", true],
     ["BBH_psykiatri", "psykiatri", "+4538647360", false],
     ["BBH_neuro", "neurology", "+4512345678", false],
-  ])("checks conflicts before offering a call for %s (%s, %s)", async (id, specialtyKey, phone, conflicted) => {
+  ])("never offers a non-matching department for %s (%s, %s)", async (id, specialtyKey, phone) => {
     jest.requireMock("../../dev/hospitalNumbers").getHospitalPhoneNumbersByCode.mockResolvedValue([{
-      hospitalCode: "BBH", id, specialtyKey, phone, displayNameDa: specialtyKey, source: "bundled",
+      hospitalCode: "BBH", active: true, id, specialtyKey, phone, displayNameDa: specialtyKey, source: "bundled",
     }]);
     mockReverseGeocode.mockResolvedValue([{
       street: "Jagtvej", streetNumber: "119", postalCode: "2200", city: "København N",
@@ -191,8 +194,8 @@ describe("DestinationTool simplified entry flow", () => {
     await pressGps(renderer.root);
     expect(renderedText(renderer.root)).toContain("BBH");
     const has = (testID) => renderer.root.findAllByProps({ testID }).length > 0;
-    expect(has("destination-contact-conflict")).toBe(conflicted);
-    expect(has("destination-phone-call")).toBe(!conflicted);
+    expect(has("destination-phone-call")).toBe(false);
+    expect(renderedText(renderer.root)).not.toContain(phone);
   });
 
   describe("receiving site confirmation", () => {
@@ -226,7 +229,7 @@ describe("DestinationTool simplified entry flow", () => {
     };
 
     beforeEach(() => {
-      phones.mockResolvedValue([contact]);
+      phones.mockImplementation(async hospitalCode => [{ ...contact, hospitalCode, active: true }]);
     });
 
     test.each([
@@ -293,10 +296,10 @@ describe("DestinationTool simplified entry flow", () => {
   });
 
   // destination-compact-call-regression-v1
-  test("compact result hides the dialled digits, but retains the selected contact and call action", async () => {
+  test("compact result leaves the verified main number selectable when a dialler cannot start", async () => {
     const phones = jest.requireMock("../../dev/hospitalNumbers").getHospitalPhoneNumbersByCode;
     phones.mockResolvedValue([{
-      id: "test-main", specialtyKey: "main", displayNameDa: "Hovednummer",
+      hospitalCode: "HVH", active: true, id: "test-main", specialtyKey: "main", displayNameDa: "Hovednummer",
       displayNameEn: "Main number", phone: "+4512345678", source: "remote",
     }]);
     mockReverseGeocode.mockResolvedValue([{
@@ -312,7 +315,8 @@ describe("DestinationTool simplified entry flow", () => {
     expect(root.findAllByProps({ testID: "destination-phone-type" }).length).toBeGreaterThan(0);
     expect(root.findAllByProps({ testID: "destination-phone-call" }).length).toBeGreaterThan(0);
     expect(renderedText(root)).toContain("Hovednummer");
-    expect(renderedText(root)).not.toContain("+4512345678");
+    expect(renderedText(root)).toContain("+4512345678");
+    expect(root.findAllByProps({ selectable: true }).some(node => node.props.children === "+4512345678")).toBe(true);
   });
 
   test("GPS confirmation shows the selection UI without duplicate status panel", async () => {
@@ -329,11 +333,98 @@ describe("DestinationTool simplified entry flow", () => {
     expect(renderedText(renderer.root)).not.toContain("Placering kræver handling");
   });
 
-  test("starts GPS automatically once when the page mounts", async () => {
+  test("no GPS or permission request until explicit use", async () => {
     const renderer = await renderTool();
+    expect(mockHasServicesEnabled).not.toHaveBeenCalled();
+    expect(mockGetPermissions).not.toHaveBeenCalled();
+    await pressGps(renderer.root);
     expect(mockHasServicesEnabled).toHaveBeenCalledTimes(1);
     expect(renderer.root.findAllByProps({ testID: "destination-primary-gps" }).length).toBeGreaterThan(0);
     expect(renderer.root.findAllByProps({ testID: "destination-department-toggle" }).length).toBeGreaterThan(0);
+  });
+
+  test.each(["manual", "hospital", "municipality", "error"])("late GPS cannot overwrite %s", async kind => {
+    let finish;
+    mockReverseGeocode.mockImplementationOnce(() => new Promise((resolve, reject) => {
+      finish = () => kind === "error" ? reject(new Error("LOCATION_TIMEOUT"))
+        : resolve([{ city: "Hillerød", street: "Syntetisk testvej", municipalityCode: "0219" }]);
+    }));
+    const { root } = await renderTool();
+    await pressGps(root);
+    if (kind === "hospital") {
+      await act(async () => { root.findByProps({ testID: "destination-manual-hospital-toggle" }).props.onPress(); });
+      await act(async () => { root.find(n => n.props.label === "Hospital" && n.props.onSelect).props.onSelect("RH"); });
+    } else {
+      await act(async () => { root.findByProps({ testID: "destination-change-location" }).props.onPress(); });
+      await act(async () => {
+        if (kind === "municipality") {
+          root.find(n => n.props.sections && n.props.onSelect).props.onSelect("kommune:Hvidovre");
+        } else {
+          root.findByType(TextInput).props.onChangeText("Hvidovre");
+        }
+      });
+    }
+    await act(async () => { finish(); });
+    expect(renderedText(root)).toContain(kind === "hospital" ? "RH" : "HVH");
+    expect(renderedText(root)).not.toContain("NOH");
+    expect(renderedText(root)).not.toContain("tog for lang tid");
+    expect(root.findAllByProps({ testID: "destination-gps-confirmation" })).toHaveLength(0);
+  });
+
+  test("old rejection cannot finish, throttle or supply a subsequent lookup", async () => {
+    let stale, current;
+    mockReverseGeocode
+      .mockImplementationOnce(() => new Promise((_, reject) => { stale = reject; }))
+      .mockImplementationOnce(() => new Promise(resolve => { current = resolve; }));
+    const { root } = await renderTool();
+    await pressGps(root);
+    await act(async () => { root.findByProps({ testID: "destination-change-location" }).props.onPress(); });
+    const retry = () => root.findByProps({ testID: "destination-primary-gps" })
+      .find(node => typeof node.props.onPress === "function").props.onPress();
+    await act(async () => { retry(); });
+    expect(mockReverseGeocode).toHaveBeenCalledTimes(2);
+    await act(async () => { stale(new Error("rate limit")); });
+    await act(async () => { retry(); });
+    expect(mockReverseGeocode).toHaveBeenCalledTimes(2);
+    await act(async () => { current([{ city: "Hvidovre", street: "Syntetisk testvej", municipalityCode: "0167" }]); });
+    expect(renderedText(root)).toContain("HVH");
+    expect(renderedText(root)).not.toContain("begrænset");
+  });
+
+  test("late position failure after a manual choice does not retry or geocode", async () => {
+    let fail;
+    mockGetCurrentPosition.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    const { root } = await renderTool();
+    await pressGps(root);
+    await act(async () => { root.findByProps({ testID: "destination-change-location" }).props.onPress(); });
+    await act(async () => { root.findByType(TextInput).props.onChangeText("Hvidovre"); });
+    await act(async () => { fail(new Error("LOCATION_TIMEOUT")); });
+    expect(mockGetCurrentPosition).toHaveBeenCalledTimes(1);
+    expect(mockReverseGeocode).not.toHaveBeenCalled();
+    expect(renderedText(root)).toContain("HVH");
+  });
+
+  test("a revision swap discards prior district and requires a fresh lookup", async () => {
+    const service = jest.requireMock("../../services/visitationService");
+    let finish;
+    service.loadVisitationSnapshot.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { root } = await renderTool();
+    await act(async () => { root.findByProps({ testID: "destination-change-location" }).props.onPress(); });
+    await act(async () => { root.findByType(TextInput).props.onChangeText("Hvidovre"); });
+    expect(renderedText(root)).toContain("HVH");
+    await act(async () => { finish({ source: "cache", data: { ...service.LOCAL_VISITATION_DATA, version: "synthetic-v2" } }); });
+    expect(renderedText(root)).toContain("synthetic-v2");
+    expect(renderedText(root)).toContain("Bekræft placeringen igen");
+    expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+  });
+
+  test.each(["Sankt Peders Stræde", "Sølvgade"])("unverified street %s has no hospital or override", async street => {
+    const { root } = await renderTool();
+    await act(async () => { root.findByProps({ testID: "destination-change-location" }).props.onPress(); });
+    await act(async () => { root.findByType(TextInput).props.onChangeText(street); });
+    expect(renderedText(root)).toContain("Modtagested ikke bekræftet");
+    expect(root.findAllByProps({ testID: "destination-manual-hospital-toggle" })).toHaveLength(0);
+    expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
   });
 
   test("GPS automatically routes a high-confidence Copenhagen address", async () => {

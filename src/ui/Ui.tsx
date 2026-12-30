@@ -68,9 +68,13 @@ export function Screen({
 
   return (
     <SafeAreaView style={styles.safe} edges={safeAreaEdges}>
+      <View style={[{flex:1,minHeight:0},Platform.OS==="web" && {
+        paddingLeft:"var(--ambu-safe-left, 0px)",paddingRight:"var(--ambu-safe-right, 0px)"
+      } as unknown as ViewStyle]}>
       <ResponsiveToolContainer style={[styles.inner, webLayout, style]}>
         {children}
       </ResponsiveToolContainer>
+      </View>
     </SafeAreaView>
   );
 }

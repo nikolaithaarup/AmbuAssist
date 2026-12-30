@@ -65,3 +65,13 @@ describe("crew perks directory", () => {
     expect(filterToolSearch(FAVOURITABLE_TOOLS, "kaffe visitation", title)).toEqual([]);
   });
 });
+
+test.each([
+  ["nihss","NIHSS"], ["press","PreSS"], ["hints","svimmelhed"], ["apgar","newborn"],
+  ["flacc","smerter"], ["bvc","Brøset"], ["cfs","frailty"], ["abcstamp","ABC-STAMP"],
+  ["radio","SINE"], ["lovgivning","law"],
+])("canonical favourite %s is searchable by %s",(name,query)=>{
+  const path="/tools/assessment-tools/"+name;
+  expect(filterToolSearch(FAVOURITABLE_TOOLS,query,tool=>tool.titleKey).map(t=>t.path)).toContain(path);
+  expect(orderedFavouriteTools([path],FAVOURITABLE_TOOLS)).toHaveLength(1);
+});

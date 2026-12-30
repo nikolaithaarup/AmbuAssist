@@ -60,11 +60,11 @@ export function AboutSupportScreen({ initialSection, footer, hideAccount = false
     const subject = encodeURIComponent(bug
       ? (lang === "da" ? "Fejl i AmbuAssist" : "AmbuAssist bug report")
       : t("contact_email_subject"));
-    const body = encodeURIComponent(bug
+    const body = encodeURIComponent((lang==="da"?"Medtag aldrig patientoplysninger.\n\n":"Never include patient information.\n\n") + (bug
       ? (lang === "da"
         ? "Hej Nikolai,\n\nHvor i appen?\n\nHvad skete der?\n\nHvad forventede du?\n\n"
         : "Hi Nikolai,\n\nWhere in the app?\n\nWhat happened?\n\nWhat did you expect?\n\n")
-      : t("contact_email_body_greeting") + "\n\n");
+      : t("contact_email_body_greeting") + "\n\n"));
     try {
       await Linking.openURL("mailto:" + SUPPORT_EMAIL + "?subject=" + subject + "&body=" + body);
     } catch {
@@ -94,6 +94,10 @@ export function AboutSupportScreen({ initialSection, footer, hideAccount = false
             onStudio={() => void openStudio()}
             onSibling={() => { void Linking.openURL("https://flashmedic.synapsestudio.dk").catch(() => {}); }}
           />
+          <View style={{gap:4}}>
+            <Text selectable testID="support-copy-email" style={{color:theme.colors.headingAccent,fontWeight:"700"}}>{SUPPORT_EMAIL}</Text>
+            <Text style={{color:theme.colors.warn,fontWeight:"700"}}>{lang==="da"?"Medtag aldrig patientoplysninger i feedback eller billeder.":"Never include patient information in feedback or images."}</Text>
+          </View>
           <Text style={{ color: theme.colors.mutedText, fontSize: 12, lineHeight: 18, paddingHorizontal: 2 }}>
             {lang === "da"
               ? "Til faglig støtte – ikke en erstatning for klinisk vurdering. Akut behandling må aldrig forsinkes."
@@ -121,11 +125,15 @@ export function AboutSupportScreen({ initialSection, footer, hideAccount = false
             </SupportSection>
             <SupportSection
               id="app"
-              title={t("about_info_title")}
+              title={t("about_privacy_row_title")}
               subtitle=""
               open={openSection === "app"}
               onToggle={() => toggle("app")}
             >
+              <Body>{t("about_privacy_local")}</Body>
+              <Body>{t("about_privacy_auth")}</Body>
+              <Body>{process.env.EXPO_PUBLIC_USAGE_TELEMETRY_APPROVED==="true" ? t("about_privacy_usage") : lang==="da"?"Brugsrapportering til Portal er slået fra.":"Usage reporting to Portal is off."}</Body>
+              <Body>{t("about_privacy_feedback")}</Body>
               <Body>AmbuAssist · {t("about_info_version")} {appVersion}</Body>
               <Body>{t("about_info_use_value")}</Body>
             </SupportSection>

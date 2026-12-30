@@ -209,8 +209,8 @@ export default function BurnsPage() {
 
   const sourcesSubText =
     lang === "da"
-      ? "Kildegrundlag for brandsårsbehandling, RH-kontakt, TBSA-vurdering og modificeret Parkland-estimat."
-      : "Source basis for burn treatment, RH contact, TBSA assessment and modified Parkland estimate.";
+      ? "RH-kontakt og brandsår. Lokal godkendelse af TBSA og væskeformel er ikke bekræftet."
+      : "RH contact and burns. Local approval of the TBSA and fluid formula is unconfirmed.";
 
   const renderedSources = [
     {

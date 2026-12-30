@@ -11,17 +11,25 @@ describe("privacy-conscious usage reporting", () => {
 
   beforeEach(() => {
     Object.defineProperty(Platform, "OS", { configurable: true, value: "web" });
+    process.env.EXPO_PUBLIC_USAGE_TELEMETRY_APPROVED = "true";
     resetUsageForTests();
     global.fetch = jest.fn().mockResolvedValue({ ok: true }) as jest.Mock;
   });
 
   afterAll(() => {
+    delete process.env.EXPO_PUBLIC_USAGE_TELEMETRY_APPROVED;
     Object.defineProperty(Platform, "OS", {
       configurable: true,
       value: originalPlatform,
     });
   });
 
+  test("default does not send account-linked usage telemetry", async () => {
+    delete process.env.EXPO_PUBLIC_USAGE_TELEMETRY_APPROVED;
+    await recordAppOpen();
+    await recordToolOpen("cardiac-resuscitation");
+    expect(fetch).not.toHaveBeenCalled();
+  });
   test("maps only allow-listed routes to aggregate tool identifiers", () => {
     expect(usageToolForPath("/tools/destination")).toBe("destination");
     expect(

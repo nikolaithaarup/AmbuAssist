@@ -32,6 +32,16 @@ export const ABOUT_SUPPORT_TOOL: ToolDefinition = {
 
 export const FAVOURITABLE_TOOLS: ToolDefinition[] = [
   ...HOME_TOOLS,
+  { path: "/tools/assessment-tools/nihss", titleKey: "nihss_title", searchTerms: "stroke apopleksi slagtilfælde national institutes health stroke scale neurologi" },
+  { path: "/tools/assessment-tools/press", titleKey: "press_title", searchTerms: "stroke præhospital apopleksi prehospital stroke score" },
+  { path: "/tools/assessment-tools/hints", titleKey: "tool_hints_title", searchTerms: "svimmelhed dizziness vertigo nystagmus hints+" },
+  { path: "/tools/assessment-tools/apgar", titleKey: "tool_apgar_title", searchTerms: "nyfødt newborn barn neonate" },
+  { path: "/tools/assessment-tools/flacc", titleKey: "tool_flacc_title", searchTerms: "pain børn smerter barn paediatric" },
+  { path: "/tools/assessment-tools/bvc", titleKey: "tool_bvc_title", searchTerms: "brøset violence checklist vold aggression voldsrisiko" },
+  { path: "/tools/assessment-tools/cfs", titleKey: "tool_cfs_title", searchTerms: "clinical frailty scale skrøbelighed geriatri" },
+  { path: "/tools/assessment-tools/abcstamp", titleKey: "abcstamp_title", searchTerms: "abc stamp abc-stamp adfærd observation behaviour mental status psykiatri" },
+  { path: "/tools/assessment-tools/radio", titleKey: "tool_radio_reference_title", searchTerms: "sine radiobrug radio use communication kommunikation" },
+  { path: "/tools/assessment-tools/lovgivning", titleKey: "tool_legal_reference_title", searchTerms: "law legislation jura legal lovgivning" },
   { path: "/tools/brandsaar", titleKey: "tool_burns_title" },
   { path: "/tools/assessment-tools/news2", titleKey: "tool_news2_title" },
   { path: "/tools/assessment-tools/wells-dvt", titleKey: "tool_wells_title" },

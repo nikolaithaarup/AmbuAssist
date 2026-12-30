@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
+import { useContext, useState } from "react";
 import {
   Alert,
   Linking,
@@ -48,6 +49,7 @@ export function ClinicalDisclosure({
   const { t } = useT();
   const pwa = Platform.OS === "web";
   const reducedMotion = useReducedMotionPreference(pwa);
+  const insets=useContext(SafeAreaInsetsContext);
   const [open, setOpen] = useState(false);
   const sourceCount = sources.length;
   const triggerLabel = formatClinicalDisclosureTriggerLabel(
@@ -111,8 +113,9 @@ export function ClinicalDisclosure({
               borderColor: theme.colors.cardBorder,
               backgroundColor: theme.colors.card,
               paddingTop: 18,
-              paddingHorizontal: 18,
-              paddingBottom: 12,
+              paddingLeft: pwa ? "calc(18px + var(--ambu-safe-left, env(safe-area-inset-left, 0px)))" as unknown as number : 18+(insets?.left??0),
+              paddingRight: pwa ? "calc(18px + var(--ambu-safe-right, env(safe-area-inset-right, 0px)))" as unknown as number : 18+(insets?.right??0),
+              paddingBottom: 12+(insets?.bottom??0),
               gap: 12,
             }}
           >

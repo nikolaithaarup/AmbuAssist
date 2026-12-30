@@ -42,6 +42,14 @@ const TITLE_KEYS: Record<string, any> = {
   "/tools/contact": "tool_contact_title",
   "/tools/about": "tool_about_title",
   "/tools/about-support": "tool_about_support_title",
+  "/tools/assessment-tools/nihss": "nihss_title",
+  "/tools/assessment-tools/press": "press_title",
+  "/tools/assessment-tools/hints": "tool_hints_title",
+  "/tools/assessment-tools/apgar": "tool_apgar_title",
+  "/tools/assessment-tools/flacc": "tool_flacc_title",
+  "/tools/assessment-tools/bvc": "tool_bvc_title",
+  "/tools/assessment-tools/cfs": "tool_cfs_title",
+  "/tools/assessment-tools/abcstamp": "abcstamp_title",
   "/tools/assessment-tools/news2": "tool_news2_title",
   "/tools/assessment-tools/wells-dvt": "tool_wells_title",
   "/tools/assessment-tools/spinal-trauma": "tool_spine_title",
@@ -78,6 +86,9 @@ export default function ToolsLayout() {
   const showExpandedRail = Platform.OS === "web" && isExpanded;
   const statusBarH =
     Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : insets.top;
+  const side=(edge:"left"|"right",extra=0)=> Platform.OS==="web"
+    ? `calc(max(${insets[edge]}px, var(--ambu-safe-${edge}, env(safe-area-inset-${edge}, 0px))) + ${extra}px)` as unknown as number
+    : insets[edge]+extra;
   const headerBarHeight =
     Platform.OS === "web" ? (isCompact ? 56 : 60) : HEADER_BAR_HEIGHT;
   const topOffset = statusBarH + headerBarHeight;
@@ -243,8 +254,8 @@ export default function ToolsLayout() {
           style={{
             position: "absolute",
             top: 0,
-            left: 0,
-            right: 0,
+            left: side("left"),
+            right: side("right"),
             height: topOffset,
             zIndex: 1000,
             paddingTop: statusBarH,
@@ -304,7 +315,8 @@ export default function ToolsLayout() {
             lineHeight: isCompact ? 17 : 19,
             fontWeight: "700",
             textAlign: "center",
-            marginHorizontal: 74,
+            marginLeft: showBack ? 96 : 12,
+            marginRight: favouriteControl ? 60 : 12,
           }}
         >
           {title}
@@ -339,7 +351,7 @@ export default function ToolsLayout() {
       />
       </ScreenFooterContext.Provider>
       </View>
-      {showFooter && <View testID="tools-navigation-footer" style={{ flexShrink: 0, paddingLeft: showExpandedRail ? EXPANDED_TOOL_RAIL_WIDTH + 12 : insets.left + 4, paddingRight: insets.right + 4, backgroundColor: theme.colors.backgroundBase }}>
+      {showFooter && <View testID="tools-navigation-footer" style={{ flexShrink: 0, paddingLeft: showExpandedRail ? EXPANDED_TOOL_RAIL_WIDTH + 12 : side("left",4), paddingRight: side("right",4), backgroundColor: theme.colors.backgroundBase }}>
         <HomeBottomBar active={pathname === "/tools/contact" ? "contact" : "home"} isDa={lang === "da"} onSelect={selectTab}/>
       </View>}
     </Background>

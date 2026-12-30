@@ -1,3 +1,4 @@
+import { scoreReference, unavailableChoice } from "./scoreReview";
 import type { Key } from "../../i18n/strings";
 import { useT } from "../../i18n/useT";
 import type { ReferenceDoc } from "../../services/referenceService";
@@ -17,10 +18,10 @@ const definitions: readonly { id: string; titleKey: Key; options: readonly Key[]
 
 export default function FlaccContent({ lang, reference }: { lang: "en" | "da"; reference: ReferenceDoc | null }) {
   const { t } = useT();
-  const items: FixedChoiceItem<number>[] = definitions.map((item) => ({
+  const items: FixedChoiceItem<number | null>[] = definitions.map((item) => ({
     id: item.id,
     title: t(item.titleKey),
-    choices: item.options.map((labelKey, points) => ({ value: points, label: t(labelKey), badge: String(points) })),
+    choices: [...item.options.map((labelKey, points) => ({ value: points, label: t(labelKey), badge: String(points) })), unavailableChoice(lang)],
   }));
   return (
     <FixedChoiceAssessment
@@ -30,14 +31,16 @@ export default function FlaccContent({ lang, reference }: { lang: "en" | "da"; r
       evaluate={(answers) => {
         const total = sumAssessmentAnswers(definitions.map((item) => item.id), answers);
         if(total===null) return {score:"—",interpretation:lang==="da"?"Ufuldstændig vurdering":"Assessment incomplete"};
-        const severityKey = { none: "flacc_severity_0", mild: "flacc_severity_mild", moderate: "flacc_severity_mod", severe: "flacc_severity_severe" }[classifyFlacc(total)] as Key;
+        const band = classifyFlacc(total);
+        if (!band) return {score:"—",interpretation:t("flacc_needAll")};
+        const severityKey = { none: "flacc_severity_0", mild: "flacc_severity_mild", moderate: "flacc_severity_mod", severe: "flacc_severity_severe" }[band] as Key;
         return {
           score: `${t("flacc_scoreLabel")} ${total} / 10`,
           interpretation: t(severityKey),
           supportingText: t("flacc_result_disclaimer"),
         };
       }}
-      reference={reference}
+      reference={scoreReference("flacc", reference)}
       lang={lang}
       footer={t("flacc_disclaimer")}
     />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -24,52 +24,21 @@ import {
   getAssessmentUiLabels,
   useAssessmentFlow,
 } from "../../../src/features/assessment-flow/AssessmentFlow";
-import { getSpinalTraumaTransition, isSpinalTraumaStep } from "../../../src/domain/assessments/spinalTrauma";
+import {
+  getSpinalTraumaTransition, isSpinalTraumaStep, spinalOutcome,
+  type SpinalTraumaStepId as StepId, type SpinalTraumaAnswer as AnswerKey,
+} from "../../../src/domain/assessments/spinalTrauma";
+import { scoreReference } from "../../../src/features/assessment-tools/scoreReview";
 
-type AnswerKey = "yes" | "no";
-type StepId = "penetrating" | "critical" | "tenderOrNeuro";
-type OutcomeId = "none" | "spinal" | "timeCritical";
-
-type Step = {
-  id: StepId;
-  titleKey: Key;
-  questionKey: Key;
-  noteKey?: Key;
-  yesNext?: StepId | OutcomeId;
-  noNext?: StepId | OutcomeId;
-};
-
-type Selection = { stepId: StepId; answer: AnswerKey };
-
-const steps: Step[] = [
-  {
-    id: "penetrating",
-    titleKey: "spine_step1_title",
-    questionKey: "spine_step1_q",
-    noteKey: "spine_step1_note",
-    yesNext: "none",
-    noNext: "critical",
-  },
-  {
-    id: "critical",
-    titleKey: "spine_step2_title",
-    questionKey: "spine_step2_q",
-    noteKey: "spine_step2_note",
-    yesNext: "timeCritical",
-    noNext: "tenderOrNeuro",
-  },
-  {
-    id: "tenderOrNeuro",
-    titleKey: "spine_step3_title",
-    questionKey: "spine_step3_q",
-    noteKey: "spine_step3_note",
-    yesNext: "spinal",
-    noNext: "none",
-  },
+const steps: {id: StepId; questionKey: Key}[] = [
+  { id: "eligibility", questionKey: "spine_info_trauma" },
+  { id: "penetrating", questionKey: "spine_step1_q" },
+  { id: "critical", questionKey: "spine_step2_q" },
+  { id: "tenderOrNeuro", questionKey: "spine_step3_q" },
 ];
 
 const flowDefinition: AssessmentDefinition<StepId, AnswerKey> = {
-  startStepId: "penetrating",
+  startStepId: "eligibility",
   steps: steps.map((step) => ({
     id: step.id,
     next: (answer) => {
@@ -78,40 +47,12 @@ const flowDefinition: AssessmentDefinition<StepId, AnswerKey> = {
     },
   })),
   totalSteps: (answers) => {
-    if (answers.penetrating === "yes") return 1;
-    if (answers.critical === "yes") return 2;
-    return 3;
+    if (answers.eligibility && answers.eligibility !== "yes") return 1;
+    if (answers.penetrating && answers.penetrating !== "no") return 2;
+    if (answers.critical && answers.critical !== "no") return 3;
+    return 4;
   },
 };
-
-function outcomeFromSelections(selections: Selection[]): OutcomeId | null {
-  let current: StepId | OutcomeId = "penetrating";
-  const selMap = new Map<StepId, AnswerKey>();
-  selections.forEach((s) => selMap.set(s.stepId, s.answer));
-
-  for (let i = 0; i < 10; i++) {
-    if (
-      current === "none" ||
-      current === "spinal" ||
-      current === "timeCritical"
-    ) {
-      return current;
-    }
-
-    const step = steps.find((s) => s.id === current);
-    if (!step) return null;
-
-    const ans = selMap.get(step.id);
-    if (!ans) return null;
-
-    current =
-      ans === "yes"
-        ? (step.yesNext as StepId | OutcomeId)
-        : (step.noNext as StepId | OutcomeId);
-  }
-
-  return null;
-}
 
 export default function SpinalTraumaFlow() {
   const { t } = useT();
@@ -144,36 +85,30 @@ export default function SpinalTraumaFlow() {
     };
   }, []);
 
-  const selections = flow.state.path.flatMap((stepId) => {
-    const answer = flow.state.answers[stepId];
-    return answer ? [{ stepId, answer }] : [];
-  });
-  const currentStepId = flow.currentStepId;
-
-  const currentStep = useMemo(
-    () => (currentStepId ? steps.find((s) => s.id === currentStepId) : null),
-    [currentStepId],
-  );
-
-  const outcome = useMemo(
-    () => outcomeFromSelections(selections),
-    [selections],
-  );
-
-  const disclaimerText = reference?.disclaimer?.[lang] ?? "";
-  const sourcesSubText = reference?.sourcesSub?.[lang] ?? "";
+  const currentStep = steps.find((step) => step.id === flow.currentStepId);
+  const outcome = spinalOutcome(flow.state.answers);
+  const sources = scoreReference("spine", reference);
+  const disclaimerText = sources.disclaimer[lang];
+  const sourcesSubText = sources.sourcesSub[lang];
+  const da = lang === "da";
   const labels = getAssessmentUiLabels(lang);
-  const outcomeTitle = outcome === "none"
+  const outcomeTitle = outcome === "unavailable"
+    ? (da ? "Ingen anbefaling" : "No recommendation")
+    : outcome === "none"
     ? t("spine_outcome_none_title")
     : outcome === "spinal"
       ? t("spine_outcome_spinal_title")
       : t("spine_outcome_time_title");
-  const outcomeBody = outcome === "none"
+  const outcomeBody = outcome === "unavailable"
+    ? (da ? "Uden for målgruppen eller uafklarede fund. Følg lokal traumeinstruks." : "Outside scope or uncertain findings. Follow local trauma guidance.")
+    : outcome === "none"
     ? t("spine_outcome_none_body")
     : outcome === "spinal"
       ? t("spine_outcome_spinal_body")
       : t("spine_outcome_time_body");
-  const outcomePractical = outcome === "none"
+  const outcomePractical = outcome === "unavailable"
+    ? t("spine_page_disclaimer")
+    : outcome === "none"
     ? t("spine_outcome_none_practical")
     : outcome === "spinal"
       ? t("spine_outcome_spinal_practical")
@@ -183,7 +118,7 @@ export default function SpinalTraumaFlow() {
     <Background>
       <Screen>
         <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
-          <ToolPageHeader title={t("spine_title")} subtitle={t("spine_sub")} />
+          <ToolPageHeader title={t("spine_title")} subtitle={t("spine_info_trauma")} />
 
           <ToolSurface style={{ paddingVertical: 4, paddingHorizontal: 10, gap: 5 }}>
             <Pressable
@@ -227,12 +162,15 @@ export default function SpinalTraumaFlow() {
             />
           ) : currentStep ? (
             <AssessmentQuestionCard
-              title={t(currentStep.questionKey)}
-              subtitle={`${t(currentStep.titleKey)}${currentStep.noteKey ? ` · ${t(currentStep.noteKey)}` : ""}`}
+              title={currentStep.id === "eligibility"
+                ? (da ? "Er alle ovenstående kriterier opfyldt?" : "Are all the above criteria met?")
+                : t(currentStep.questionKey)}
+              subtitle={da ? "Vælg kun nej ved sikker vurdering. Forsink aldrig ABCDE eller transport." : "Only answer no when certain. Never delay ABCDE or transport."}
               progress={flow.progress}
               choices={[
                 { label: t("yes"), value: "yes" as const },
                 { label: t("no"), value: "no" as const },
+                { label: da ? "Kan ikke vurderes" : "Cannot assess", value: "unavailable" as const },
               ]}
               selected={flow.state.answers[currentStep.id]}
               onSelect={(answer) => flow.answer(currentStep.id, answer)}
@@ -245,7 +183,7 @@ export default function SpinalTraumaFlow() {
           <ClinicalDisclosure
             disclaimer={disclaimerText}
             sourcesIntro={sourcesSubText}
-            sources={(reference?.sources ?? []).map((source) => ({
+            sources={sources.sources.map((source) => ({
               id: source.id,
               title: source.title?.[lang] ?? source.title?.en ?? "",
               subtitle: source.subtitle?.[lang] ?? source.subtitle?.en ?? "",

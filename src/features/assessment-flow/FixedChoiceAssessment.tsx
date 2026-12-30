@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
+import { theme } from "../../ui/theme";
 import type { AssessmentDefinition } from "../../domain/assessment-flow/flow";
 import type { ReferenceDoc } from "../../services/referenceService";
 import { Subtle, Title } from "../../ui/Ui";
@@ -34,6 +35,7 @@ export function FixedChoiceAssessment<Answer>({
   reference,
   lang,
   footer,
+  warningForAnswers,
 }: {
   title: string;
   showTitle?: boolean;
@@ -43,6 +45,7 @@ export function FixedChoiceAssessment<Answer>({
   reference: ReferenceDoc | null;
   lang: "en" | "da";
   footer?: string;
+  warningForAnswers?: (answers: Partial<Record<string, Answer>>) => string | undefined;
 }) {
   const ids = items.map((item) => item.id).join("|");
   const definition = useMemo<AssessmentDefinition<string, Answer>>(
@@ -57,9 +60,10 @@ export function FixedChoiceAssessment<Answer>({
     [ids],
   );
   const flow = useAssessmentFlow(definition);
+  const warning = warningForAnswers?.(flow.state.answers);
   const current = items.find((item) => item.id === flow.currentStepId);
   const result = flow.state.completed && items.every(item =>
-    item.choices.some(choice => Object.is(choice.value,flow.state.answers[item.id]))
+    flow.state.answers[item.id] !== null && item.choices.some(choice => Object.is(choice.value,flow.state.answers[item.id]))
   ) ? evaluate(flow.state.answers) : {score:"—",interpretation:lang==="da"?"Ufuldstændig vurdering":"Assessment incomplete",supportingText:undefined};
 
   return (
@@ -68,6 +72,7 @@ export function FixedChoiceAssessment<Answer>({
         {showTitle ? <Title style={{ fontSize: 17, lineHeight: 22 }}>{title}</Title> : null}
         {intro ? <Subtle style={{ fontSize: 13, lineHeight: 18 }}>{intro}</Subtle> : null}
       </View> : null}
+      {warning && <Text accessibilityRole="alert" style={{ color: theme.colors.warn, fontWeight: "800" }}>{warning}</Text>}
       {flow.state.completed ? (
         <AssessmentResultCard
           score={result.score}

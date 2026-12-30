@@ -41,8 +41,6 @@ const sources = [
 export default function AbcStampContent({ lang, reference }: { lang: "en" | "da"; reference: ReferenceDoc | null }) {
   const localReference: ReferenceDoc = {
     key: "abcstamp",
-    version: 1,
-    updatedAt: "",
     ...reference,
     disclaimer,
     sourcesSub: {

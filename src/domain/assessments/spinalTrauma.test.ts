@@ -7,6 +7,7 @@ import {
 import {
   getSpinalTraumaTransition,
   isSpinalTraumaStep,
+  spinalOutcome,
   type SpinalTraumaAnswer,
   type SpinalTraumaStepId,
 } from "./spinalTrauma";
@@ -46,5 +47,23 @@ describe("spinal trauma decision regression", () => {
     expect(state.path).toEqual(["penetrating", "critical"]);
     expect(state.answers).toEqual({ penetrating: "no", critical: "yes" });
     expect(getSpinalTraumaTransition("critical", "yes")).toBe("timeCritical");
+  });
+});
+
+describe("SST adult flowchart §8 requires eligibility and definite answers", () => {
+  test("does not give a negative recommendation for missing scope or uncertain findings", () => {
+    expect(spinalOutcome({ penetrating: "yes" })).toBe("unavailable");
+    expect(spinalOutcome({ eligibility: "no" })).toBe("unavailable");
+    expect(spinalOutcome({ eligibility: "yes", penetrating: "no", critical: "no" })).toBe("unavailable");
+    for (const step of ["eligibility", "penetrating", "critical", "tenderOrNeuro"] as const) {
+      expect(getSpinalTraumaTransition(step, "unavailable")).toBe("unavailable");
+    }
+  });
+  test("after eligibility, follows the assessed branch only", () => {
+    expect(spinalOutcome({ eligibility: "yes", penetrating: "yes" })).toBe("none");
+    const blunt = { eligibility: "yes", penetrating: "no" } as const;
+    expect(spinalOutcome({ ...blunt, critical: "yes" })).toBe("timeCritical");
+    expect(spinalOutcome({ ...blunt, critical: "no", tenderOrNeuro: "yes" })).toBe("spinal");
+    expect(spinalOutcome({ ...blunt, critical: "no", tenderOrNeuro: "no" })).toBe("none");
   });
 });

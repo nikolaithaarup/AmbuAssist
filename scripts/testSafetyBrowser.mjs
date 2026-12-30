@@ -80,7 +80,7 @@ export async function testSafetyBrowser(browser, origin) {
       const heading = await safe(title);
       const favourite = await safe(star);
       if (width <= 466) {
-        assert.ok(back.x + back.width <= heading.x + 1 && heading.x + heading.width <= favourite.x + 1);
+        assert.ok(back.x + back.width <= heading.x + 1 && heading.x + heading.width <= favourite.x + 1, JSON.stringify({back,heading,favourite}));
         await safe(footer);
       }
       for (const input of inputs) await safe(input);

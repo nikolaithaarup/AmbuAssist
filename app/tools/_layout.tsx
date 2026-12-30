@@ -259,7 +259,10 @@ export default function ToolsLayout() {
             height: topOffset,
             zIndex: 1000,
             paddingTop: statusBarH,
-            justifyContent: "center",
+            flexDirection: "row",
+            alignItems: "center",
+            paddingHorizontal: 8,
+            gap: 4,
             borderBottomWidth: 1,
             borderBottomColor: theme.colors.divider,
             backgroundColor: "rgba(16,19,15,0.94)",
@@ -271,11 +274,7 @@ export default function ToolsLayout() {
         {showBack ? (
           <Animated.View
             style={[
-              {
-                position: "absolute",
-                left: 8,
-                bottom: 4,
-              },
+              { flexShrink: 0 },
               backFeedback.animatedStyle,
             ]}
           >
@@ -315,21 +314,15 @@ export default function ToolsLayout() {
             lineHeight: isCompact ? 17 : 19,
             fontWeight: "700",
             textAlign: "center",
-            marginLeft: showBack ? 96 : 12,
-            marginRight: favouriteControl ? 60 : 12,
+            minWidth: 0,
+            flex: 1,
           }}
         >
           {title}
         </Text>
 
         {favouriteControl ? (
-          <View
-            style={{
-              position: "absolute",
-              right: 8,
-              bottom: 4,
-            }}
-          >
+          <View style={{ flexShrink: 0 }}>
             {favouriteControl}
           </View>
         ) : null}

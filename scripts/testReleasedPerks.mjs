@@ -22,6 +22,11 @@ const release = {
     ids: ["mcd-hvidovre-hospital"],
     claim: "Erfaret af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
   },
+  "cafe-nanis": {
+    ids: ["nanis-frederiksberg"],
+    claim: "Oplyst af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
+    restriction: "Typisk ved fremmøde i uniform.",
+  },
   "kolumbia": {
     ids: ["kolumbia-damhustorvet"],
     claim: "Oplyst af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
@@ -125,7 +130,7 @@ async function checkLocation(page, list) {
   await list.getByTestId("restaurant-siesta").getByText(/Glostrup/).first().waitFor();
   assert.equal(await list.getByTestId("kenneths-bageri").count(), 0);
   await list.getByRole("button", { name: "Nulstil filtre" }).press("Enter");
-  await list.getByText(/5 steder · 7 afdelinger/i).waitFor();
+  await list.getByText(/6 steder · 8 afdelinger/i).waitFor();
 }
 
 // Start from an authorized home page. Never submit an offer or contact a merchant.
@@ -163,7 +168,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   await page.getByRole("button", { name: "Fjern favorit · Mandskabsfordele", exact: true }).press("Enter");
   await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom", "34px"));
   await assertDocked(34);
-  await list.getByText(/5 steder · 7 afdelinger/i).waitFor();
+  await list.getByText(/6 steder · 8 afdelinger/i).waitFor();
   // Current merchants use official local wordmarks, the sourced vector, or neutral text.\n  // No category photographs. Photo and logo failures are covered by unit tests.\n  for (const shop of catalogue) await list.getByTestId(shop.id).getByTestId("perk-identity").waitFor();\n  assert.equal(await list.getByTestId("mcdonalds-hvidovre-hospital").getByTestId("perk-arches").count(), 1);
   for (const id of ["cafe-nims", "kenneths-bageri"]) {
     const wordmark = list.getByTestId(id).getByTestId("perk-wordmark");
@@ -172,6 +177,11 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   }
   assert.equal(await list.getByTestId("restaurant-siesta").getByTestId("perk-name-tile").count(), 1);
   assert.equal(await list.getByTestId("kolumbia").getByTestId("perk-name-tile").count(), 1);
+  assert.equal(await list.getByTestId("cafe-nanis").getByTestId("perk-name-tile").count(), 1);
+  const nanis = list.getByTestId("cafe-nanis");
+  assert.match(await nanis.innerText(), /Gratis kaffe/);
+  assert.match(await nanis.innerText(), /Typisk ved fremmøde i uniform/);
+  assert.match(await nanis.innerText(), /Oplyst af ambulancepersonale/);
   await checkSurface(list);
   await checkLocation(page, list);
 
@@ -182,7 +192,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     assert.equal(await detail.getByTestId("perk-arches").count(), shop.id === "mcdonalds-hvidovre-hospital" ? 1 : 0);
     const usesWordmark = ["cafe-nims", "kenneths-bageri"].includes(shop.id);
     assert.equal(await detail.getByTestId("perk-wordmark").count(), usesWordmark ? 1 : 0);
-    assert.equal(await detail.getByTestId("perk-name-tile").count(), ["restaurant-siesta", "kolumbia"].includes(shop.id) ? 1 : 0);
+    assert.equal(await detail.getByTestId("perk-name-tile").count(), ["restaurant-siesta", "kolumbia", "cafe-nanis"].includes(shop.id) ? 1 : 0);
     if (usesWordmark) await page.waitForFunction(() => { const el = document.querySelector('[data-testid="perks-detail"] [data-testid="perk-wordmark"]'); const img = el?.tagName === "IMG" ? el : el?.querySelector("img"); return img?.complete && img.naturalWidth > 0 && new URL(img.src).origin === location.origin; });
     const address = detail.getByTestId("perk-address");
     await address.waitFor();
@@ -218,6 +228,13 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
       assert.ok(text.includes(branch.scope));
       assert.equal(text.split("Spørg personalet inden køb.").length - 1, 1);
       assert.doesNotMatch(text, /Sådan får du rabatten|Senest bekræftet/i);
+    }
+    if (branch.id === "nanis-frederiksberg") {
+      assert.match(text, /Oplysning fra mandskabet/i);
+      assert.match(text, /Gratis kaffe/);
+      assert.match(text, /Typisk ved fremmøde i uniform/);
+      assert.equal(text.split("Spørg personalet inden køb.").length - 1, 1);
+      assert.doesNotMatch(text, /Sådan får du rabatten|Senest bekræftet|Erfaring fra mandskabet/i);
     }
     if (branch.id === "kolumbia-damhustorvet") {
       assert.match(text, /Oplysning fra mandskabet/i);

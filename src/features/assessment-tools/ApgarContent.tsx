@@ -37,6 +37,7 @@ export default function ApgarContent({ lang, reference }: { lang: "en" | "da"; r
       items={items}
       evaluate={(answers) => {
         const total = sumAssessmentAnswers(definitions.map((item) => item.id), answers);
+        if(total===null) return {score:"—",interpretation:lang==="da"?"Ufuldstændig vurdering":"Assessment incomplete"};
         const interpretationKey = { ok: "apgar_interp_ok", moderate: "apgar_interp_mod", critical: "apgar_interp_crit" }[classifyApgar(total)] as Key;
         return {
           score: `${t("apgar_scoreLabel")} ${total} / 10`,

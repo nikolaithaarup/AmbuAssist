@@ -573,11 +573,11 @@ export const en = {
   // NIHSS
   // =========================================================
   nihss_title: "NIHSS",
-  nihss_sub: "Select one option per item — total updates live.",
+  nihss_sub: "Scoring aid for trained assessors using the original materials. A score of zero does not exclude stroke.",
   nihss_scoreLabel: "NIHSS:",
   nihss_needAll:
     "Complete all NIHSS items before interpreting the score group.",
-  nihss_noStroke: "0: No stroke symptoms",
+  nihss_noStroke: "No scored deficits. NIHSS 0 does not exclude stroke.",
   nihss_minor: "1–4: Minor stroke",
   nihss_moderate: "5–15: Moderate stroke",
   nihss_modSevere: "16–20: Moderate-severe stroke",
@@ -2138,10 +2138,10 @@ export const da: typeof en = {
   // NIHSS
   // =========================================================
   nihss_title: "NIHSS",
-  nihss_sub: "Vælg én mulighed pr. punkt — total opdateres live.",
+  nihss_sub: "Scoringsstøtte til oplært personale med originalt testmateriale. NIHSS 0 udelukker ikke stroke.",
   nihss_scoreLabel: "NIHSS:",
   nihss_needAll: "Udfyld alle NIHSS-punkter, før scorekategorien tolkes.",
-  nihss_noStroke: "0: Ingen apopleksisymptomer",
+  nihss_noStroke: "Ingen pointgivende udfald. NIHSS 0 udelukker ikke stroke.",
   nihss_minor: "1–4: Let apopleksi",
   nihss_moderate: "5–15: Moderat apopleksi",
   nihss_modSevere: "16–20: Moderat-svær apopleksi",

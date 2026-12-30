@@ -68,7 +68,9 @@ export default function CfsContent({ lang, reference }: Props) {
       <View style={{ gap: 3, paddingHorizontal: 2 }}>
         <Title style={{ fontSize: 17, lineHeight: 22 }}>{t("cfs_title")}</Title>
         <Subtle style={{ fontSize: 13, lineHeight: 18 }}>{t("cfs_sub")}</Subtle>
-        <Subtle style={{ fontSize: 13, lineHeight: 18 }}>{t("cfs_note")}</Subtle>
+        <Text style={{color:theme.colors.warn,lineHeight:19,fontWeight:"700"}}>
+          {lang==="da" ? "Fra 65 år. Vurdér vanligt niveau ca. 2 uger før akut forværring. Undlad scoring ved ukendt udgangspunkt, stabilt enkeltstående handicap eller udviklingshandicap. Brug individuel vurdering." : "Age 65+. Use usual function about 2 weeks before acute deterioration. Avoid scoring if baseline is unknown or for stable single-system or developmental disabilities. Assess individually."}
+        </Text>
       </View>
 
       <ToolSurface>

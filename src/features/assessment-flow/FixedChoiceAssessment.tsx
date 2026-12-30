@@ -58,7 +58,9 @@ export function FixedChoiceAssessment<Answer>({
   );
   const flow = useAssessmentFlow(definition);
   const current = items.find((item) => item.id === flow.currentStepId);
-  const result = evaluate(flow.state.answers);
+  const result = flow.state.completed && items.every(item =>
+    item.choices.some(choice => Object.is(choice.value,flow.state.answers[item.id]))
+  ) ? evaluate(flow.state.answers) : {score:"—",interpretation:lang==="da"?"Ufuldstændig vurdering":"Assessment incomplete",supportingText:undefined};
 
   return (
     <View style={{ width: "100%", maxWidth: 780, alignSelf: "center", gap: 9 }}>

@@ -1,8 +1,9 @@
 import { classifyApgar, classifyBvc, classifyFlacc, classifyNihss, sumAssessmentAnswers } from "./simpleScores";
 
 describe("migrated score regressions", () => {
-  test("sum includes zero and ignores missing answers", () => {
-    expect(sumAssessmentAnswers(["a", "b", "c"], { a: 0, b: 2 })).toBe(2);
+  test("sum includes zero and rejects missing answers", () => {
+    expect(sumAssessmentAnswers(["a", "b", "c"], { a: 0, b: 2 })).toBeNull();
+    expect(sumAssessmentAnswers(["a", "b"], { a: 0, b: 2 })).toBe(2);
   });
   test.each([[3, "critical"], [4, "moderate"], [6, "moderate"], [7, "ok"]] as const)("APGAR %s remains %s", (score, expected) => expect(classifyApgar(score)).toBe(expected));
   test.each([[0, "none"], [1, "mild"], [3, "mild"], [4, "moderate"], [6, "moderate"], [7, "severe"]] as const)("FLACC %s remains %s", (score, expected) => expect(classifyFlacc(score)).toBe(expected));

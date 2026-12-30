@@ -29,6 +29,7 @@ export default function FlaccContent({ lang, reference }: { lang: "en" | "da"; r
       items={items}
       evaluate={(answers) => {
         const total = sumAssessmentAnswers(definitions.map((item) => item.id), answers);
+        if(total===null) return {score:"—",interpretation:lang==="da"?"Ufuldstændig vurdering":"Assessment incomplete"};
         const severityKey = { none: "flacc_severity_0", mild: "flacc_severity_mild", moderate: "flacc_severity_mod", severe: "flacc_severity_severe" }[classifyFlacc(total)] as Key;
         return {
           score: `${t("flacc_scoreLabel")} ${total} / 10`,

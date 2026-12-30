@@ -100,7 +100,7 @@ export function scoreConsciousness(avpu: Avpu | null): number | null {
   return avpu === "A" ? 0 : 3;
 }
 
-export function calculateNews2Total(parts: (number | null)[]): number {
+export function calculateNews2Total(parts: (number | null)[]): number | null {
   if (
     parts.length !== 7 ||
     parts.some((p) => p === null || !Number.isInteger(p) || p < 0 || p > 3)

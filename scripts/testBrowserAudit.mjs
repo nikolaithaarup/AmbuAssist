@@ -43,6 +43,7 @@ async function checkWatchQr(browser) {
         const view = new EventTarget();
         Object.assign(view, { width, height: visibleHeight });
         Object.defineProperty(window, "visualViewport", { configurable: true, value: view });
+        if (window.location.protocol !== "http:") return;
         localStorage.setItem("ambuassist.watch.demo.v2", JSON.stringify({
           id: "0123456789ab", start: 1735689600, end: 145,
           events: Array.from({ length: 11 }, (_, i) => [i * 12, i % 2 ? "a" : "c"]),
@@ -529,6 +530,15 @@ async function run() {
         await page.getByText("NKR - Rygsøjletraume", { exact: true }).waitFor({ state: "visible" });
         assert.equal(await page.getByText("NKR - Rygsøjletraume", { exact: true }).count(), 1);
         assert.equal(await page.getByText("Flow: traume mod rygsøjlen", { exact: true }).count(), 0);
+        const eligible = page.getByText("Er alle ovenstående kriterier opfyldt?", { exact: true });
+        await eligible.waitFor({ state: "visible" });
+        await page.getByText(/Relevant traume:.*48 timer.*18 år/).waitFor({ state: "visible" });
+        assert.equal(await page.getByText("Isoleret penetrerende traume?", { exact: true }).count(),0);
+        await page.getByRole("button", { name: "Kan ikke vurderes", exact: true }).click();
+        await page.getByText("Ingen anbefaling", { exact: true }).waitFor({ state: "visible" });
+        await page.getByRole("button", { name: "Start forfra", exact: true }).click();
+        await eligible.waitFor({ state: "visible" });
+        await page.getByRole("button", { name: "Ja", exact: true }).click();
         await page.getByText("Isoleret penetrerende traume?", { exact: true }).waitFor({ state: "visible" });
 
         await page.goto(origin + "/tools/assessment-tools/behavioural-geriatric");

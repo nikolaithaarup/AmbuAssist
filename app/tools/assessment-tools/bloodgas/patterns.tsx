@@ -174,4 +174,3 @@ export default function PatternsPage() {
     </ScrollView>
   </Screen></Background>;
 }
-

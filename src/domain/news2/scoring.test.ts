@@ -1,5 +1,6 @@
 import {
   calculateNews2,
+  readObservation,
   calculateNews2Total,
   classifyNews2Escalation,
   hasAnyThree,
@@ -12,99 +13,128 @@ import {
 } from "./scoring";
 
 describe("NEWS2 scoring", () => {
-  describe("respiratory rate boundaries", () => {
-    test.each([
-      [7.9, 3], [8, 3], [8.1, 1],
-      [10.9, 1], [11, 1], [11.1, 0],
-      [19.9, 0], [20, 0], [20.1, 2],
-      [23.9, 2], [24, 2], [24.1, 3],
-    ])("scores RR %s as %s", (value, expected) => {
-      expect(scoreRR(value)).toBe(expected);
-    });
-  });
-
-  describe("systolic blood pressure boundaries", () => {
-    test.each([
-      [89.9, 3], [90, 3], [90.1, 2],
-      [99.9, 2], [100, 2], [100.1, 1],
-      [109.9, 1], [110, 1], [110.1, 0],
-      [218.9, 0], [219, 0], [219.1, 3],
-    ])("scores SBP %s as %s", (value, expected) => {
-      expect(scoreSBP(value)).toBe(expected);
-    });
-  });
-
-  describe("heart rate boundaries", () => {
-    test.each([
-      [39.9, 3], [40, 3], [40.1, 1],
-      [49.9, 1], [50, 1], [50.1, 0],
-      [89.9, 0], [90, 0], [90.1, 1],
-      [109.9, 1], [110, 1], [110.1, 2],
-      [129.9, 2], [130, 2], [130.1, 3],
-    ])("scores HR %s as %s", (value, expected) => {
-      expect(scoreHR(value)).toBe(expected);
-    });
-  });
-
+  // RCP NEWS2 observation chart, Dec 2022. Independent integer cells and
+  // columns, not generated from scorer thresholds. See docs/NEWS2.md.
+  test.each([
+    [8, 3],
+    [9, 1],
+    [11, 1],
+    [12, 0],
+    [20, 0],
+    [21, 2],
+    [24, 2],
+    [25, 3],
+  ])("RR %i → %i", (n, p) => expect(scoreRR(n)).toBe(p));
+  test.each([
+    [90, 3],
+    [91, 2],
+    [100, 2],
+    [101, 1],
+    [110, 1],
+    [111, 0],
+    [219, 0],
+    [220, 3],
+  ])("SBP %i → %i", (n, p) => expect(scoreSBP(n)).toBe(p));
+  test.each([
+    [40, 3],
+    [41, 1],
+    [50, 1],
+    [51, 0],
+    [90, 0],
+    [91, 1],
+    [110, 1],
+    [111, 2],
+    [130, 2],
+    [131, 3],
+  ])("pulse %i → %i", (n, p) => expect(scoreHR(n)).toBe(p));
   describe("temperature boundaries", () => {
     test.each([
-      [34.9, 3], [35, 3], [35.1, 1],
-      [35.9, 1], [36, 1], [36.1, 0],
-      [37.9, 0], [38, 0], [38.1, 1],
-      [38.9, 1], [39, 1], [39.1, 2],
+      [34.9, 3],
+      [35, 3],
+      [35.1, 1],
+      [35.9, 1],
+      [36, 1],
+      [36.1, 0],
+      [37.9, 0],
+      [38, 0],
+      [38.1, 1],
+      [38.9, 1],
+      [39, 1],
+      [39.1, 2],
     ])("scores temperature %s as %s", (value, expected) => {
       expect(scoreTemp(value)).toBe(expected);
     });
   });
 
-  describe("SpO2 scale 1 boundaries", () => {
-    test.each([
-      [90.9, 3], [91, 3], [91.1, 2],
-      [92.9, 2], [93, 2], [93.1, 1],
-      [94.9, 1], [95, 1], [95.1, 0],
-    ])("scores SpO2 %s as %s", (value, expected) => {
-      expect(scoreSpO2(1, value, false)).toEqual({
-        spo2Points: expected,
-        o2Points: 0,
-      });
-    });
+  test.each([
+    // SpO2, Scale 1, Scale 2 air, Scale 2 on supplemental oxygen
+    [1, 3, 3, 3],
+    [83, 3, 3, 3],
+    [84, 3, 2, 2],
+    [85, 3, 2, 2],
+    [86, 3, 1, 1],
+    [87, 3, 1, 1],
+    [88, 3, 0, 0],
+    [91, 3, 0, 0],
+    [92, 2, 0, 0],
+    [93, 2, 0, 1],
+    [94, 1, 0, 1],
+    [95, 1, 0, 2],
+    [96, 0, 0, 2],
+    [97, 0, 0, 3],
+    [100, 0, 0, 3],
+  ])("RCP SpO₂ %i, both scales and oxygen states", (n, one, air, oxygen) => {
+    expect(scoreSpO2(1, n, false)).toEqual({ spo2Points: one, o2Points: 0 });
+    expect(scoreSpO2(1, n, true)).toEqual({ spo2Points: one, o2Points: 2 });
+    expect(scoreSpO2(2, n, false)).toEqual({ spo2Points: air, o2Points: 0 });
+    expect(scoreSpO2(2, n, true)).toEqual({ spo2Points: oxygen, o2Points: 2 });
   });
-
-  describe("SpO2 scale 2 boundaries", () => {
-    test.each([
-      [82.9, 3], [83, 3], [83.1, 2],
-      [84.9, 2], [85, 2], [85.1, 1],
-      [86.9, 1], [87, 1], [87.1, 0],
-      [91.9, 0], [92, 0], [92.1, 1],
-      [93.9, 1], [94, 1], [94.1, 2],
-      [95.9, 2], [96, 2], [96.1, 3],
-    ])("scores SpO2 %s as %s", (value, expected) => {
-      expect(scoreSpO2(2, value, false)).toEqual({
-        spo2Points: expected,
-        o2Points: 0,
-      });
-    });
-  });
-
-  test("adds two points for supplemental oxygen independently of SpO2", () => {
-    expect(scoreSpO2(1, 96, true)).toEqual({ spo2Points: 0, o2Points: 2 });
-    expect(scoreSpO2(2, 82, true)).toEqual({ spo2Points: 3, o2Points: 2 });
-  });
-
-  test.each([NaN, Infinity, -Infinity])(
-    "scores non-finite observations as zero while preserving oxygen points",
-    (value) => {
-      expect(scoreRR(value)).toBe(0);
-      expect(scoreSBP(value)).toBe(0);
-      expect(scoreHR(value)).toBe(0);
-      expect(scoreTemp(value)).toBe(0);
-      expect(scoreSpO2(1, value, false)).toEqual({ spo2Points: 0, o2Points: 0 });
-      expect(scoreSpO2(2, value, true)).toEqual({ spo2Points: 0, o2Points: 2 });
+  test.each([NaN, Infinity, -Infinity, -1, 0, 999, 51.01])(
+    "rejects %s",
+    (n) => {
+      for (const score of [scoreRR, scoreHR, scoreSBP, scoreTemp])
+        expect(score(n)).toBeNull();
+      expect(scoreSpO2(2, n, true)).toEqual({ spo2Points: null, o2Points: 2 });
     },
   );
-
+  test("preserves confirmed red flags but withholds any incomplete total", () => {
+    const missing = {
+      hr: 72,
+      rr: 12,
+      spo2: 97,
+      sbp: 123,
+      temp: 37,
+      scale: 2 as const,
+      avpu: null,
+      onO2: null,
+    };
+    expect(calculateNews2(missing)).toMatchObject({
+      total: null,
+      spo2Points: null,
+      pC: null,
+    });
+    expect(calculateNews2({ ...missing, spo2: 81 })).toMatchObject({
+      total: null,
+      anyThree: true,
+    });
+    expect(calculateNews2({ ...missing, avpu: "C", sbp: NaN })).toMatchObject({
+      total: null,
+      anyThree: true,
+    });
+    expect(calculateNews2Total([])).toBeNull();
+    expect(classifyNews2Escalation(null, false)).toBeNull();
+    expect(readObservation("temp", "37,2")).toEqual({
+      status: "assessed",
+      value: 37.2,
+    });
+    for (const raw of ["101", "1e2", "0xff", "94,1", "99%", "-1", "12."])
+      expect(readObservation("spo2", raw).status).toBe("invalid");
+    expect(readObservation("rr", null).status).toBe("unobtainable");
+    expect(readObservation("hr", " ").status).toBe("missing");
+  });
   test.each([
     ["A", 0],
+    ["C", 3],
     ["V", 3],
     ["P", 3],
     ["U", 3],
@@ -152,7 +182,7 @@ describe("NEWS2 scoring", () => {
       [5, false, "news2_guidance_med"],
       [6, false, "news2_guidance_med"],
       [3, true, "news2_guidance_any3"],
-      [5, true, "news2_guidance_any3"],
+      [5, true, "news2_guidance_med"],
       [7, false, "news2_guidance_high"],
       [7, true, "news2_guidance_high"],
     ] as const)(

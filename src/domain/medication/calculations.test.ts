@@ -10,8 +10,8 @@ function input(
     weightKg: 20,
     dosePerKg: 0.25,
     doseUnit: "mg",
-    maxDose: NaN,
-    concentration: NaN,
+    maxDose: undefined,
+    concentration: undefined,
     concUnit: "mg",
     ...overrides,
   };
@@ -36,9 +36,9 @@ describe("medication dose calculations", () => {
 
   test.each([
     [20, 0.25, 5, 5, false],
+    [3, 0.1, 0.3, 0.3, false],
     [120, 0.25, 25, 25, true],
-    [120, 0.25, 0, 30, false],
-    [120, 0.25, NaN, 30, false],
+
   ])(
     "applies the existing maximum-dose behavior",
     (weightKg, dosePerKg, maxDose, expectedDose, expectedCapped) => {
@@ -110,10 +110,22 @@ describe("medication dose calculations", () => {
 
   test.each([
     { weightKg: NaN },
+    { weightKg: 0 },
+    { weightKg: -1 },
+    { dosePerKg: 0 },
+    { dosePerKg: -1 },
+    { maxDose: 0 },
+    { maxDose: -1 },
+    { maxDose: Infinity },
+    { maxDose: NaN },
+    { weightKg: Number.MAX_VALUE, dosePerKg: 2 },
+    { weightKg: Number.MIN_VALUE, dosePerKg: 0.1 },
+    { concentration: Number.MIN_VALUE },
+    { concentration: 10, concUnit: undefined },
     { weightKg: Infinity },
     { dosePerKg: NaN },
     { dosePerKg: Infinity },
-  ])("returns invalid dose outputs for non-finite dosing input: %o", (override) => {
+  ])("blocks the complete result for invalid dosing input: %o", (override) => {
     const result = calculateMedicationDose(input(override));
     expect(result.rawDoseDisplay).toBeNaN();
     expect(result.finalDoseDisplay).toBeNaN();
@@ -122,10 +134,10 @@ describe("medication dose calculations", () => {
   });
 
   test.each([0, -1, NaN, Infinity])(
-    "keeps dose valid but returns invalid volume for concentration %s",
+    "rejects invalid concentration %s without manufacturing a dose",
     (concentration) => {
       const result = calculateMedicationDose(input({ concentration }));
-      expect(result.finalDoseDisplay).toBe(5);
+      expect(result.finalDoseDisplay).toBeNaN();
       expect(result.ml).toBeNaN();
     },
   );
@@ -140,7 +152,7 @@ describe("medication dose calculations", () => {
         concUnit: "mg",
       }),
     );
-    expect(result.finalDoseDisplay).toBe(8000);
+    expect(result.finalDoseDisplay).toBeNaN();
     expect(result.ml).toBeNaN();
   });
 });

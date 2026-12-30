@@ -59,6 +59,7 @@ export default function BvcContent({ lang, reference }: { lang: "en" | "da"; ref
       items={items}
       evaluate={(answers) => {
         const total = sumAssessmentAnswers(definitions.map((item) => item.id), answers);
+        if(total===null) return {score:"—",interpretation:lang==="da"?"Ufuldstændig vurdering":"Assessment incomplete"};
         const risk = classifyBvc(total);
         return {
           score: `${t("bvc_scoreLabel")} ${total} / 6`,

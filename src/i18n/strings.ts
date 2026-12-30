@@ -485,12 +485,17 @@ export const en = {
   // NEWS2
   // =========================================================
   news2_title: "NEWS2",
-  news2_sub: "Enter values — score and escalation update live.",
+  news2_sub: "Age 16+ excluding pregnancy. Assess clinical concerns regardless of score.",
   news2_scale: "SpO₂ scale",
   news2_scale1: "Scale 1",
   news2_scale2: "Scale 2",
   news2_o2: "Supplemental O₂",
-  news2_consciousness: "Consciousness (AVPU)",
+  news2_consciousness: "Consciousness (ACVPU)",
+  news2_acvpu: "A alert · C new confusion, including delirium (not unchanged chronic confusion) · V responds to voice · P to pain · U unresponsive",
+  news2_eligibility: "Scale 2 only on documented clinical direction for blood gas confirmed hypercapnic respiratory failure and prescribed 88–92% target. Otherwise use Scale 1.",
+  news2_unavailable: "Unobtainable",
+  news2_incomplete: "Incomplete assessment. No total. Assess missing observations clinically.",
+  news2_invalid: "Invalid or outside input range. Check value and unit immediately.",
   news2_rr: "Respiratory rate (RR)",
   news2_spo2: "SpO₂",
   news2_sbp: "Systolic BP",
@@ -568,11 +573,11 @@ export const en = {
   // NIHSS
   // =========================================================
   nihss_title: "NIHSS",
-  nihss_sub: "Select one option per item — total updates live.",
+  nihss_sub: "Scoring aid for trained assessors using the original materials. A score of zero does not exclude stroke.",
   nihss_scoreLabel: "NIHSS:",
   nihss_needAll:
     "Complete all NIHSS items before interpreting the score group.",
-  nihss_noStroke: "0: No stroke symptoms",
+  nihss_noStroke: "No scored deficits. NIHSS 0 does not exclude stroke.",
   nihss_minor: "1–4: Minor stroke",
   nihss_moderate: "5–15: Moderate stroke",
   nihss_modSevere: "16–20: Moderate-severe stroke",
@@ -2044,12 +2049,17 @@ export const da: typeof en = {
   // NEWS2
   // =========================================================
   news2_title: "NEWS2",
-  news2_sub: "Indtast værdier — score og eskalation opdateres live.",
+  news2_sub: "Fra 16 år, ikke gravide. Vurdér altid klinisk bekymring uanset score.",
   news2_scale: "SpO₂-skala",
   news2_scale1: "Skala 1",
   news2_scale2: "Skala 2",
   news2_o2: "Supplerende O₂",
-  news2_consciousness: "Bevidsthed (AVPU)",
+  news2_consciousness: "Bevidsthed (ACVPU)",
+  news2_acvpu: "A vågen · C nyopstået konfusion, inkl. delirium (ikke uændret kronisk konfusion) · V reagerer på tiltale · P på smerte · U ingen reaktion",
+  news2_eligibility: "Skala 2 kræver en dokumenteret klinisk beslutning ved blodgasbekræftet hyperkapnisk respirationssvigt og ordineret mål på 88–92 %. Brug ellers skala 1.",
+  news2_unavailable: "Kan ikke måles",
+  news2_incomplete: "Ufuldstændig vurdering. Ingen samlet score. Vurdér manglende observationer klinisk.",
+  news2_invalid: "Ugyldig eller uden for indtastningsområdet. Kontrollér straks værdi og enhed.",
   news2_rr: "Resp. frekvens (RF)",
   news2_spo2: "SpO₂",
   news2_sbp: "Systolisk BT",
@@ -2128,10 +2138,10 @@ export const da: typeof en = {
   // NIHSS
   // =========================================================
   nihss_title: "NIHSS",
-  nihss_sub: "Vælg én mulighed pr. punkt — total opdateres live.",
+  nihss_sub: "Scoringsstøtte til oplært personale med originalt testmateriale. NIHSS 0 udelukker ikke stroke.",
   nihss_scoreLabel: "NIHSS:",
   nihss_needAll: "Udfyld alle NIHSS-punkter, før scorekategorien tolkes.",
-  nihss_noStroke: "0: Ingen apopleksisymptomer",
+  nihss_noStroke: "Ingen pointgivende udfald. NIHSS 0 udelukker ikke stroke.",
   nihss_minor: "1–4: Let apopleksi",
   nihss_moderate: "5–15: Moderat apopleksi",
   nihss_modSevere: "16–20: Moderat-svær apopleksi",

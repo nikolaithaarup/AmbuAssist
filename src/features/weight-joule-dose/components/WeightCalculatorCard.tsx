@@ -27,14 +27,14 @@ export function WeightCalculatorCard({
   const enteredWeight = toNum(weightKgOverride);
   const needsInfantWeight = Number.isFinite(years) && years >= 0 && years < 1 &&
     !(Number.isFinite(enteredWeight) && enteredWeight > 0);
-  // Selecting/typing an age restores age-based estimation instead of leaving a stale measured override.
+  // An age edit must never discharge an unresolved measured-weight error.
   const selectAge = (value: string) => {
     setAgeYears(value);
-    setWeightKgOverride("");
+    if (Number.isFinite(enteredWeight) && enteredWeight > 0) setWeightKgOverride("");
   };
   const fields = [
     { key: "age", label: t("wjd_age"), hint: t("wjd_years"), value: ageYears, onChange: selectAge, keyboard: "number-pad" as const },
-    { key: "weight", label: `${t("wjd_weight_override")} · kg`, hint: "—", value: weightKgOverride, onChange: setWeightKgOverride, keyboard: "decimal-pad" as const },
+    { key: "weight", label: language === "da" ? "Målt vægt · kg" : "Measured weight · kg", hint: "—", value: weightKgOverride, onChange: setWeightKgOverride, keyboard: "decimal-pad" as const },
   ];
   return (
     <ToolSurface testID="wjd-compact-input" style={{ gap: 9 }}>
@@ -42,10 +42,12 @@ export function WeightCalculatorCard({
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
         {fields.map((field) => (
           <View key={field.key} style={{ flex: 1, minWidth: 0, gap: 5 }}>
-            <Text numberOfLines={1} style={{ color: theme.colors.mutedText, fontSize: 12, fontWeight: "700" }}>{field.label}</Text>
+            <Text style={{ color: theme.colors.mutedText, fontSize: 12, fontWeight: "700" }}>{field.label}</Text>
             <Input
               testID={`wjd-input-${field.key}`}
               accessibilityLabel={field.label}
+              autoComplete="off"
+              textContentType="none"
               value={field.value}
               onChangeText={field.onChange}
               placeholder={field.hint}

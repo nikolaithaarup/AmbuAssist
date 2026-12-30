@@ -1,8 +1,9 @@
 export function sumAssessmentAnswers(
   itemIds: readonly string[],
   answers: Partial<Record<string, number>>,
-): number {
-  return itemIds.reduce((sum, id) => sum + (Number.isFinite(answers[id]) ? answers[id]! : 0), 0);
+): number | null {
+  if (!itemIds.length || itemIds.some(id=>!Number.isInteger(answers[id]) || answers[id]! < 0)) return null;
+  return itemIds.reduce((sum,id)=>sum+answers[id]!,0);
 }
 
 export function classifyApgar(score: number): "ok" | "moderate" | "critical" {

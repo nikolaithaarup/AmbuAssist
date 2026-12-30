@@ -90,16 +90,16 @@ const QUESTIONS: Record<HintsStepId, Question> = {
       {
         id: "hints_central_any",
         label: {
-          en: "Any of: bidirectional nystagmus OR vertical skew deviation OR normal head impulse test OR new hearing loss",
-          da: "Et af: bidirektionel nystagmus ELLER vertikal skew deviation ELLER normal head impulse test ELLER nyt høretab",
+          en: "Any of: direction-changing, vertical or purely torsional nystagmus OR vertical skew deviation OR normal head impulse test OR new hearing loss",
+          da: "Et af: retningsskiftende, vertikal eller rent torsionel nystagmus ELLER vertikal skew deviation ELLER normal head impulse test ELLER nyt høretab",
         },
         summary: { en: "≥1 central sign on HINTS+", da: "≥1 centralt tegn på HINTS+" },
       },
       {
         id: "hints_peripheral_all",
         label: {
-          en: "All four: unidirectional nystagmus AND no vertical skew deviation AND abnormal head impulse test AND no new hearing loss",
-          da: "Alle fire: ensrettet nystagmus OG ingen vertikal skew deviation OG abnorm head impulse test OG intet nyt høretab",
+          en: "All four: unidirectional predominantly horizontal nystagmus AND no vertical skew deviation AND abnormal head impulse test AND no new hearing loss",
+          da: "Alle fire: ensrettet overvejende horisontal nystagmus OG ingen vertikal skew deviation OG abnorm head impulse test OG intet nyt høretab",
         },
         summary: { en: "All peripheral pattern signs", da: "Alle perifere mønster-tegn" },
       },
@@ -110,7 +110,7 @@ const QUESTIONS: Record<HintsStepId, Question> = {
 
 const RESULTS: Record<HintsResultId, { title: Localized; body: Localized }> = {
   imaging: {
-    title: { en: "Imaging indicated / specialist referral", da: "Billeddiagnostik indiceret / specialistvurdering" },
+    title: { en: "Possible central cause", da: "Mulig central årsag" },
     body: {
       en: "Red flags suggest a possible central cause. Treat as high risk and follow your local stroke/neurology pathway.",
       da: "Røde flag taler for mulig central årsag. Håndtér som høj risiko og følg lokal stroke/neurologi-procedure.",
@@ -138,7 +138,7 @@ const RESULTS: Record<HintsResultId, { title: Localized; body: Localized }> = {
     },
   },
   peripheral: {
-    title: { en: "Peripheral pattern → Vestibular neuritis likely", da: "Perifert mønster → Vestibularisneuritis sandsynlig" },
+    title: { en: "Peripheral pattern · stroke remains possible", da: "Perifert mønster · stroke fortsat muligt" },
     body: {
       en: "HINTS+ findings fit a peripheral vestibular cause. Manage per local protocol and safety-net if symptoms change.",
       da: "HINTS+ fund passer med perifer vestibulær årsag. Behandl efter lokal guideline og sikkerhedsnet ved ændring i symptomer.",
@@ -183,6 +183,7 @@ function resultFromAnswers(
 export default function HintsContent({ lang, reference }: { lang: Lang; reference: ReferenceDoc | null }) {
   const { t } = useT();
   const flow = useAssessmentFlow(definition);
+  const [trained,setTrained]=useState(false);
   const [flowExpanded, setFlowExpanded] = useState(false);
   const current = flow.currentStepId ? QUESTIONS[flow.currentStepId] : null;
   const resultId = useMemo(
@@ -191,6 +192,7 @@ export default function HintsContent({ lang, reference }: { lang: Lang; referenc
   );
   const result = resultId ? RESULTS[resultId] : null;
   const restart = () => {
+    setTrained(false);
     setFlowExpanded(false);
     flow.restart();
   };
@@ -199,8 +201,9 @@ export default function HintsContent({ lang, reference }: { lang: Lang; referenc
     <>
       <Card>
         <Title>{t("tool_hints_title")}</Title>
-        <Subtle>{t("tool_hints_desc")}</Subtle>
+        <Text style={{color:theme.colors.warn,lineHeight:20,fontWeight:"700"}}>{lang==="da"?"HINTS+ kræver specifik oplæring og aktuelt akut vestibulært syndrom med vedvarende symptomer og nystagmus. Ved usikkerhed, røde flag eller manglende oplæring følges lokal akut instruks. Stroke kan ikke udelukkes her.":"HINTS+ requires specific training and ongoing acute vestibular syndrome with nystagmus. For uncertainty, red flags or lack of training follow the local emergency pathway. This tool cannot exclude stroke."}</Text>
       </Card>
+      {!trained ? <Card><Pressable accessibilityRole="button" onPress={()=>setTrained(true)} style={{minHeight:48,justifyContent:"center"}}><Text style={{color:theme.colors.headingAccent,fontWeight:"800"}}>{lang==="da"?"Jeg er oplært i undersøgelsen":"I am trained in this examination"}</Text></Pressable></Card> : <>
       {flow.state.completed && result ? (
         <AssessmentResultCard
           title={t("hints_result")}
@@ -265,6 +268,7 @@ export default function HintsContent({ lang, reference }: { lang: Lang; referenc
           </View>
         ) : null}
       </Card>
+      </>}
       <AssessmentReferenceCards
         reference={reference}
         lang={lang}

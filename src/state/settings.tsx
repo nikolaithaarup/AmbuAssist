@@ -1,3 +1,4 @@
+import { validateStoredMedications } from "../domain/medication/validation";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Dispatch, SetStateAction } from "react";
 import React, {
@@ -7,6 +8,7 @@ import React, {
   useEffect,
   useMemo,
   useState,
+  useRef,
 } from "react";
 import {
   convertDose,
@@ -74,99 +76,7 @@ export type AppSettings = {
 
 const STORAGE_KEY = "ambuassist.settings.v3";
 
-// bump this when you change default meds/weights/etc and want the app to re-sync
 const DEFAULTS_REV = 2;
-
-// -------------------- helpers --------------------
-function isDoseUnit(x: any): x is DoseUnit {
-  return x === "ug" || x === "mg" || x === "g" || x === "IE";
-}
-
-function sanitizePositiveOrUndef(n: any): number | undefined {
-  const v = Number(n);
-  if (!Number.isFinite(v)) return undefined;
-  if (v <= 0) return undefined;
-  return v;
-}
-
-function sanitizeNumberOrDefault(n: any, fallback: number): number {
-  const v = Number(n);
-  return Number.isFinite(v) ? v : fallback;
-}
-
-function isUserMedId(id: string) {
-  // your UI newMed() uses med_<random>
-  return String(id).startsWith("med_");
-}
-
-function normalizeMed(m: any): MedConfig | null {
-  const id = String(m?.id ?? "").trim();
-  if (!id) return null;
-
-  const nameRaw = String(m?.name ?? "");
-  const name = nameRaw.trim() || "New med";
-
-  const doseUnit: DoseUnit = isDoseUnit(m?.doseUnit) ? m.doseUnit : "mg";
-  const enabled = m?.enabled !== false;
-
-  const dosePerKg = sanitizeNumberOrDefault(m?.dosePerKg, 0);
-  const maxDose = sanitizePositiveOrUndef(m?.maxDose);
-  const concentration = sanitizePositiveOrUndef(m?.concentration);
-
-  const concUnitRaw = m?.concUnit;
-  const concUnitCandidate: DoseUnit | undefined = isDoseUnit(concUnitRaw)
-    ? concUnitRaw
-    : undefined;
-
-  // If a concentration exists but no unit is set, default it to doseUnit.
-  // This also ensures IE concentration becomes IE/mL if doseUnit is IE.
-  const concUnit = concUnitCandidate ?? (concentration ? doseUnit : undefined);
-
-  return {
-    id,
-    name,
-    enabled,
-    dosePerKg,
-    doseUnit,
-    maxDose,
-    concentration,
-    concUnit,
-  };
-}
-
-function normalizeMedName(name: string) {
-  return String(name ?? "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ");
-}
-
-function mergeDefaultMedWithLoaded(
-  defaultMed: MedConfig,
-  loadedMed?: MedConfig,
-): MedConfig {
-  if (!loadedMed) return defaultMed;
-
-  const loaded = normalizeMed(loadedMed);
-  if (!loaded) return defaultMed;
-
-  return normalizeMed({
-    ...defaultMed,
-    ...loaded,
-
-    // Keep loaded values if user changed them,
-    // but fill in new default concentration/unit if missing.
-    concentration:
-      loaded.concentration !== undefined
-        ? loaded.concentration
-        : defaultMed.concentration,
-    concUnit:
-      loaded.concUnit !== undefined
-        ? loaded.concUnit
-        : (defaultMed.concUnit ??
-          (loaded.doseUnit === "IE" ? "IE" : loaded.doseUnit)),
-  })!;
-}
 
 // -------------------- defaults --------------------
 const defaultSettings: AppSettings = {
@@ -249,23 +159,18 @@ type AppSettingsV1 = {
 };
 
 function migrateV1toV2(v1: AppSettingsV1): AppSettings {
-  const migratedMeds: MedConfig[] = Array.isArray(v1.meds)
-    ? (v1.meds
-        .map((m) => ({
-          id: String(m.id ?? `med_${Math.random().toString(16).slice(2)}`),
-          name: String(m.name ?? "New med").trim() || "New med",
-          enabled: m.enabled !== false,
-          dosePerKg: Number.isFinite(Number(m.mgPerKg)) ? Number(m.mgPerKg) : 0,
-          doseUnit: "mg" as DoseUnit,
-          maxDose: sanitizePositiveOrUndef(m.maxMg),
-          concentration: sanitizePositiveOrUndef(m.concentrationMgPerMl),
-          concUnit: sanitizePositiveOrUndef(m.concentrationMgPerMl)
-            ? ("mg" as DoseUnit)
-            : undefined,
-        }))
-        .map(normalizeMed)
-        .filter(Boolean) as MedConfig[])
-    : [];
+  // Legacy field names state the unit explicitly. Do not repair malformed
+  // numbers or replace a missing medicine with a default on migration.
+  const migratedMeds = v1.meds.map((m) => ({
+    id: m.id,
+    name: m.name,
+    enabled: m.enabled,
+    dosePerKg: m.mgPerKg,
+    doseUnit: "mg" as const,
+    maxDose: m.maxMg,
+    concentration: m.concentrationMgPerMl,
+    concUnit: "mg" as const,
+  }));
 
   return mergeWithDefaults({
     version: 2,
@@ -287,36 +192,9 @@ function migrateV1toV2(v1: AppSettingsV1): AppSettings {
 }
 
 function mergeWithDefaults(loaded: AppSettings): AppSettings {
-  const loadedMeds = Array.isArray(loaded.meds)
-    ? (loaded.meds.map(normalizeMed).filter(Boolean) as MedConfig[])
-    : [];
-
-  const loadedById = new Map(loadedMeds.map((m) => [m.id, m]));
-  const loadedByNormalizedName = new Map(
-    loadedMeds.map((m) => [normalizeMedName(m.name), m]),
-  );
-
-  // Merge built-ins with loaded copies, preserving user edits while
-  // backfilling new default fields like concentration/concUnit.
-  const mergedDefaultMeds = defaultSettings.meds.map((defaultMed) => {
-    const matchById = loadedById.get(defaultMed.id);
-    const matchByName = loadedByNormalizedName.get(
-      normalizeMedName(defaultMed.name),
-    );
-
-    return mergeDefaultMedWithLoaded(defaultMed, matchById ?? matchByName);
-  });
-
-  // Keep only custom user meds
-  const userMeds = loadedMeds.filter((m) => {
-    if (isUserMedId(m.id)) return true;
-    return !defaultSettings.meds.some(
-      (d) =>
-        d.id === m.id || normalizeMedName(d.name) === normalizeMedName(m.name),
-    );
-  });
-
-  const nextMeds = [...mergedDefaultMeds, ...userMeds];
+  // An intentional empty list, removals and missing concentrations survive
+  // reload. Name-based/default merging can combine unrelated formulations.
+  const nextMeds = validateStoredMedications(loaded.meds);
 
   return {
     ...defaultSettings,
@@ -342,22 +220,10 @@ function mergeWithDefaults(loaded: AppSettings): AppSettings {
   };
 }
 
-function mergeDefaultsV2(raw: any): AppSettings {
-  if (!raw) return defaultSettings;
-
-  if (raw.version === 1) return migrateV1toV2(raw as AppSettingsV1);
-  if (raw.version !== 2) return defaultSettings;
-
-  const loaded: AppSettings = {
-    ...defaultSettings,
-    ...raw,
-    version: 2,
-    language: raw.language === "da" ? "da" : "en",
-    meds: Array.isArray(raw.meds) ? raw.meds : [],
-  };
-
-  const merged = mergeWithDefaults(loaded);
-  return merged;
+function mergeDefaultsV2(raw: AppSettings | AppSettingsV1): AppSettings {
+  if (raw?.version === 1) return migrateV1toV2(raw);
+  if (raw?.version !== 2) throw new Error("Unrecognized settings");
+  return mergeWithDefaults(raw);
 }
 
 // -------------------- context --------------------
@@ -366,6 +232,7 @@ type Ctx = {
   setSettings: Dispatch<SetStateAction<AppSettings>>;
   resetSettings: () => void;
   isReady: boolean;
+  storageStatus: "ok" | "unreadable" | "unsaved";
   setLanguage: (lang: Language) => void;
 };
 
@@ -375,33 +242,44 @@ export function SettingsProvider({ children }: PropsWithChildren) {
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   const [isReady, setIsReady] = useState(false);
 
+  const [storageStatus, setStorageStatus] = useState<Ctx["storageStatus"]>("ok");
+  const writes = useRef(Promise.resolve());
+
   useEffect(() => {
+    let active = true;
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        const parsed = raw ? JSON.parse(raw) : null;
-
-        const merged = mergeDefaultsV2(parsed);
-        setSettings(merged);
-
-        // persist merged immediately so missing new fields get saved
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        const loaded = raw === null ? defaultSettings : mergeDefaultsV2(JSON.parse(raw));
+        if (active) setSettings(loaded);
       } catch {
-        setSettings(defaultSettings);
-        AsyncStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify(defaultSettings),
-        ).catch(() => {});
+        // Preserve the unreadable record. Do not silently restore doses/caps.
+        if (active) {
+          setStorageStatus("unreadable");
+          setSettings({ ...defaultSettings, meds: [] });
+        }
       } finally {
-        setIsReady(true);
+        if (active) setIsReady(true);
       }
     })();
+    return () => { active = false; };
   }, []);
 
+  const canWrite = isReady && storageStatus !== "unreadable";
   useEffect(() => {
-    if (!isReady) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(settings)).catch(() => {});
-  }, [settings, isReady]);
+    if (!canWrite) return;
+    let active = true;
+    writes.current = writes.current.then(async () => {
+      try {
+        validateStoredMedications(settings.meds);
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+        if (active) setStorageStatus("ok");
+      } catch {
+        if (active) setStorageStatus("unsaved");
+      }
+    });
+    return () => { active = false; };
+  }, [settings, canWrite]);
 
   useEffect(() => {
     applyDocumentLanguage(settings.language);
@@ -411,18 +289,13 @@ export function SettingsProvider({ children }: PropsWithChildren) {
     () => ({
       settings,
       setSettings,
-      resetSettings: () => {
-        setSettings(defaultSettings);
-        AsyncStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify(defaultSettings),
-        ).catch(() => {});
-      },
+      resetSettings: () => setSettings(defaultSettings),
+      storageStatus,
       isReady,
       setLanguage: (lang: Language) =>
         setSettings((p) => ({ ...p, language: lang })),
     }),
-    [settings, isReady],
+    [settings, isReady, storageStatus],
   );
 
   return (

@@ -24,8 +24,10 @@ describe("weight/joule/dose formatting", () => {
   test.each([
     [NaN, "—"],
     [0, "0"],
-    [2.4, "2"],
-    [0.25, "0,3"],
+    [2.4, "2,4"],
+    [0.25, "0,25"],
+    [0.00000025, "0,00000025"],
+    [0.1 * 3, "0,3"],
     [0.004, "0,004"],
   ])("preserves smart dose formatting for %s", (value, expected) => {
     expect(fmtSmartDose(value)).toBe(expected);
@@ -35,14 +37,16 @@ describe("weight/joule/dose formatting", () => {
     [NaN, "—"],
     [0, "0"],
     [2, "2"],
-    [2.25, "2,3"],
+    [2.25, "2,25"],
+    [0.000025, "0,000025"],
     [0.25, "0,25"],
     [0.025, "0,025"],
   ])("preserves smart volume formatting for %s", (value, expected) => {
     expect(fmtSmartMl(value)).toBe(expected);
   });
 
-  test("localizes only the IE display label", () => {
+  test("labels activity and micrograms explicitly", () => {
+    expect(unitLabel("ug", "da")).toBe("mikrogram");
     expect(unitLabel("IE", "en")).toBe("IU");
     expect(unitLabel("IE", "da")).toBe("IE");
     expect(unitLabel("mg", "en")).toBe("mg");

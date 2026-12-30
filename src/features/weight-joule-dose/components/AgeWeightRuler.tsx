@@ -56,12 +56,11 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
   // Merely opening the weight tab never converts that estimate into a measured override.
   const estimatedWeight = Number.isFinite(parsedAge) && parsedAge >= 1 && parsedAge <= 12
     ? parsedAge * 2 + 8 : NaN;
-  const effectiveWeight = Number.isFinite(parsedWeight) && parsedWeight > 0
-    ? parsedWeight : estimatedWeight;
+  const effectiveWeight = weightKg === "" ? estimatedWeight : parsedWeight > 0 ? parsedWeight : NaN;
   const target = mode === "age" ? parsedAge * 12 : effectiveWeight;
   const defaultIndex = mode === "age" ? 12 : nearestRulerIndex(options, weightOnly ? 70 : 10);
   const indexFromText = nearestRulerIndex(options, target, defaultIndex);
-  const hasSelection = mode === "age" ? ageYears.trim().length > 0 : weightKg.trim().length > 0;
+  const hasSelection = mode === "age" ? ageYears.trim().length > 0 : parsedWeight > 0;
 
   useEffect(() => {
     if (userScrolling.current || !viewportWidth) return;
@@ -75,6 +74,15 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
     offset.setValue(x);
     scroller.current?.scrollTo({ x, animated: false });
   }, [mode, indexFromText, viewportWidth, offset, weightOnly]);
+
+  // An old wheel selection must not overwrite a newer manual edit.
+  useEffect(() => {
+    if (!weightOnly && settleTimer.current !== null) {
+      clearTimeout(settleTimer.current);
+      settleTimer.current = null;
+      userScrolling.current = false;
+    }
+  }, [weightOnly, ageYears, weightKg]);
 
   // Cancel pending selections when navigating away; never update an unmounted calculator.
   useEffect(() => () => {
@@ -152,8 +160,8 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
     ? (hasSelection && Number.isFinite(parsedAge)
       ? ageRulerLabel(Math.round(parsedAge * 12), language)
       : prompt)
-    : weightKg.trim()
-      ? `${weightKg} kg`
+    : weightKg !== ""
+      ? (parsedWeight > 0 ? `${weightKg} kg` : "—")
       : Number.isFinite(estimatedWeight)
         ? `≈ ${Math.round(estimatedWeight)} kg`
         : prompt;

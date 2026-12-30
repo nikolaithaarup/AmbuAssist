@@ -29,11 +29,16 @@ describe("joule calculations", () => {
   );
 
   test.each([
+    [0, 4],
+    [-1, 4],
+    [10, 0],
+    [10, -1],
+    [Number.MAX_VALUE, 4],
     [NaN, 4],
     [Infinity, 4],
     [20, NaN],
     [20, Infinity],
-  ])("returns invalid output for non-finite input", (weightKg, joulesPerKg) => {
+  ])("returns invalid output for invalid inputs or overflow", (weightKg, joulesPerKg) => {
     const result = calculateJoules(weightKg, joulesPerKg);
     expect(result.rawJoules).toBeNaN();
     expect(result.joules).toBeNaN();

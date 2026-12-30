@@ -23,6 +23,7 @@ import {
 import {
   classifyLocationConfidence,
   isAcceptableCachedLocation,
+  hasRecentFixTime,
   isAccurateEnough,
   LOCATION_POLICY,
   withTimeout,
@@ -125,6 +126,7 @@ type LocationStatus =
   | "error";
 
 type GeocodeResolutionContext = {
+  multipleCandidates: boolean;
   accuracy: number | null;
   cachedAgeMs: number;
   locationSource: "fresh" | "cached";
@@ -467,6 +469,8 @@ function DestinationPrimaryButton({
 }
 
 export default function DestinationTool() {
+  const { t, lang } = useT();
+  const [attempt, setAttempt] = useState(0);
   const [snapshot, setSnapshot] = useState<VisitationSnapshot>();
   const [regCat, setRegCat] = useState<DestinationCategoryIntent>("skadestue");
   useEffect(() => {
@@ -477,15 +481,39 @@ export default function DestinationTool() {
       return loadVisitationSnapshot().then(value => {
         if (!active) return;
         // A subsequent storage error must not roll a loaded cache back.
-        if (cached.source === "cache" && value.source === "bundle") return;
+        if (cached.source !== "bundle" && value.source === "bundle") return;
         setSnapshot(value);
       });
     }).catch(() => {
-      if (active) setSnapshot(prev => prev ?? { data: LOCAL_VISITATION_DATA, source: "bundle" });
+      if (active) setSnapshot(prev => prev ?? { source: "unavailable", reason: "unreadable" });
     });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
   if (!snapshot) return <Background><Screen><ActivityIndicator /></Screen></Background>;
+  if (snapshot.source === "unavailable") return (
+    <Background>
+      <Screen>
+        <ToolPageHeader title={t("dest_title")} />
+        <ScrollView contentContainerStyle={{ gap: 12 }}>
+          <ToolSurface tone="warning">
+            <Text testID="destination-cache-unavailable" accessibilityRole="alert"
+              style={{ color: theme.colors.warn, fontSize: 17, fontWeight: "800" }}>
+              {snapshot.reason === "expired"
+                ? lang === "da" ? "Den gemte version er ikke gyldig nu." : "The stored revision is outside its valid period."
+                : lang === "da" ? "Den gemte visitation kan ikke kontrolleres." : "The stored routing data could not be verified."}
+              {snapshot.version ? " · " + snapshot.version : ""}
+            </Text>
+            <Text style={{ color: theme.colors.text, fontSize: 16 }}>
+              {lang === "da" ? "Brug gældende lokal instruks. Ældre data kan vise et tilbagetrukket modtagested."
+                : "Use current local instructions. Older data may list a withdrawn receiving site."}
+            </Text>
+          </ToolSurface>
+          <DestinationPrimaryButton label={lang === "da" ? "Prøv igen" : "Retry"}
+            onPress={() => { setSnapshot(undefined); setAttempt(value => value + 1); }} />
+        </ScrollView>
+      </Screen>
+    </Background>
+  );
   // A published revision owns its entire form, GPS callbacks and contact
   // state. Never reuse a previous district or phone under a new matrix.
   return <DestinationLookup
@@ -497,7 +525,7 @@ export default function DestinationTool() {
 }
 
 function DestinationLookup({ snapshot, regCat, setRegCat }: {
-  snapshot: VisitationSnapshot;
+  snapshot: Exclude<VisitationSnapshot, { source: "unavailable" }>;
   regCat: DestinationCategoryIntent;
   setRegCat: (category: DestinationCategoryIntent) => void;
 }) {
@@ -1218,7 +1246,7 @@ function DestinationLookup({ snapshot, regCat, setRegCat }: {
     >) =>
       Platform.OS === "web"
         ? !addressConfirmed
-        : getConfidenceUx(confidence) === "confirm";
+        : context.locationSource === "cached" || context.multipleCandidates || getConfidenceUx(confidence) === "confirm";
 
 
     const detectedAreaBase = {
@@ -1497,8 +1525,13 @@ function DestinationLookup({ snapshot, regCat, setRegCat }: {
             Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
           );
           if (!ownsRequest()) return;
+          if (!hasRecentFixTime(candidate.timestamp)) continue;
           pos = candidate;
-          if (isAccurateEnough(candidate)) break;
+          if (isAccurateEnough(candidate)) {
+            // Some platforms return a previous fix even on a current request.
+            if (Date.now() - candidate.timestamp > LOCATION_POLICY.timeoutMs) locationSource = "cached";
+            break;
+          }
         } catch (error) {
           if (!ownsRequest()) return;
           timedOut = String((error as Error)?.message).includes("LOCATION_TIMEOUT");
@@ -1564,8 +1597,13 @@ function DestinationLookup({ snapshot, regCat, setRegCat }: {
         return;
       }
 
+      if (!hasRecentFixTime(pos.timestamp)) {
+        setLocationStatus("error");
+        setLocationMessage(t("dest_loc_error_body"));
+        return;
+      }
       const context: GeocodeResolutionContext = {
-        accuracy, cachedAgeMs, locationSource,
+        accuracy, cachedAgeMs, locationSource, multipleCandidates: geocoded.length > 1,
       };
       if (Platform.OS === "web") {
         // A capped set of nearby entrances cannot prove that the GPS fix
@@ -2133,6 +2171,11 @@ function DestinationLookup({ snapshot, regCat, setRegCat }: {
                     </View>
                   ) : (
                     <View testID="destination-confirm-address">
+                      {detectedArea?.locationSource === "cached" && (
+                        <Text style={{ color: theme.colors.warn, fontWeight: "800" }}>
+                          {lang === "da" ? "Tidligere GPS-position. Bekræft den aktuelle placering." : "Previous GPS fix. Confirm the current location."}
+                        </Text>
+                      )}
                       <Text style={{ color: theme.colors.text, marginBottom: 10 }}>
                         {detectedArea?.label || t("dest_unknown_area")}
                       </Text>

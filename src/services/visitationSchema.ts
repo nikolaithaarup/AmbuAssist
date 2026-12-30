@@ -321,7 +321,7 @@ export function applyReviewedStreetCorrections(
 
 // A timestamp is publication metadata, never a clinical effective date.
 // Incomparable revisions cannot replace a known-good snapshot.
-function canSupersede(next: BackendVisitationData, previous: BackendVisitationData) {
+export function canSupersede(next: BackendVisitationData, previous: BackendVisitationData) {
   if (next.version === previous.version) {
     return JSON.stringify(next) === JSON.stringify(previous);
   }

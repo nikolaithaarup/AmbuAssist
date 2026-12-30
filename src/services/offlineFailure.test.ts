@@ -120,10 +120,10 @@ describe("offline and failure behavior", () => {
       expect(mockSetItem).toHaveBeenCalledTimes(1);
     });
 
-    test("storage rejection never loses the safe fallback or claims a durable write", async () => {
+    test("a failed read withholds routing and a failed write is labelled", async () => {
       mockFetchPublishedVisitation.mockResolvedValue(cachedVisitation("published-v3"));
       mockGetItem.mockRejectedValueOnce(new Error("storage denied"));
-      expect((await loadVisitationSnapshot()).source).toBe("bundle");
+      expect(await loadVisitationSnapshot()).toEqual({ source: "unavailable", reason: "unreadable" });
       expect(mockSetItem).not.toHaveBeenCalled();
       mockSetItem.mockRejectedValueOnce(new Error("quota"));
       expect(await loadVisitationSnapshot()).toMatchObject({ source: "portal", notSaved: true });
@@ -166,11 +166,38 @@ describe("offline and failure behavior", () => {
       expect(mockSetItem).not.toHaveBeenCalled();
     });
 
-    test.each([
-      ["corrupted", "{not-json"],
-      ["missing", null],
-    ])("uses bundled data when cache is %s and Firestore fails", async (_case, cache) => {
-      mockGetItem.mockResolvedValue(cache);
+    test.each(["{not-json", "{}", JSON.stringify({ ...LOCAL_VISITATION_DATA, region: { categories: [], map: {} } })])(
+      "an unreadable or incomplete prior revision cannot be overwritten or silently rolled back",
+      async cache => {
+        mockGetItem.mockResolvedValue(cache);
+        mockFetchPublishedVisitation.mockResolvedValue(cachedVisitation("published-v10"));
+        expect(await loadVisitationSnapshot()).toEqual({ source: "unavailable", reason: "unreadable" });
+        await expect(loadVisitationData()).rejects.toThrow("VISITATION_UNAVAILABLE");
+        expect(mockSetItem).not.toHaveBeenCalled();
+      },
+    );
+
+    test("expired withdrawals block bundle rollback until a valid successor preserves the hold", async () => {
+      const withheld = JSON.parse(JSON.stringify(cachedVisitation("published-v10")));
+      withheld.region.map.Ballerup.akutmodtagelse = "UNKNOWN";
+      withheld.effectiveUntil = "2001-01-01";
+      mockGetItem.mockResolvedValue(JSON.stringify(withheld));
+      const blocked = { source: "unavailable", reason: "expired", version: "published-v10" };
+      mockGetDoc.mockRejectedValue(new Error("offline"));
+      expect(await loadVisitationSnapshot()).toEqual(blocked);
+      mockFetchPublishedVisitation.mockResolvedValue(cachedVisitation("published-v11"));
+      expect(await loadVisitationSnapshot()).toEqual(blocked);
+      mockFetchPublishedVisitation.mockResolvedValue({ ...withheld, version: "published-v9", effectiveUntil: "2099-12-31" });
+      expect(await loadVisitationSnapshot()).toEqual(blocked);
+      expect(mockSetItem).not.toHaveBeenCalled();
+      const successor = { ...withheld, version: "published-v11", effectiveUntil: "2099-12-31" };
+      mockFetchPublishedVisitation.mockResolvedValue(successor);
+      expect(await loadVisitationSnapshot()).toMatchObject({ source: "portal", data: successor });
+      expect(mockSetItem).toHaveBeenCalledTimes(1);
+    });
+
+    test("uses bundled data only on confirmed cache absence when Firestore fails", async () => {
+      mockGetItem.mockResolvedValue(null);
       mockGetDoc.mockRejectedValue(new Error("offline"));
 
       await expect(loadVisitationData()).resolves.toBe(LOCAL_VISITATION_DATA);

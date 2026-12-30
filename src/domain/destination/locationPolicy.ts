@@ -44,12 +44,17 @@ export function isAccurateEnough(candidate: LocationCandidate): boolean {
   return accuracy !== null && Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= LOCATION_POLICY.maximumAccuracyMeters;
 }
 
+export function hasRecentFixTime(timestamp: number, now = Date.now()): boolean {
+  return Number.isFinite(timestamp) && timestamp > 0 && now >= timestamp &&
+    now - timestamp <= LOCATION_POLICY.maximumCachedAgeMs;
+}
+
 export function isAcceptableCachedLocation(
   candidate: LocationCandidate,
   now = Date.now(),
 ): boolean {
   return (
-    now >= candidate.timestamp && now - candidate.timestamp <= LOCATION_POLICY.maximumCachedAgeMs &&
+    hasRecentFixTime(candidate.timestamp, now) &&
     isAccurateEnough(candidate)
   );
 }

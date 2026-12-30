@@ -18,6 +18,9 @@ import { REGION_NORD_MAP } from "../features/destination/data/regionNord";
 import { REGION_SYD_MAP } from "../features/destination/data/regionSyd";
 import {
   parseVisitationData,
+  visitationDataSchema,
+  hasVisitationCoverage,
+  canSupersede,
   resolveVisitationUpdate,
   type BackendVisitationData,
 } from "./visitationSchema";
@@ -51,6 +54,10 @@ export const LOCAL_VISITATION_DATA: BackendVisitationData = {
 };
 
 export type VisitationSnapshot = {
+  source: "unavailable";
+  reason: "unreadable" | "expired";
+  version?: string;
+} | {
   data: BackendVisitationData;
   source: "bundle" | "cache" | "portal" | "firestore";
   notSaved?: boolean;
@@ -101,15 +108,30 @@ async function commitPublication(
   canWrite: boolean,
 ): Promise<VisitationSnapshot> {
   let cached: BackendVisitationData | null = null;
+  const unreadable = { source: "unavailable", reason: "unreadable" } as const;
   try {
     const raw = await AsyncStorage.getItem(CACHE_KEY);
     if (raw !== null) {
-      cached = parseVisitationData(JSON.parse(raw));
-      // Do not overwrite an unreadable revision or its effective period.
-      if (!cached) return fallback(null);
+      // A present but invalid copy may contain newer withdrawals. Only an
+      // explicitly absent key permits initial use of the bundled matrix.
+      const prior = visitationDataSchema.safeParse(JSON.parse(raw));
+      if (!prior.success) return unreadable;
+      const previous = prior.data as BackendVisitationData;
+      if (!hasVisitationCoverage(previous, LOCAL_VISITATION_DATA)) return unreadable;
+      cached = parseVisitationData(previous);
+      if (!cached) {
+        // An expired publication remains a revision and withdrawal floor.
+        // Never render it. Allow a complete current successor to recover.
+        const candidate = parseVisitationData(remote);
+        if (!candidate || candidate.version === LOCAL_VISITATION_DATA.version ||
+            !hasVisitationCoverage(candidate, LOCAL_VISITATION_DATA) ||
+            !canSupersede(candidate, previous)) {
+          return { source: "unavailable", reason: "expired", version: previous.version };
+        }
+      }
     }
   } catch {
-    return fallback(null);
+    return unreadable;
   }
   if (!remote) return fallback(cached);
   const update = resolveVisitationUpdate(remote, cached, LOCAL_VISITATION_DATA);
@@ -161,5 +183,7 @@ export function loadVisitationSnapshot(): Promise<VisitationSnapshot> {
 }
 
 export async function loadVisitationData(): Promise<BackendVisitationData> {
-  return (await loadVisitationSnapshot()).data;
+  const snapshot = await loadVisitationSnapshot();
+  if (snapshot.source === "unavailable") throw new Error("VISITATION_UNAVAILABLE");
+  return snapshot.data;
 }

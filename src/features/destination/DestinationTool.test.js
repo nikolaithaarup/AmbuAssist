@@ -404,6 +404,20 @@ describe("DestinationTool simplified entry flow", () => {
     expect(renderedText(root)).toContain("HVH");
   });
 
+  test("an unreadable revision hides routing and GPS until a successful retry", async () => {
+    const service = jest.requireMock("../../services/visitationService");
+    const unavailable = { source: "unavailable", reason: "unreadable" };
+    service.readVisitationCache.mockResolvedValueOnce(unavailable);
+    // A delayed bundle response must not erase the failed initial read.
+    const { root } = await renderTool();
+    expect(renderedText(root)).toContain("Den gemte visitation kan ikke kontrolleres");
+    expect(root.findAllByProps({ testID: "destination-primary-gps" })).toHaveLength(0);
+    expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+    const retry = root.find(node => node.props.label === "Prøv igen" && typeof node.props.onPress === "function");
+    await act(async () => { retry.props.onPress(); });
+    expect(renderedText(root)).toContain("Opdater GPS");
+  });
+
   test("a revision swap discards prior district and requires a fresh lookup", async () => {
     const service = jest.requireMock("../../services/visitationService");
     let finish;
@@ -1149,6 +1163,34 @@ describe("DestinationTool simplified entry flow", () => {
     } finally {
       if (originalOs) Object.defineProperty(Platform, "OS", originalOs);
     }
+  });
+
+  test.each([-121000, 60000, NaN])("invalid fix time %s never reaches the geocoder", async offset => {
+    mockGetCurrentPosition.mockResolvedValue({ timestamp: Date.now() + offset,
+      coords: { latitude: 0, longitude: 0, accuracy: 5 } });
+    const { root } = await renderTool();
+    await pressGps(root);
+    expect(mockReverseGeocode).not.toHaveBeenCalled();
+    expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+  });
+
+  test.each(["cached", "old-current", "multiple"])("native %s fixes need confirmation even at high accuracy", async kind => {
+    const fix = { timestamp: Date.now() - (kind === "old-current" ? 60000 : 100),
+      coords: { latitude: 0, longitude: 0, accuracy: 5 } };
+    if (kind === "cached") {
+      mockGetCurrentPosition.mockRejectedValue(new Error("LOCATION_TIMEOUT"));
+      mockGetLastKnownPosition.mockResolvedValue(fix);
+    } else mockGetCurrentPosition.mockResolvedValue(fix);
+    const synthetic = { street: "Syntetisk prøvevej", city: "Hvidovre", municipalityCode: "0167" };
+    mockReverseGeocode.mockResolvedValue(kind === "multiple" ? [synthetic, { ...synthetic, street: "Anden prøvevej" }] : [synthetic]);
+    const { root } = await renderTool();
+    await pressGps(root);
+    expect(root.findAllByProps({ testID: "destination-result" })).toHaveLength(0);
+    if (kind !== "multiple") expect(renderedText(root)).toContain("Tidligere GPS-position");
+    const confirm = root.findByProps({ testID: "destination-confirm-address" })
+      .find(node => typeof node.props.onPress === "function");
+    await act(async () => { confirm.props.onPress(); });
+    expect(root.findAllByProps({ testID: "destination-result" }).length).toBeGreaterThan(0);
   });
 
   test("a distant reverse-geocoder match requires confirmation despite accurate GPS", async () => {

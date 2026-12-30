@@ -1,9 +1,10 @@
 import { type Href, useFocusEffect, useRouter, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
-import { getCorrectedArrestEventIds, resumeArrestSession, summarizeArrestSession, type ArrestSession } from "../../../../src/domain/cardiac-resus/session";
+import { useCallback, useRef, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
+import { getCorrectedArrestEventIds, summarizeArrestSession } from "../../../../src/domain/cardiac-resus/session";
 import { formatArrestClock, formatArrestEventLabel, formatArrestMinuteOffset, formatElapsed, getArrestHandover } from "../../../../src/features/cardiac-resus/presentation";
-import { getLatestArrestSession, getLatestWatchSession, isWatchTestSession, saveActiveArrestSession } from "../../../../src/services/cardiacResusStorage";
+import { useArrestSession } from "../../../../src/features/cardiac-resus/useArrestSession";
+import { arrestStore } from "../../../../src/services/cardiacResusStorage";
 import { Background } from "../../../../src/ui/Background";
 import { CollapsibleCard } from "../../../../src/ui/CollapsibleCard";
 import { Screen, Subtle, Title } from "../../../../src/ui/Ui";
@@ -13,23 +14,28 @@ import { theme } from "../../../../src/ui/theme";
 export default function CardiacResusSummary() {
   const router = useRouter();
   const { source } = useLocalSearchParams<{ source?: string }>();
+  const { snapshot, captureFocus } = useArrestSession();
   const fromWatch = source === "watch";
-  const [session, setSession] = useState<ArrestSession | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Malformed exercise links may never fall back to a clinical handover.
+  const record = fromWatch ? snapshot.watch : source === undefined ? snapshot.latest : null;
+  const session = record?.session;
+  const [error, setError] = useState("");
   const [resuming, setResuming] = useState(false);
-
+  const [confirmRevision, setConfirmRevision] = useState<number | null>(null);
+  const opening = useRef(false);
   useFocusEffect(useCallback(() => {
-    let mounted = true;
-    setLoading(true);
-    setSession(null);
-    (fromWatch ? getLatestWatchSession() : getLatestArrestSession()).then((latest) => { if (mounted) setSession(latest); }).catch(() => { if (mounted) setSession(null); }).finally(() => { if (mounted) setLoading(false); });
-    return () => { mounted = false; };
-  }, [fromWatch]));
-
-  if (loading) return <Background><Screen style={{ justifyContent: "center" }}><ActivityIndicator color={theme.colors.accent} /></Screen></Background>;
-
-  if (!session) return (
-    <Background><Screen style={{ justifyContent: "center" }}><ToolSurface><Title style={{ fontSize: 20 }}>Ingen afsluttet session</Title><Subtle>Der er endnu ingen lokal hjertestopoversigt.</Subtle><Pressable onPress={() => router.replace("/tools/assessment-tools/cardiac-resus" as Href)}><Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>Tilbage til Hjertestop</Text></Pressable></ToolSurface></Screen></Background>
+    opening.current = false;
+    setResuming(false);
+    setError("");
+    setConfirmRevision(null);
+  }, []));
+  const back = () => router.replace("/tools/assessment-tools/cardiac-resus" as Href);
+  if (!session || !record) return (
+    <Background><Screen style={{ justifyContent: "center" }}><ToolSurface>
+      <Title style={{ fontSize: 20 }}>Ingen tilgængelig oversigt</Title>
+      <Subtle>Oversigter er midlertidige. Kontrollér den aktive session eller brug godkendt dokumentation.</Subtle>
+      <ToolActionButton label="Tilbage til Hjertestop" onPress={back} />
+    </ToolSurface></Screen></Background>
   );
 
   const summary = summarizeArrestSession(session);
@@ -43,21 +49,40 @@ export default function CardiacResusSummary() {
     {label:"Amiodaron",count:summary.amiodaroneCount,color:"#C49AF5",detail:"Registrerede administrationer",last:handover.lastAmiodarone,first:null},
   ];
   const resumeSession = async () => {
-    if (resuming || fromWatch || isWatchTestSession(session)) return;
+    if (opening.current || fromWatch || snapshot.latest !== record) return;
+    opening.current = true;
+    const stillFocused = captureFocus();
     setResuming(true);
+    setError("");
     try {
-      await saveActiveArrestSession(resumeArrestSession(session));
-      router.replace("/tools/assessment-tools/cardiac-resus/session" as Href);
+      const current = await arrestStore.resume(snapshot, stillFocused);
+      if (stillFocused() && arrestStore.snapshot().active === current) {
+        router.replace("/tools/assessment-tools/cardiac-resus/session" as Href);
+      }
     } catch {
+      opening.current = false;
+      if (!stillFocused()) return;
       setResuming(false);
-      Alert.alert("Sessionen kunne ikke genoptages", "Den aktive session kunne ikke gemmes lokalt.");
+      setError("Kan ikke genoptage sikkert. Kontrollér andre åbne faner og oversigtens gyldighed. Ingen aktiv session overskrives.");
+    }
+  };
+  const clear = () => {
+    if (confirmRevision !== record.revision) return;
+    try {
+      arrestStore.clearSummary(record);
+      back();
+    } catch {
+      setError("Oversigten er ændret. Kontrollér den igen.");
     }
   };
   return (
     <Background>
       <Screen>
         <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 28 }}>
-          <ToolPageHeader title="Hjertestopoversigt" subtitle={fromWatch ? "Ur · øvelse" : "Lokalt gemt på denne enhed"} />
+          <ToolPageHeader title="Hjertestopoversigt" badge={fromWatch ? "SIMULATION · Ur" : undefined} subtitle={fromWatch ? "Kun øvelse. Må ikke bruges i PPJ." : "Kun i hukommelsen i op til 15 minutter. Brug godkendt dokumentation."} />
+          {!fromWatch && arrestStore.time().uncertain ? <Text accessibilityRole="alert" style={{ color: theme.colors.warn }}>Tidsafvigelse. Kontrollér varighed og hændelsestider mod en anden tidskilde.</Text> : null}
+          {error ? <Text accessibilityRole="alert" style={{ color: theme.colors.warn }}>{error}</Text> : null}
+          {!fromWatch ? <ToolActionButton disabled={resuming} label={resuming ? "Genoptager…" : "Genoptag hjertestop"} onPress={() => void resumeSession()} /> : null}
           <ToolSurface tone="accent">
             <ToolSectionLabel>Forløb</ToolSectionLabel>
             <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",gap:12}}>
@@ -79,8 +104,8 @@ export default function CardiacResusSummary() {
             <Text style={{color:theme.colors.mutedText,fontSize:12}}>Registreringer, ikke doser.</Text>
           </ToolSurface>
           <ToolSurface>
-            <ToolSectionLabel>Overlevering · nøglehændelser</ToolSectionLabel>
-            {handover.relevant.length?handover.relevant.map(event=><View key={event.id} style={{flexDirection:"row",alignItems:"flex-start",gap:12,paddingVertical:6,borderBottomWidth:1,borderColor:theme.colors.divider}}><Text style={{color:theme.colors.text,fontWeight:"800",fontVariant:["tabular-nums"],width:54}}>{formatArrestClock(event.occurredAt)}</Text><View style={{flex:1,gap:2}}><Text style={{color:theme.colors.text,fontWeight:"700"}}>{formatArrestEventLabel(event)}</Text>{event.note&&!event.note.includes("SIMULATION")&&!event.note.startsWith("Stød ikke afgivet")?<Subtle>{event.note}</Subtle>:null}</View><Text style={{color:theme.colors.accentMuted,fontSize:12}}>{formatArrestMinuteOffset(event.elapsedSeconds)}</Text></View>):<Subtle>Ingen nøglehændelser registreret.</Subtle>}
+            <ToolSectionLabel>{fromWatch ? "Øvelse · nøglehændelser" : "Overlevering · nøglehændelser"}</ToolSectionLabel>
+            {handover.relevant.length?handover.relevant.map(event=><View key={event.id} style={{flexDirection:"row",alignItems:"flex-start",gap:12,paddingVertical:6,borderBottomWidth:1,borderColor:theme.colors.divider}}><Text style={{color:theme.colors.text,fontWeight:"800",fontVariant:["tabular-nums"],width:54}}>{formatArrestClock(event.occurredAt)}</Text><View style={{flex:1,gap:2}}><Text style={{color:theme.colors.text,fontWeight:"700"}}>{formatArrestEventLabel(event)}</Text></View><Text style={{color:theme.colors.accentMuted,fontSize:12}}>{formatArrestMinuteOffset(event.elapsedSeconds)}</Text></View>):<Subtle>Ingen nøglehændelser registreret.</Subtle>}
           </ToolSurface>
           <CollapsibleCard title="Hændelseslog" subtitle={`${session.events.length} registreringer · rettelser bevares`}>
             {[...session.events].sort((a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime()).map((event) => {
@@ -91,11 +116,16 @@ export default function CardiacResusSummary() {
                   <Text style={{ color: theme.colors.text, fontWeight: "900", fontSize: 15, fontVariant: ["tabular-nums"] }}>{formatArrestClock(event.occurredAt)}</Text>
                   <Text style={{ color: theme.colors.accentMuted, fontWeight: "700", fontSize: 12, fontVariant: ["tabular-nums"] }}>{formatArrestMinuteOffset(event.elapsedSeconds)}</Text>
                 </View>
-                <View style={{ flex: 1 }}><Text style={{ color: theme.colors.text, fontWeight: "700", textDecorationLine: corrected ? "line-through" : "none" }}>{formatArrestEventLabel(event)}</Text>{corrected ? <Subtle>Rettet · medregnes ikke</Subtle> : null}{event.note && event.note !== "Ur · SIMULATION" ? <Subtle>{event.note.replace(" · Ur · SIMULATION","")}</Subtle> : null}</View>
+                <View style={{ flex: 1 }}><Text style={{ color: theme.colors.text, fontWeight: "700", textDecorationLine: corrected ? "line-through" : "none" }}>{formatArrestEventLabel(event)}</Text>{corrected ? <Subtle>Rettet · medregnes ikke</Subtle> : null}{event.note && event.type === "event_correction" ? <Subtle>{event.note}</Subtle> : null}</View>
               </View>
             );})}
           </CollapsibleCard>
-          {fromWatch || isWatchTestSession(session) ? <ToolActionButton tone="secondary" label="Tilbage til Hjertestop" onPress={() => router.replace("/tools/assessment-tools/cardiac-resus" as Href)} /> : <ToolActionButton disabled={resuming} label={resuming ? "Genoptager…" : "Genoptag hjertestop"} onPress={() => void resumeSession()} />}
+          {confirmRevision === record.revision ? <>
+            <Subtle>Oversigten kan ikke gendannes efter sletning.</Subtle>
+            <ToolActionButton tone="secondary" label="Bekræft sletning" onPress={clear} />
+            <ToolActionButton tone="secondary" label="Annuller" onPress={() => setConfirmRevision(null)} />
+          </> : <ToolActionButton tone="secondary" label="Slet oversigt" onPress={() => setConfirmRevision(record.revision)} />}
+          <ToolActionButton tone="secondary" label="Tilbage til Hjertestop" onPress={back} />
         </ScrollView>
       </Screen>
     </Background>

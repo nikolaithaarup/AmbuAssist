@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Card } from "../../ui/Ui";
 
 export function ActionOverlay({ children }: PropsWithChildren) {
@@ -9,7 +9,9 @@ export function ActionOverlay({ children }: PropsWithChildren) {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.keyboardArea}
       >
-        <Card style={styles.card}>{children}</Card>
+        <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: "100%" }}>
+          <Card style={styles.card}>{children}</Card>
+        </ScrollView>
       </KeyboardAvoidingView>
     </View>
   );
@@ -25,6 +27,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   keyboardArea: {
+    maxHeight: "100%",
     width: "100%",
     maxWidth: 520,
     alignSelf: "center",

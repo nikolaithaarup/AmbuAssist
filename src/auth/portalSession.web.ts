@@ -11,12 +11,59 @@ const DEFAULT_LOGIN_URL = "https://portal.synapsestudio.dk/auth/ambuassist";
 const DEFAULT_APP_ORIGIN = "https://ambuassist.synapsestudio.dk";
 const LOCAL_SIGNOUT_KEY = "ambuassist:local-signout-v1";
 let memorySignout: "pending" | "done" | null = null;
-function localSignout(): "pending" | "done" | null {
-  try { if (typeof window === "undefined") return memorySignout; const value = window.localStorage.getItem(LOCAL_SIGNOUT_KEY); return value === "pending" || value === "done" ? value : null; } catch { return memorySignout; }
+type Signout = "pending" | "done" | null;
+const CHANNEL = "ambuassist.session-control.v1";
+function localSignout(): Signout {
+  if (typeof window === "undefined") return memorySignout;
+  try {
+    const value = window.localStorage.getItem(LOCAL_SIGNOUT_KEY);
+    if (value === "done" || value === "pending") return value;
+  } catch {
+    /* use the current runtime barrier */
+  }
+  return memorySignout;
 }
-function setLocalSignout(value: "pending" | "done" | null) {
-  if (typeof window !== "undefined") { if (value) window.localStorage.setItem(LOCAL_SIGNOUT_KEY, value); else window.localStorage.removeItem(LOCAL_SIGNOUT_KEY); }
+function setLocalSignout(value: Signout) {
   memorySignout = value;
+  if (typeof window === "undefined") return;
+  try {
+    if (value) window.localStorage.setItem(LOCAL_SIGNOUT_KEY, value);
+    else window.localStorage.removeItem(LOCAL_SIGNOUT_KEY);
+  } catch {
+    /* Privacy settings must not prevent local denial or server logout. */
+  }
+  try {
+    const channel = new window.BroadcastChannel(CHANNEL);
+    channel.postMessage(value);
+    channel.close();
+  } catch {
+    /* storage events remain available in older browsers */
+  }
+}
+export function observeDeviceSignout(onSignout: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const receive = (value: unknown) => {
+    if (value === "pending" || value === "done") {
+      memorySignout = value;
+      onSignout();
+    }
+    // A cross-tab signal alone must never re-authorize this document.
+  };
+  const storage = (event: StorageEvent) => {
+    if (event.key === LOCAL_SIGNOUT_KEY) receive(event.newValue);
+  };
+  window.addEventListener("storage", storage);
+  let channel: BroadcastChannel | undefined;
+  try {
+    channel = new window.BroadcastChannel(CHANNEL);
+    channel.onmessage = (event) => receive(event.data);
+  } catch {
+    /* no channel */
+  }
+  return () => {
+    window.removeEventListener("storage", storage);
+    channel?.close();
+  };
 }
 const OFFLINE_ACCESS_KEY = "ambuassist:offline-access-v1";
 export const OFFLINE_ACCESS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -26,8 +73,11 @@ const RESUME_COOLDOWN_MS = 15 * 60 * 1000;
 export async function loadAmbuAssistSession(): Promise<SessionLookupResult> {
   const signedOut = localSignout();
   if (signedOut) {
-    if (signedOut === "pending" && (typeof navigator === "undefined" || navigator.onLine !== false)) {
-      try { await finishLocalSignout(); } catch { /* Remain locally signed out until Portal confirms. */ }
+    if (
+      signedOut === "pending" &&
+      (typeof navigator === "undefined" || navigator.onLine !== false)
+    ) {
+      void finishLocalSignout().catch(() => undefined);
     }
     return { status: "unauthenticated" };
   }
@@ -79,15 +129,22 @@ export async function loadAmbuAssistSession(): Promise<SessionLookupResult> {
  * Never store credentials in localStorage; only a cooldown timestamp.
  */
 export function tryResumeRememberedDevice(): boolean {
-  if (localSignout() || typeof window === "undefined" || !window.location) return false;
+  if (localSignout() || typeof window === "undefined" || !window.location)
+    return false;
   try {
     const storage = window.localStorage;
     if (!storage || typeof window.location.assign !== "function") return false;
     const now = Date.now();
     const previous = Number(storage.getItem(RESUME_ATTEMPT_KEY) ?? 0);
     if (previous > 0 && now - previous < RESUME_COOLDOWN_MS) return false;
-    const url = new URL("/auth/ambuassist/resume", process.env.EXPO_PUBLIC_PORTAL_LOGIN_URL ?? DEFAULT_LOGIN_URL);
-    url.searchParams.set("returnTo", validatedAppReturnUrl(window.location.href));
+    const url = new URL(
+      "/auth/ambuassist/resume",
+      process.env.EXPO_PUBLIC_PORTAL_LOGIN_URL ?? DEFAULT_LOGIN_URL,
+    );
+    url.searchParams.set(
+      "returnTo",
+      validatedAppReturnUrl(window.location.href),
+    );
     storage.setItem(RESUME_ATTEMPT_KEY, String(now));
     window.location.assign(url.toString());
     return true;
@@ -98,8 +155,11 @@ export function tryResumeRememberedDevice(): boolean {
 
 export function clearResumeAttempt(): void {
   try {
-    if (typeof window !== "undefined") window.localStorage?.removeItem(RESUME_ATTEMPT_KEY);
-  } catch { /* Storage can be disabled. */ }
+    if (typeof window !== "undefined")
+      window.localStorage?.removeItem(RESUME_ATTEMPT_KEY);
+  } catch {
+    /* Storage can be disabled. */
+  }
 }
 
 export async function rememberOfflineAccess(): Promise<void> {
@@ -123,7 +183,12 @@ export async function hasOfflineAccess(): Promise<boolean> {
     }
     const verifiedAt = Number(raw);
     const age = Date.now() - verifiedAt;
-    return Number.isFinite(verifiedAt) && verifiedAt > 0 && age >= 0 && age <= OFFLINE_ACCESS_MAX_AGE_MS;
+    return (
+      Number.isFinite(verifiedAt) &&
+      verifiedAt > 0 &&
+      age >= 0 &&
+      age <= OFFLINE_ACCESS_MAX_AGE_MS
+    );
   } catch {
     return false;
   }
@@ -157,7 +222,13 @@ export async function logoutAmbuAssistDevice(): Promise<void> {
 let pendingLogout: Promise<void> | null = null;
 async function finishLocalSignout(): Promise<void> {
   if (localSignout() !== "pending") return;
-  if (!pendingLogout) pendingLogout = (async () => { await logoutAmbuAssistDevice(); if (localSignout() === "pending") setLocalSignout("done"); })().finally(() => { pendingLogout = null; });
+  if (!pendingLogout)
+    pendingLogout = (async () => {
+      await logoutAmbuAssistDevice();
+      if (localSignout() === "pending") setLocalSignout("done");
+    })().finally(() => {
+      pendingLogout = null;
+    });
   await pendingLogout;
 }
 /** Local logout is immediate; server revocation is retried when connectivity returns. */
@@ -165,7 +236,8 @@ export async function signOutCurrentDevice(): Promise<void> {
   setLocalSignout("pending");
   await clearOfflineAccess();
   clearResumeAttempt();
-  if (typeof navigator === "undefined" || navigator.onLine !== false) void finishLocalSignout().catch(() => undefined);
+  if (typeof navigator === "undefined" || navigator.onLine !== false)
+    void finishLocalSignout().catch(() => undefined);
 }
 /** Only an explicit sign-in may remove the local logout gate, after server revocation. */
 export async function preparePortalLogin(): Promise<void> {

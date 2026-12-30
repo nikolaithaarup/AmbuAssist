@@ -11,6 +11,7 @@ import { HomeBottomBar, type HomeTab } from "../../src/ui/HomeNavigation";
 import { ScreenFooterContext } from "../../src/ui/Ui";
 import { hapticFavourite } from "../../src/ui/haptics";
 import { theme } from "../../src/ui/theme";
+import { useAuth } from "../../src/auth/AuthProvider";
 import { recordToolOpen, usageToolForPath } from "../../src/analytics/usage";
 import { runWebRouteTransition, usePressFeedback } from "../../src/ui/motion";
 import {
@@ -92,6 +93,7 @@ export default function ToolsLayout() {
   const canFavourite = FAVOURITABLE_TOOLS.some(
     (tool) => tool.path === pathname,
   );
+  const {accessCheck}=useAuth();
   const trackedTool = useRef<string | null>(null);
   const backNavigationGate = useRef<BackNavigationGate>({
     pendingFromPath: null,
@@ -151,10 +153,10 @@ export default function ToolsLayout() {
 
   useEffect(() => {
     const tool = usageToolForPath(pathname);
-    if (!tool || trackedTool.current === tool) return;
+    if (accessCheck!=="verified" || !tool || trackedTool.current === tool) return;
     trackedTool.current = tool;
     void recordToolOpen(tool);
-  }, [pathname]);
+  }, [pathname,accessCheck]);
 
   return (
     <Background>

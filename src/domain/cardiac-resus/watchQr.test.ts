@@ -65,8 +65,7 @@ test("rejects orphan re-arrest, double ROSC and events during ROSC",()=>{
 test("PPJ text uses ASCII and minute precision and round-trips QR pixels",()=>{
  const item={id:"123456789abc",start:1767268800,end:500,events:[[10,"V"],[20,"a"],[60,"R"],[180,"X"],[200,"P"],[210,"m"],[220,"S"],[300,"R"]]};
  const value=watch.buildPpj(item);
- expect(value.split("\n")[0]).toBe("HJERTESTOP");
- expect(value).not.toContain("ØVELSE");
+ expect(value.split("\n").slice(0,2)).toEqual(["SIMULATION - KUN TEST - IKKE TIL PATIENTJOURNAL","HJERTESTOP"]);
  expect(value).not.toContain("ikke dosis");
  expect(value).toContain("\nMEDICIN\n");
  expect(value).toContain("STOED (2)");

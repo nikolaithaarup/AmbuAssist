@@ -14,3 +14,5 @@ export function clearResumeAttempt(): void;
 
 export function signOutCurrentDevice(): Promise<void>;
 export function preparePortalLogin(): Promise<void>;
+
+export function observeDeviceSignout(onSignout:()=>void):()=>void;

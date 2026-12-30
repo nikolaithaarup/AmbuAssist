@@ -331,3 +331,20 @@ describe("Pre-router URL capture", () => {
     }
   });
 });
+
+test("denied storage cannot prevent immediate logout, recovery or a subsequent explicit sign-in",async()=>{
+  const original=global.window,originalFetch=global.fetch;
+  Object.defineProperty(global,"window",{configurable:true,writable:true,value:{
+    get localStorage(){throw new Error("storage disabled");}
+  }});
+  try {
+    global.fetch=jest.fn().mockRejectedValue(new Error("offline"));
+    await signOutCurrentDevice();
+    await expect(hasOfflineAccess()).resolves.toBe(false);
+    await expect(loadAmbuAssistSession()).resolves.toEqual({status:"unauthenticated"});
+    await expect(preparePortalLogin()).rejects.toThrow();
+    global.fetch=jest.fn().mockResolvedValue({ok:true,status:204});
+    await preparePortalLogin();
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/device\/logout$/),expect.objectContaining({method:"POST"}));
+  } finally {global.fetch=originalFetch;Object.defineProperty(global,"window",{configurable:true,writable:true,value:original});}
+});

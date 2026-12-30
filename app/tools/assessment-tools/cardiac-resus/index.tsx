@@ -1,13 +1,8 @@
 import { type Href, useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
-import { createArrestSession, type ArrestSession } from "../../../../src/domain/cardiac-resus/session";
-import {
-  clearActiveArrestSession,
-  getLatestArrestSession,
-  inspectActiveArrestSession,
-  saveActiveArrestSession,
-} from "../../../../src/services/cardiacResusStorage";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { arrestStore } from "../../../../src/services/cardiacResusStorage";
+import { useArrestClock, useArrestSession } from "../../../../src/features/cardiac-resus/useArrestSession";
 import { WatchQrImport } from "../../../../src/features/cardiac-resus/WatchQrImport";
 import { Background } from "../../../../src/ui/Background";
 import { ActionOverlay } from "../../../../src/features/cardiac-resus/ActionOverlay";
@@ -21,81 +16,51 @@ import { Screen, Subtle, Title } from "../../../../src/ui/Ui";
 import { ToolActionButton, ToolPageHeader, ToolSurface } from "../../../../src/ui/ToolSurface";
 import { theme } from "../../../../src/ui/theme";
 
-const SAFETY_TEXT = "Hjertestop er et tids- og hændelsesstøtteværktøj. Timere og påmindelser er baseret på dine registreringer og skal kontrolleres mod gældende lokale retningslinjer, klinisk vurdering og medicinsk ledelse.";
+const SAFETY_TEXT = "Hjertestop er et tids- og hændelsesstøtteværktøj. Brug godkendt dokumentation. Kun denne åbne session har adgang til registreringerne. En midlertidig oversigt udløber efter 15 minutter. Lukning, genindlæsning eller kontoskift sletter adgangen. Foropladning kræver træning og lokal instruks. Timere og påmindelser er baseret på dine registreringer og skal kontrolleres mod gældende lokale retningslinjer, klinisk vurdering og medicinsk ledelse.";
 
 export default function CardiacResusLanding() {
   const router = useRouter();
-  const [activeSession, setActiveSession] = useState<ArrestSession | null>(null);
-  const [hasLatestSession, setHasLatestSession] = useState(false);
-  const [activeSessionCorrupted, setActiveSessionCorrupted] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [showClearConfirmation, setShowClearConfirmation] = useState(false);
+  const { snapshot, captureFocus } = useArrestSession();
+  const activeSession = snapshot.active?.session ?? null;
+  const { now, uncertain } = useArrestClock(Boolean(activeSession));
+  const [clearRevision, setClearRevision] = useState<number | null>(null);
+  const [startError, setStartError] = useState("");
+  const opening = useRef(false);
   const [showSafetyInformation, setShowSafetyInformation] = useState(false);
-  const [clearing, setClearing] = useState(false);
-  const [clearError, setClearError] = useState("");
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!activeSession) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [activeSession]);
-
-  const refresh = useCallback(() => {
-    let mounted = true;
-    setLoading(true);
-    Promise.all([inspectActiveArrestSession(), getLatestArrestSession()])
-      .then(([activeInspection, latest]) => {
-        if (!mounted) return;
-        setActiveSession(activeInspection.session);
-        setActiveSessionCorrupted(activeInspection.corrupted);
-        setHasLatestSession(Boolean(latest));
-      })
-      .catch(() => {
-        if (mounted) Alert.alert("Kunne ikke indlæse session", "Prøv igen.");
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-    return () => { mounted = false; };
-  }, []);
-
-  useFocusEffect(refresh);
+  useFocusEffect(useCallback(() => {
+    opening.current = false;
+    setStartError("");
+    setClearRevision(null);
+  }, []));
 
   const startSession = async () => {
-    if (activeSession) {
-      router.push("/tools/assessment-tools/cardiac-resus/session" as Href);
-      return;
-    }
+    if (opening.current) return;
+    opening.current = true;
+    const stillFocused = captureFocus();
+    setStartError("");
     try {
-      const session = createArrestSession(new Date());
-      await saveActiveArrestSession(session);
+      const current = snapshot.active ?? await arrestStore.start(snapshot, stillFocused);
+      if (!stillFocused() || current !== arrestStore.snapshot().active) return;
       hapticSuccess();
       router.push("/tools/assessment-tools/cardiac-resus/session" as Href);
     } catch {
-      Alert.alert("Session kunne ikke startes", "Den lokale session kunne ikke gemmes.");
+      opening.current = false;
+      if (stillFocused()) setStartError("Kan ikke starte sikkert. Kontrollér andre åbne faner. Hvis browseren ikke understøtter sessionslås, brug godkendt alternativ.");
     }
   };
 
-  const clearSession = async () => {
-    if (clearing) return;
-    setClearing(true);
-    setClearError("");
+  const clearSession = () => {
+    if (!snapshot.active || clearRevision !== snapshot.active.revision) return;
     try {
-      await clearActiveArrestSession();
+      arrestStore.clearActive(snapshot.active);
       hapticReset();
-      setActiveSession(null);
-      setActiveSessionCorrupted(false);
-      setShowClearConfirmation(false);
     } catch {
-      setClearError("Den lokale aktive session kunne ikke fjernes. Prøv igen.");
-    } finally {
-      setClearing(false);
+      setStartError("Sessionen er ændret. Kontrollér den aktive session.");
     }
+    setClearRevision(null);
   };
 
-  const actionState = getCardiacLandingActionState(activeSession, activeSessionCorrupted);
+  const actionState = getCardiacLandingActionState(activeSession, false);
   const summary = useMemo(
     () => activeSession ? getCardiacLandingSummary(activeSession, now) : null,
     [activeSession, now],
@@ -123,17 +88,14 @@ export default function CardiacResusLanding() {
             onAction={() => setShowSafetyInformation(true)}
           />
 
-          {loading ? <ActivityIndicator color={theme.colors.accent} /> : (
-            <View style={{ gap: 10 }}>
-              {activeSessionCorrupted ? (
-                <ToolSurface tone="danger">
-                  <Title style={{ fontSize: 17 }}>Aktiv session kan ikke indlæses</Title>
-                  <Subtle>Ryd den lokale session for at kunne starte igen.</Subtle>
-                </ToolSurface>
-              ) : null}
-              {actionState.showPrimary ? <ToolActionButton label={actionState.primaryLabel} onPress={startSession} /> : null}
+          <View style={{ gap: 10 }}>
+              <Subtle>Kun i hukommelsen. Lukning, genindlæsning eller logud sletter sessionen. Brug godkendt dokumentation.</Subtle>
+              {snapshot.latest ? <Subtle>Ny session fjerner den midlertidige oversigt.</Subtle> : null}
+              {uncertain && activeSession ? <Text accessibilityRole="alert" style={{ color: theme.colors.warn }}>Tidsafvigelse. Kontrollér tider mod en anden tidskilde.</Text> : null}
+              <ToolActionButton label={actionState.primaryLabel} onPress={startSession} />
+              {startError ? <Text accessibilityRole="alert" style={{ color: theme.colors.warn }}>{startError}</Text> : null}
               {actionState.showClear ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Ryd aktiv session" onPress={() => { setClearError(""); setShowClearConfirmation(true); }} style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Ryd aktiv session" onPress={() => setClearRevision(snapshot.active?.revision ?? null)} style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}>
                   <Text style={{ color: theme.colors.danger, fontWeight: "800" }}>Ryd</Text>
                 </Pressable>
               ) : null}
@@ -147,14 +109,13 @@ export default function CardiacResusLanding() {
                   ))}
                 </View>
               ) : null}
-              <WatchQrImport />
-              {hasLatestSession ? (
+              {!activeSession ? <WatchQrImport /> : null}
+              {snapshot.latest ? (
                 <Pressable accessibilityRole="link" onPress={() => router.push("/tools/assessment-tools/cardiac-resus/summary" as Href)} style={({ pressed }) => ({ alignSelf: "center", minHeight: 44, justifyContent: "center", opacity: pressed ? 0.65 : 1 })}>
-                  <Text style={{ color: theme.colors.accentMuted, fontWeight: "700" }}>Seneste session</Text>
+                  <Text style={{ color: theme.colors.accentMuted, fontWeight: "700" }}>Midlertidig oversigt</Text>
                 </Pressable>
               ) : null}
-            </View>
-          )}
+          </View>
         </ScrollView>
         <Modal visible={showSafetyInformation} transparent animationType="fade" onRequestClose={() => setShowSafetyInformation(false)}>
           <View style={{ flex: 1, justifyContent: "center", padding: 18, backgroundColor: "rgba(5,7,5,0.86)" }}>
@@ -165,17 +126,16 @@ export default function CardiacResusLanding() {
             </View>
           </View>
         </Modal>
-        {showClearConfirmation ? (
+        {snapshot.active && snapshot.active.revision === clearRevision ? (
           <ActionOverlay>
             <Title style={{ fontSize: 21 }}>Ryd aktiv session?</Title>
             <Text style={{ color: theme.colors.text, lineHeight: 21 }}>
-              Den aktive session slettes fra denne enhed. Seneste afsluttede oversigt bevares.
+              Den aktive session slettes fra hukommelsen og kan ikke gendannes.
             </Text>
-            {clearError ? <Text style={{ color: theme.colors.danger, fontWeight: "700" }}>{clearError}</Text> : null}
-            <Pressable accessibilityRole="button" accessibilityLabel="Bekræft ryd session" disabled={clearing} onPress={() => void clearSession()} style={({ pressed }) => ({ minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,123,114,0.48)", backgroundColor: "rgba(255,123,114,0.12)", opacity: pressed || clearing ? 0.6 : 1 })}>
-              <Text style={{ color: theme.colors.danger, fontWeight: "900" }}>{clearing ? "Rydder…" : "Ryd session"}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Bekræft ryd session" onPress={clearSession} style={({ pressed }) => ({ minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,123,114,0.48)", backgroundColor: "rgba(255,123,114,0.12)", opacity: pressed ? 0.6 : 1 })}>
+              <Text style={{ color: theme.colors.danger, fontWeight: "900" }}>Ryd session</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Annuller ryd session" disabled={clearing} onPress={() => setShowClearConfirmation(false)} style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Annuller ryd session" onPress={() => setClearRevision(null)} style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}>
               <Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>Annuller</Text>
             </Pressable>
           </ActionOverlay>

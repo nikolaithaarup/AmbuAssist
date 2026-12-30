@@ -47,3 +47,7 @@ describe("Portal session contract", () => {
     expect(hasActiveAmbuAssistEntitlement(session!)).toBe(false);
   });
 });
+
+test.each([1234, {}, "", "invalid"])("rejects malformed entitlement expiry %p", expiresAt=>{
+  expect(parsePortalSession({...response,entitlements:{ambuassist:{granted:true,expiresAt}}})).toBeNull();
+});

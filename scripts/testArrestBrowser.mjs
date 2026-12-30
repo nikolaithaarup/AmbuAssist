@@ -5,7 +5,22 @@ export async function testArrestBrowser(page, origin, takePortalOffline) {
   const landing = origin + "/tools/assessment-tools/cardiac-resus";
   const button = (label, target = page) => target.getByRole("button", { name: label, exact: true });
   const visible = (locator) => locator.waitFor({ state: "visible", timeout: 15000 });
-  const text = (label) => page.getByText(label, { exact: true });
+  const text = (label) => page.getByText(label, { exact: true }).filter({ visible: true });
+  const resumeAndCheckMedication = async () => {
+    await button("Genoptag hjertestop").click();
+    // The outgoing summary also lists this event. Check only after the active
+    // controls have mounted and the outgoing handover has left the screen.
+    await page.waitForURL(landing + "/session");
+    await visible(button("Registrér Adrenalin"));
+    await text("Registreret varighed").waitFor({ state: "hidden" });
+    // Inspect the entire log, so a duplicate or imported event cannot be
+    // hidden by the three-entry recent history.
+    await text("Vis alle").click();
+    await visible(text("Rettet · medregnes ikke"));
+    await visible(text("Stød afgivet · VF"));
+    await visible(text("Adrenalin givet"));
+    assert.equal(await text("Adrenalin givet").count(), 1);
+  };
   const syntheticKeys = {
     "ambuassist.cardiac-resus.active.v1": "synthetic-legacy-active",
     "ambuassist.cardiac-resus.latest.v1": "synthetic-legacy-latest",
@@ -65,16 +80,13 @@ export async function testArrestBrowser(page, origin, takePortalOffline) {
     await button("Ryd aktiv session", second).click();
     await button("Bekræft ryd session", second).click();
     await visible(button("Start", second));
+    // Restore focus before closing the foreground WebKit target.
+    await page.bringToFront();
   } finally {
     await second.close();
   }
 
-  await page.bringToFront();
-  await button("Genoptag hjertestop").click();
-  await visible(text("Adrenalin givet"));
-  await text("Vis alle").click();
-  await visible(text("Rettet · medregnes ikke"));
-  await visible(text("Stød afgivet · VF"));
+  await resumeAndCheckMedication();
   await button("Afslut session").click();
   await text("Afslut session").last().click();
   await visible(button("Genoptag hjertestop"));
@@ -89,11 +101,11 @@ export async function testArrestBrowser(page, origin, takePortalOffline) {
   }, qr);
   await button("Vis øvelsesoversigt").click();
   await visible(text("SIMULATION · Ur"));
+  assert.ok(await text("Intet stød · PEA").count() > 0, "Watch-specific marker was not imported");
   assert.equal(await button("Genoptag hjertestop").count(), 0);
   await button("Tilbage til Hjertestop").click();
   await page.getByRole("link", { name: "Midlertidig oversigt" }).click();
-  await button("Genoptag hjertestop").click();
-  await visible(text("Adrenalin givet"));
+  await resumeAndCheckMedication();
   assert.equal(await text("Intet stød · PEA").count(), 0);
   assert.deepEqual(
     await page.evaluate(

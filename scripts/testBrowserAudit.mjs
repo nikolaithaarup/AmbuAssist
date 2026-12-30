@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
-import { chromium } from "playwright";
+import { testSafetyBrowser } from "./testSafetyBrowser.mjs";
+import { testAuthBrowser } from "./testAuthBrowser.mjs";
+import { chromium, webkit } from "playwright";
 import { checkReleasedPerks, checkSignedOutPerks } from "./testReleasedPerks.mjs";
 
 const root = resolve("dist");
@@ -128,6 +130,14 @@ async function run() {
   await new Promise((ok, reject) => { server.once("error", reject); server.listen(4173, "127.0.0.1", ok); });
   const browser = await chromium.launch({ headless: true });
   try {
+    await testSafetyBrowser(browser,origin);
+    await testAuthBrowser(browser,origin);
+    const safari = await webkit.launch();
+    try {
+      await testSafetyBrowser(safari,origin);
+      await testAuthBrowser(safari,origin);
+      await checkWatchQr(safari);
+    } finally { await safari.close(); }
     await checkSignedOutPerks(browser, origin);
     await checkWatchQr(browser);
     for (const viewport of [{ width: 320, height: 640 }, { width: 430, height: 780 }, { width: 1280, height: 800 }]) {

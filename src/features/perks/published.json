@@ -194,5 +194,33 @@
         "verified": false
       }
     ]
+  },
+  {
+    "id": "cafe-nanis",
+    "name": "Café Nanis",
+    "categories": [
+      "coffee",
+      "cafe"
+    ],
+    "branches": [
+      {
+        "id": "nanis-frederiksberg",
+        "area": "frederiksberg",
+        "address": "Finsensvej 18, 2000 Frederiksberg",
+        "offer": "Gratis kaffe",
+        "scope": "Gratis kaffe.",
+        "instructions": "Oplyst af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
+        "purchase": "Spørg personalet inden køb.",
+        "restrictions": "Typisk ved fremmøde i uniform.",
+        "website": "https://nanis.dk/",
+        "phone": "+4524762202",
+        "status": "crew-reported",
+        "evidence": "colleague-report",
+        "approved": true,
+        "editorialListingApproved": true,
+        "listingApproved": false,
+        "verified": false
+      }
+    ]
   }
 ]

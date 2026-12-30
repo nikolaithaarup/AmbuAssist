@@ -113,9 +113,9 @@ const search = (filters: Partial<Filters> = {}, distances = new Map<string, numb
   findPlaces(release, { category: "all", area: "all", query: "", ...filters }, distances);
 
 describe("approved directory", () => {
-  test("contains five distinct places and seven reviewed locations", () => {
-    expect(search()).toHaveLength(5);
-    expect(search().flatMap(({ matches }) => matches)).toHaveLength(7);
+  test("contains six distinct places and eight reviewed locations", () => {
+    expect(search()).toHaveLength(6);
+    expect(search().flatMap(({ matches }) => matches)).toHaveLength(8);
     expect(search({ query: "Nims", category: "coffee" })).toHaveLength(1);
     expect(search({ query: "Nims", category: "cafe" })).toHaveLength(1);
     expect(search({ query: "Nims", category: "pizza" })).toEqual([]);
@@ -124,7 +124,7 @@ describe("approved directory", () => {
   test.each([
     ["Kenneths Bageri 13A", "ballerup"], ["roedovre", "roedovre"], ["RØDOVRE", "roedovre"],
     ["rodovre", "roedovre"], ["Siesta Herlev", "herlev"], ["Glostrup 102", "glostrup"],
-    ["CAFÉ nims", "ballerup"], ["mcDonald's", "hvidovre"], ["Kettevej", "hvidovre"], ["Kolumbia", "roedovre"], ["Damhustorvet", "roedovre"],
+    ["CAFÉ nims", "ballerup"], ["mcDonald's", "hvidovre"], ["Kettevej", "hvidovre"], ["Kolumbia", "roedovre"], ["Damhustorvet", "roedovre"], ["Café Nanis", "frederiksberg"], ["Finsensvej 18", "frederiksberg"],
     ["kaffe og bageri", "ballerup"], ["coffee and bakery", "ballerup"],
   ])("manual search %s matches branch in %s", (query, expected) => {
     expect(search({ query }).map((row) => row.branch.area)).toContain(expected);
@@ -138,7 +138,7 @@ describe("approved directory", () => {
   test("filter before sorting branches and place missing points last", () => {
     const distances = new Map([["kenneths-ballerup", 5], ["kenneths-roedovre", 0], ["siesta-herlev", 1]]);
     const results = search({}, distances);
-    expect(results.map((row) => row.distance)).toEqual([0, 1, undefined, undefined, undefined]);
+    expect(results.map((row) => row.distance)).toEqual([0, 1, undefined, undefined, undefined, undefined]);
     expect(results[0].branch.area).toBe("roedovre");
     expect(search({ area: "ballerup", query: "kenneths" }, distances)[0].distance).toBe(5);
     expect(search({ query: "2750 Islevbrovej" }, distances)).toEqual([]);
@@ -172,7 +172,7 @@ describe("approved directory", () => {
     const branches = release.flatMap(s => s.branches);
     expect(branches.filter(b => b.status === "confirmed")).toHaveLength(5);
     expect(branches.filter(b => b.status === "crew-experienced").map(b => b.id)).toEqual(["mcd-hvidovre-hospital"]);
-    expect(branches.filter(b => b.status === "crew-reported").map(b => b.id)).toEqual(["kolumbia-damhustorvet"]);
+    expect(branches.filter(b => b.status === "crew-reported").map(b => b.id)).toEqual(["kolumbia-damhustorvet", "nanis-frederiksberg"]);
     for (const b of branches) {
       expect(b.id).not.toMatch(/^demo-/);
       expect(b.hours).toBeUndefined();
@@ -190,6 +190,17 @@ describe("approved directory", () => {
         expect(b.offer).toBe("15 % på hele sortimentet");
         expect(b.restrictions).toBe("Kun ved private køb.");
         expect(b.instructions).toBe("Vis gyldigt medarbejder-ID ved bestilling eller betaling.");
+      } else if (b.id === "nanis-frederiksberg") {
+        expect(b.status).toBe("crew-reported");
+        expect(b.offer).toBe("Gratis kaffe");
+        expect(b.address).toBe("Finsensvej 18, 2000 Frederiksberg");
+        expect(b.restrictions).toBe("Typisk ved fremmøde i uniform.");
+        expect(b.instructions).toBe("Oplyst af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.");
+        expect(b.verified).toBe(false);
+        expect(b.listingApproved).toBe(false);
+        expect(b.confirmedOn).toBeUndefined();
+        expect(b.feedbackRevision).toBeUndefined();
+        expect(b.point).toBeUndefined();
       } else if (b.id === "kolumbia-damhustorvet") {
         expect(b.status).toBe("crew-reported");
         expect(b.offer).toBe("20 % rabat");
@@ -222,7 +233,7 @@ test("map providers receive only the encoded destination", () => {
 
 
 describe("detail presentation", () => {
-  test("seven published branches keep distinct scope and purchase conditions without repeating equivalent wording", () => {
+  test("eight published branches keep distinct scope and purchase conditions without repeating equivalent wording", () => {
     const terms = Object.fromEntries(release.flatMap(shop => shop.branches.map(b => [b.id, distinctDetailTerms(b)])));
     expect(terms).toEqual({
       "nims-ballerup": { scope: undefined, purchase: undefined },
@@ -231,6 +242,7 @@ describe("detail presentation", () => {
       "siesta-herlev": { scope: undefined, purchase: "Køb hos restauranten." },
       "siesta-glostrup": { scope: undefined, purchase: "Køb hos restauranten." },
       "mcd-hvidovre-hospital": { scope: "Kun denne restaurant ved Hvidovre Hospital.", purchase: undefined },
+      "nanis-frederiksberg": { scope: undefined, purchase: undefined },
       "kolumbia-damhustorvet": { scope: "Kun denne restaurant på Damhustorvet. Rabatomfang og øvrige vilkår er ikke bekræftet.", purchase: undefined },
     });
   });
@@ -244,7 +256,7 @@ describe("detail presentation", () => {
 
 describe("branch contact and map links", () => {
   test("all official contacts belong to the selected branch, and McDonald's has no telephone link", () => {
-    const expected = {"nims-ballerup":["https://cafenims.dk/","+4540540155"],"kenneths-ballerup":["https://www.kennethsbageri.dk/kontakt-os/","+4544978055"],"kenneths-roedovre":["https://www.kennethsbageri.dk/kontakt-os/","+4544240044"],"siesta-herlev":["https://restaurantsiesta.dk/siesta-herlev/kontakt/","+4553875785"],"siesta-glostrup":["https://restaurantsiesta.dk/siesta-glostrup/kontakt/","+4543453484"],"mcd-hvidovre-hospital":["https://www.mcdonalds.com/dk/da-dk/location/hvidovre/hvidovre/kettevej-3/55.html",null],"kolumbia-damhustorvet":["https://kolumbia.dk/","+4531447144"]};
+    const expected = {"nims-ballerup":["https://cafenims.dk/","+4540540155"],"kenneths-ballerup":["https://www.kennethsbageri.dk/kontakt-os/","+4544978055"],"kenneths-roedovre":["https://www.kennethsbageri.dk/kontakt-os/","+4544240044"],"siesta-herlev":["https://restaurantsiesta.dk/siesta-herlev/kontakt/","+4553875785"],"siesta-glostrup":["https://restaurantsiesta.dk/siesta-glostrup/kontakt/","+4543453484"],"mcd-hvidovre-hospital":["https://www.mcdonalds.com/dk/da-dk/location/hvidovre/hvidovre/kettevej-3/55.html",null],"kolumbia-damhustorvet":["https://kolumbia.dk/","+4531447144"],"nanis-frederiksberg":["https://nanis.dk/","+4524762202"]};
     for (const shop of release) for (const b of shop.branches) {
       const [website, phone] = expected[b.id as keyof typeof expected];
       expect(merchantLinks(shop, b)).toEqual({ website, phone: phone ? "tel:" + phone : undefined });

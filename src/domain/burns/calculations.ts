@@ -41,11 +41,12 @@ export type BurnFluidCalculation = {
 export function calculateBurnFluids(
   patientWeightKg: number,
   tbsaPercent: number,
-): BurnFluidCalculation {
+): BurnFluidCalculation | null {
+  if(!Number.isFinite(patientWeightKg) || patientWeightKg<=0 || patientWeightKg>500 ||
+     !Number.isFinite(tbsaPercent) || tbsaPercent<=0 || tbsaPercent>100) return null;
   const modifiedParklandTotal =
-    patientWeightKg > 0 && tbsaPercent > 0
-      ? patientWeightKg * tbsaPercent * MODIFIED_PARKLAND_ML_PER_KG_PERCENT
-      : 0;
+    patientWeightKg * tbsaPercent * MODIFIED_PARKLAND_ML_PER_KG_PERCENT;
+  if(modifiedParklandTotal<=0) return null;
   const firstEightHours = modifiedParklandTotal / 2;
   const nextSixteenHours = modifiedParklandTotal / 2;
   const firstHourRate = firstEightHours / 8;

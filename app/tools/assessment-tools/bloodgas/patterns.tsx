@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View, Switch } from "react-native";
 import type { ScrollView as ScrollViewType } from "react-native";
 
-import { interpretAcidBase } from "../../../../src/domain/bloodgas/acidBase";
+import { reviewMeasurements } from "../../../../src/features/bloodgas/measurementReview";
 import { findInfectionPatterns } from "../../../../src/domain/bloodgas/infection";
 import { findBloodGasPatterns } from "../../../../src/domain/bloodgas/patterns";
 import { VgasPo2Caution } from "../../../../src/features/bloodgas/BloodGasPresentation";
@@ -44,12 +44,12 @@ export default function PatternsPage() {
   const formSummary = useMemo(() => getFormSummary(form), [form]);
   // Scanner remains de-identified test-only; never expose a clinical journal export.
   const ppjTestNote = useMemo(() => scanTest && !reviewPending && !resetPending ? formatVgasTestNote(form) : null, [form, scanTest, reviewPending, resetPending]);
-  const patternCodes = useMemo(() => findBloodGasPatterns(values).filter(code => !["bg_pattern_hypoxemia", "bg_pattern_low_so2", "bg_pattern_hhs", "bg_pattern_dehydration", "bg_pattern_dka"].includes(code)), [values]);
+  const patternCodes = useMemo(() => findBloodGasPatterns(values).filter(code => ["bg_pattern_lactate_elevated","bg_pattern_lactate_high","bg_pattern_hyponatremia","bg_pattern_renal_impairment"].includes(code)), [values]);
   const infectionCodes = useMemo(() => findInfectionPatterns(values, nitrite, leukocytes).filter(code => code !== "bg_infection_stress_hyperglycemia"), [values, nitrite, leukocytes]);
-  const acidBaseResult = useMemo(() => interpretAcidBase(values), [values]);
+  const measurements=reviewMeasurements(form);
+  const missingAcidInputs=values.ph===undefined || values.pco2===undefined || values.hco3===undefined;
   const patterns = patternCodes.map((code) => t(code as Key));
   const infection = infectionCodes.map((code) => t(code as Key));
-  const acidBase = patternCodes.filter((code) => /acidosis|dka/.test(code)).map((code) => t(code as Key));
   const electrolytesRenal = patternCodes.filter((code) => /hyponatremia|renal/.test(code)).map((code) => t(code as Key));
 
   const onChange = (key: BloodGasFieldKey, value: string) => {
@@ -81,10 +81,9 @@ export default function PatternsPage() {
   };
   const brief = (code:string) => shortLabels[code] ? shortLabels[code][isDa?0:1] : t(code as Key);
   const headlineCodes = [...patternCodes,...infectionCodes].filter(code =>
-    !(acidBaseResult && /acidosis/.test(code)) &&
     !(hasLactate && code==="bg_infection_lactate_elevated") &&
     !(patternCodes.includes("bg_pattern_lactate_high") && code==="bg_pattern_lactate_elevated"));
-  const headlines = [...new Set([...(acidBaseResult?[t(acidBaseResult.summaryCode as Key)]:[]), ...headlineCodes.map(brief)])];
+  const headlines = [...new Set(headlineCodes.map(brief))];
   const findings = [...new Set([...patterns,...infection])];
   const resultSection = (id:string,title:string,subtitle:string,children:ReactNode) => {
     const expanded=openResult===id;
@@ -141,13 +140,18 @@ export default function PatternsPage() {
           {submitted && !reviewPending && !scanTest && !formSummary.issues && formSummary.entered > 0 ? <View style={{ gap: 12 }}>
             <View style={{gap:6,borderBottomWidth:1,borderColor:theme.colors.divider,paddingBottom:8}}>
               <Text style={{color:theme.colors.warn,fontWeight:"700",fontSize:12}}>{tr("Vejledende · ikke klinisk valideret","Advisory · not clinically validated")}</Text>
-              {!!acidBaseResult?.severityCode&&<Text style={{color:theme.colors.danger,fontWeight:"900",fontSize:17}}>{t(acidBaseResult.severityCode as Key)}</Text>}
-              <Text style={{color:theme.colors.text,fontSize:17,fontWeight:"900"}}>{tr("Fund","Findings")}</Text>
-              {headlines.length?headlines.map(item=><View key={item} style={{flexDirection:"row",alignItems:"flex-start",gap:7}}><Text style={{color:theme.colors.headingAccent,fontWeight:"800"}}>•</Text><Text style={{flex:1,color:theme.colors.text,fontWeight:"700",fontSize:14,lineHeight:19}}>{item}</Text></View>):<Subtle>{tr("Ingen mønstre i indtastede værdier. Udelukker ikke sygdom.","No patterns in entered values. Does not exclude illness.")}</Subtle>}
-              <View style={{flexDirection:"row",flexWrap:"wrap",gap:5}}>
-                {(["ph","pco2","hco3","k","na","glucose","lactate","crp"] as BloodGasFieldKey[]).filter(k=>form[k].trim()).map(k=><View key={k} style={{flexBasis:"30%",flexGrow:1,minWidth:85,borderRadius:8,backgroundColor:theme.colors.card,padding:7,gap:2}}><Text style={{color:theme.colors.mutedText,fontSize:11}}>{t(VGAS_FIELDS[k].labelKey as Key).replace(/\s*\([^)]*\)\s*$/,"")}</Text><Text style={{color:theme.colors.text,fontWeight:"800",fontSize:15}}>{form[k]} <Text style={{fontWeight:"400",fontSize:11,color:theme.colors.mutedText}}>{VGAS_FIELDS[k].unit}</Text></Text></View>)}
-              </View>
-              {!acidBaseResult&&<Subtle>{tr("Syre-base: ufuldstændig (pH, pCO₂ og HCO₃ kræves).","Acid-base: incomplete (pH, pCO₂ and HCO₃ required).")}</Subtle>}
+              <Text style={{color:theme.colors.text,fontSize:17,fontWeight:"900"}}>{tr("Enkeltmålinger","Individual measurements")}</Text>
+              <Text style={{color:theme.colors.warn,fontWeight:"700"}}>{tr("Kontrollér alle værdier mod apparatets lokale intervaller. Pile viser kun afvigelser fra foreløbige elektrolytintervaller. Syre-basefortolkning afventer lokale venøse referencer.","Check each value against the local device ranges. Arrows compare only with provisional electrolyte ranges. Acid-base interpretation awaits local venous references.")}</Text>
+              {measurements.map(({key,flag})=><View testID={"vgas-result-"+key} key={key} style={{gap:2,paddingVertical:4}}>
+                <Text style={{color:flag==="compare"?theme.colors.text:theme.colors.warn,fontWeight:"800"}}>
+                  {t(VGAS_FIELDS[key].labelKey as Key).replace(/\s*\([^)]*\)\s*$/,"")} · {form[key]} {VGAS_FIELDS[key].unit}
+                  {flag==="above"?" ↑":flag==="below"?" ↓":flag==="check"?tr(" · kontrollér"," · check"):""}
+                </Text>
+              </View>)}
+              {missingAcidInputs&&<Subtle>{tr("Syre-base: ufuldstændig (pH, pCO₂ og HCO₃ kræves).","Acid-base: incomplete (pH, pCO₂ and HCO₃ required).")}</Subtle>}
+              <Text style={{color:theme.colors.text,fontWeight:"900"}}>{tr("Mulige mønstre","Possible patterns")}</Text>
+              {headlines.map(item=><Text key={item} style={{color:theme.colors.text,fontWeight:"700"}}>• {item}</Text>)}
+              <Subtle>{tr("Vurderingen er begrænset. Fravær af et mønster udelukker hverken afvigende målinger eller sygdom.","Assessment is limited. Abnormal values and illness remain possible without a recognised pattern.")}</Subtle>
               {bounds.length>0&&<Subtle>{tr("Grænseværdier – ikke eksakte tal: ","Measurement limits – not exact readings: ")}{bounds.map(k=>k+": "+form[k]+" "+VGAS_FIELDS[k].unit).join(" · ")}</Subtle>}
               <VgasPo2Caution/>
               {values.crp!==undefined&&<Subtle>{tr("CRP alene afgør ikke infektionstype eller behandling.","CRP alone does not determine infection type or treatment.")}</Subtle>}
@@ -155,12 +159,7 @@ export default function PatternsPage() {
             <ConsultationPanel key={sampleId} isDa={isDa} values={values} form={form}/>
             <View style={{gap:2}}>
               <Text style={{color:theme.colors.mutedText,fontSize:12,fontWeight:"800"}}>{tr("Uddybning","Details")}</Text>
-              {resultSection("acid",tr("Syre-base","Acid-base"),acidBaseResult?t(acidBaseResult.summaryCode as Key):tr("Ufuldstændig","Incomplete"),<>
-                {acidBaseResult&&<><Text style={{color:theme.colors.text,fontWeight:"800"}}>{t(acidBaseResult.summaryCode as Key)}</Text><Subtle>{t(acidBaseResult.compensationCode as Key)}</Subtle></>}
-                {acidBase.map(item=><Subtle key={item}>{item}</Subtle>)}
-                {!acidBaseResult&&<Subtle>{tr("Syre-base kan ikke vurderes fuldt uden pH, pCO₂ og HCO₃.","Full acid-base assessment requires pH, pCO₂ and HCO₃.")}</Subtle>}
-              </>)}
-              {resultSection("renal",tr("Elektrolytter og nyretal","Electrolytes and renal markers"),electrolytesRenal.length?tr("Fund registreret","Findings present"):tr("Se indtastede værdier","See entered values"),electrolytesRenal.length?electrolytesRenal.map(item=><Subtle key={item}>{item}</Subtle>):<Subtle>{tr("Ingen mønstre i indtastede værdier; manglende værdier er ikke vurderet.","No patterns in entered values; missing values were not assessed.")}</Subtle>)}
+              {resultSection("renal",tr("Elektrolytter og nyretal","Electrolytes and renal markers"),electrolytesRenal.length?tr("Fund registreret","Findings present"):tr("Se indtastede værdier","See entered values"),electrolytesRenal.length?electrolytesRenal.map(item=><Subtle key={item}>{item}</Subtle>):<Subtle>{tr("Kontrollér hver måling mod laboratoriets reference.","Check each measurement against the laboratory reference.")}</Subtle>)}
               {resultSection("infection",tr("CRP / infektion","CRP / infection"),infectionCodes.map(brief).join(" · "),<>
                 {infection.map(item=><Subtle key={item}>{item}</Subtle>)}<Subtle>{tr("CRP alene kan ikke afgøre infektionstype eller behandlingsbehov.","CRP alone cannot determine infection type or treatment need.")}</Subtle>
               </>)}
@@ -175,3 +174,4 @@ export default function PatternsPage() {
     </ScrollView>
   </Screen></Background>;
 }
+

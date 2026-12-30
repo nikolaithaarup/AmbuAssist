@@ -13,6 +13,7 @@ export function interpretAcidBase(
   const { ph: pH, pco2: pCO2, hco3: HCO3, be: BE } = values;
   if (pH === undefined || pCO2 === undefined || HCO3 === undefined) return null;
 
+  if (![pH,pCO2,HCO3].every(Number.isFinite) || (BE!==undefined && !Number.isFinite(BE))) return null;
   const acidotic = pH < 7.35;
   const alkalotic = pH > 7.45;
   let summaryCode = "";

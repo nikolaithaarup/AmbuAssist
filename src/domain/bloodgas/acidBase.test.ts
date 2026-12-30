@@ -97,9 +97,7 @@ describe("acid-base interpretation", () => {
     });
   });
 
-  test("documents non-finite required values falling through to near-normal", () => {
-    expect(interpretAcidBase({ ph: NaN, pco2: NaN, hco3: NaN })).toMatchObject({
-      summaryCode: "bg_acidbase_near_normal_title",
-    });
+  test.each([NaN,Infinity,-Infinity])("rejects non-finite %s without a normal result",n=>{
+    for(const key of ["ph","pco2","hco3","be"]) expect(interpretAcidBase({ph:7.4,pco2:5,hco3:24,[key]:n})).toBeNull();
   });
 });

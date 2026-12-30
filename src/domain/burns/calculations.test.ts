@@ -96,14 +96,9 @@ describe("burn calculations", () => {
       [70, -1],
       [NaN, 20],
       [70, NaN],
-    ])("returns zero outputs for invalid or zero inputs", (weight, tbsa) => {
-      expect(calculateBurnFluids(weight, tbsa)).toEqual({
-        modifiedParklandTotal: 0,
-        firstEightHours: 0,
-        nextSixteenHours: 0,
-        firstHourRate: 0,
-        laterHourRate: 0,
-      });
+      [Infinity, 20], [70,Infinity], [70,100.1], [501,10],
+    ])("withholds invalid or zero inputs", (weight, tbsa) => {
+      expect(calculateBurnFluids(weight,tbsa)).toBeNull();
     });
   });
 });

@@ -77,6 +77,41 @@ describe("AmbuAssist Portal client", () => {
     });
   });
 
+  test.each(["success", "failure"])(
+    "a cross-tab sign-out beats an in-flight %s even before the storage event arrives",
+    async (outcome) => {
+      const originalWindow = global.window;
+      const marker = "ambuassist:local-signout-v1";
+      const storage = new Map<string, string>();
+      Object.defineProperty(global, "window", {
+        configurable: true, writable: true,
+        value: { localStorage: { getItem: (key: string) => storage.get(key) ?? null } },
+      });
+      try {
+        global.fetch = jest.fn().mockImplementation(async () => {
+          if (outcome === "failure") {
+            storage.set(marker, "pending");
+            throw new Error("offline");
+          }
+          return {
+            status: 200, ok: true,
+            json: async () => {
+              storage.set(marker, "done");
+              return validResponse;
+            },
+          };
+        });
+        const result = await loadAmbuAssistSession();
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(result).toEqual({ status: "unauthenticated" });
+      } finally {
+        Object.defineProperty(global, "window", {
+          configurable: true, writable: true, value: originalWindow,
+        });
+      }
+    },
+  );
+
   test("denies a valid identity without AmbuAssist entitlement", async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,

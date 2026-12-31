@@ -84,6 +84,13 @@ export async function loadAmbuAssistSession(): Promise<SessionLookupResult> {
     }
     return { status: "unauthenticated" };
   }
+  const result = await requestPortalSession();
+  // Another tab can write the sign-out marker before its storage event is
+  // delivered. Neither a late grant nor an error may reopen local access.
+  return localSignout() ? { status: "unauthenticated" } : result;
+}
+
+async function requestPortalSession(): Promise<SessionLookupResult> {
   try {
     const response = await fetch(
       process.env.EXPO_PUBLIC_PORTAL_SESSION_URL ?? DEFAULT_SESSION_URL,

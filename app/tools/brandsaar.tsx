@@ -1,9 +1,10 @@
+import { useDialogInsets } from "../../src/ui/useDialogInsets";
 import { useState, type ReactNode } from "react";
 import {
   Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
   Text, View, useWindowDimensions,
 } from "react-native";
-import { calculateBurnFluids, getBurnZones, isBurnFluidRelevant } from "../../src/domain/burns/calculations";
+import { adultBurnEstimateMl, getBurnZones, isBurnFluidRelevant } from "../../src/domain/burns/calculations";
 import type { BurnAgeGroup, BurnZone } from "../../src/domain/burns/constants";
 import { estimateFractionalTbsa, getBurnZoneFraction, getBurnSurfaceFraction, isTwoSidedZone, setBurnSurfaceFraction, setWholeBurnZoneFraction, parseBurnNumber, type ZoneFractions } from "../../src/domain/burns/selection";
 import { BODY_ART } from "../../src/features/burns/bodyArtwork";
@@ -20,8 +21,8 @@ import { AgeWeightRuler } from "../../src/features/weight-joule-dose/components/
 const RH_BURNS_PHONE = "+4535451245";
 const BURNS_SOURCE_URL = "https://drive.google.com/file/d/1d15X3jYTSIpkYOSs-muhuLSJ4WmtrH2I/view?usp=sharing";
 type Lang = "da" | "en";
-type Panel = "fluid" | "criteria" | "care" | "reset" | "age" | null;
-const fmt = (n: number, lang: Lang) => n.toLocaleString(lang === "da" ? "da-DK" : "en-GB", { maximumFractionDigits: 2 });
+type Panel = "contact" | "fluid" | "criteria" | "care" | "reset" | "age" | null;
+const fmt = (n: number, lang: Lang) => n.toLocaleString(lang === "da" ? "da-DK" : "en-GB", { maximumFractionDigits: 3 });
 const criteria = [
   ["Dyb skade >5%", "Deep burn >5%"],
   ["Ansigt, hænder, fødder eller store led", "Face, hands, feet or major joints"],
@@ -29,9 +30,11 @@ const criteria = [
   ["Inhalationsskade", "Inhalation injury"],
   ["Ætsning eller elektricitet", "Chemical or electrical burns"],
   ["Større traume, mishandling eller væsentlig komorbiditet", "Major trauma, abuse or significant comorbidity"],
+  ["Graviditet", "Pregnancy"],
+  ["Ekstrem alder (ældre eller små børn)", "Extremes of age (older adults or young children)"],
 ] as const;
 const care = [
-  ["Skyl med køligt vand ca. 15°C i max 20–30 min.", "Cool with water around 15°C for max 20–30 min."],
+  ["Skyl med køligt vand ca. 15 °C i 20–30 min. Maks. 20 min. ved risiko for hypotermi.", "Cool with water around 15 °C for 20–30 min. Limit to 20 min if at risk of hypothermia."],
   ["Undgå hypotermi — hold resten af patienten varm.", "Avoid hypothermia — keep the rest of the patient warm."],
   ["Anlæg PVK x2 ved større brandskader.", "Establish two IV lines for major burns."],
   ["Giv sufficient smertestillende efter lokal instruks.", "Provide adequate analgesia per local protocol."],
@@ -83,8 +86,9 @@ function ActionRow({ title, detail, onPress, warning = false, testID }: { title:
 }
 
 function Sheet({ title, close, children, lang }: { title: string; close: () => void; children: ReactNode; lang: Lang }) {
+  const dialogInsets = useDialogInsets(0);
   return <Modal transparent animationType="fade" visible onRequestClose={close}>
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.overlay}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={[styles.overlay, dialogInsets]}>
       <Pressable accessibilityRole="button" accessibilityLabel={lang === "da" ? "Luk" : "Close"} onPress={close} style={StyleSheet.absoluteFill} />
       <View accessibilityViewIsModal style={styles.sheet}>
         <View style={styles.handle}/>
@@ -186,11 +190,10 @@ export default function BurnsPage() {
   const mappedTbsa = estimateFractionalTbsa(ageGroup, fractions);
   const tbsa = mode === "manual" ? parseBurnNumber(manualPercent, 100, true) : mappedTbsa;
   const patientWeight = parseBurnNumber(weight, 500);
-  const isFluidRelevant = tbsa !== null && isBurnFluidRelevant(ageGroup, tbsa);
   const consultTbsa = tbsa !== null && tbsa > (ageGroup === "adult" ? 10 : 5);
   const consult = consultTbsa || marked.length > 0;
-  const fluids = calculateBurnFluids(patientWeight ?? 0, tbsa ?? 0);
-  const call = () => { void openPhoneNumber(RH_BURNS_PHONE).catch(() => false); };
+  const estimateMl = adultBurnEstimateMl(ageGroup, patientWeight, tbsa);
+  const call = () => setPanel("contact");
   const reset = () => { setFractions({}); setManualPercent(""); setWeight(""); setMarked([]); setMode("map"); setZoneId(null); setPanel(null); };
   const changeAge = (age: BurnAgeGroup) => {
     if (age === ageGroup) return;
@@ -210,8 +213,8 @@ export default function BurnsPage() {
 
   const sourcesSubText =
     lang === "da"
-      ? "Kildegrundlag for brandsårsbehandling, RH-kontakt, TBSA-vurdering og modificeret Parkland-estimat."
-      : "Source basis for burn treatment, RH contact, TBSA assessment and modified Parkland estimate.";
+      ? "RH-kontakt og brandsår. Lokal godkendelse af TBSA og væskeformel er ikke bekræftet."
+      : "RH contact and burns. Local approval of the TBSA and fluid formula is unconfirmed.";
 
   const renderedSources = [
     {
@@ -222,8 +225,8 @@ export default function BurnsPage() {
           : "Rigshospitalet / Brandsår.dk — Guidelines for burn treatment",
       subtitle:
         lang === "da"
-          ? "RH lommekort med præhospital behandling, skylning, PVK x2, smertebehandling, transport, TBSA-grænser og modificeret Parkland-vejledning."
-          : "RH pocket card covering prehospital treatment, cooling, IV access, pain relief, transport, TBSA thresholds and modified Parkland guidance.",
+          ? "RH-lommekort, side 2 mærket 2024. Transportvejledning og modificeret Parkland er adskilt. Kontrollér gældende lokal instruks."
+          : "RH pocket card, page 2 marked 2024. Separate transport guidance and modified Parkland calculation. Verify the current local protocol.",
       url: BURNS_SOURCE_URL,
     },
     {
@@ -283,7 +286,7 @@ export default function BurnsPage() {
       {mode === "manual" ? <View style={styles.surface}>
         <ToolSectionLabel>{da ? "Manuel TBSA (%)" : "Manual TBSA (%)"}</ToolSectionLabel>
         <Input testID="burn-manual" accessibilityLabel={da ? "Manuel TBSA i procent" : "Manual TBSA in percent"} value={manualPercent} onChangeText={setManualPercent} keyboardType="decimal-pad" placeholder="0–100 %"/>
-        {manualPercent.trim() && tbsa === null ? <Text style={styles.warning}>{da ? "Indtast et tal mellem 0 og 100." : "Enter a number between 0 and 100."}</Text> : null}
+        {manualPercent.trim() && tbsa === null ? <Text style={styles.warning}>{da ? "Angiv 0–100 med højst tre decimaler." : "Enter 0–100 with up to three decimals."}</Text> : null}
         <Subtle>{da ? "Patientens hånd inkl. fingre svarer cirka til 1%. Manuel værdi erstatter kropskortet." : "The patient's hand including fingers is approximately 1%. Manual value replaces the body map."}</Subtle>
       </View> : mode === "map" ? <View style={[styles.surface,{paddingVertical:4,gap:3}]}>
         <BodyMap zones={zones} fractions={fractions} lang={lang} child={ageGroup === "child"} availableHeight={mapViewportHeight} onZone={setZoneId}/>
@@ -297,7 +300,7 @@ export default function BurnsPage() {
       {mode !== "manual" && mappedTbsa > 0 && <Subtle style={{ fontSize: 12, lineHeight: 17 }}>{zones.filter(z => getBurnZoneFraction(fractions,z.id) > 0).map(z => (da ? z.labelDa : z.labelEn) + " " + fmt(z.percent * getBurnZoneFraction(fractions,z.id), lang) + "%").join(" · ")}</Subtle>}
       <View style={{ flexDirection: width >= 720 ? "row" : "column", gap: 6 }}>
         <ActionRow testID="burn-criteria" title={consult ? (da ? "Konferér med RH" : "Consult RH") : (da ? "RH-konferencekriterier" : "RH consultation criteria")} detail={consultTbsa ? (da ? "TBSA-kriterium opfyldt" : "TBSA criterion met") : marked.length ? (da ? "Supplerende kriterium markeret" : "Additional criterion marked") : (da ? "Vurder også øvrige kriterier" : "Review other criteria as well")} warning={consult} onPress={() => setPanel("criteria")}/>
-        <ActionRow testID="burn-fluids" title={da ? "Væskeestimat" : "Fluid estimate"} detail={tbsa !== null && tbsa > 0 && patientWeight !== null ? `${fmt(patientWeight,lang)} kg · ${fmt(Math.round(fluids.modifiedParklandTotal),lang)} ml / 24 ${da?"t":"h"}` : isFluidRelevant ? (da ? "Standard væskegrænse nået" : "Usual fluid threshold met") : (da ? "Modificeret Parkland" : "Modified Parkland")} onPress={() => setPanel("fluid")}/>
+        <ActionRow testID="burn-fluids" title={da ? "Væskeestimat" : "Fluid estimate"} detail={da ? "Nominelt overslag · ingen ordination" : "Nominal estimate only · no prescription"} onPress={() => setPanel("fluid")}/>
       </View>
       <ActionRow title={da ? "Præhospital huskeliste" : "Prehospital checklist"} onPress={() => setPanel("care")}/>
     </ScrollView>
@@ -347,23 +350,31 @@ export default function BurnsPage() {
       {consult ? <Text style={styles.warning}>{da ? "Konferér med RH" : "Consult RH"}</Text> : <Subtle>{da ? "Ingen markerede kriterier udelukker ikke behov for konference." : "No marked criteria does not rule out a need for consultation."}</Subtle>}
       <ToolActionButton label={(da ? "Ring RH · " : "Call RH · ") + RH_BURNS_PHONE} tone="call" onPress={call}/>
     </Sheet>}
+    {panel === "contact" && <Sheet title={da?"RH · brandsårslæge":"RH · burns doctor"} close={()=>setPanel(null)} lang={lang}>
+      <Subtle>{da?"RH-lommekort uden bekræftet gyldighedsdato. Kontrollér nummeret i aktuel instruks.":"RH pocket card without a confirmed effective date. Check the current instruction."}</Subtle>
+      <Text selectable style={styles.actionTitle}>{RH_BURNS_PHONE}</Text>
+      <ToolActionButton label={da?"Nummer kontrolleret · ring":"Number checked · call"} onPress={()=>void openPhoneNumber(RH_BURNS_PHONE).catch(()=>false)}/>
+    </Sheet>}
     {panel === "fluid" && <Sheet title={da ? "Væskeestimat" : "Fluid estimate"} close={() => setPanel(null)} lang={lang}>
       <ToolSectionLabel>{(da ? "TBSA · " : "TBSA · ") + totalLabel}</ToolSectionLabel>
-      <Subtle>{(da ? "Standard væskegrænse: " : "Usual fluid threshold: ") + (ageGroup === "adult" ? "≥20%" : "≥10%")}</Subtle>
       <Input accessibilityLabel={da ? "Patientens vægt i kg" : "Patient weight in kg"} testID="burn-weight" keyboardType="decimal-pad" value={weight} onChangeText={setWeight} placeholder={da ? "Vægt i kg" : "Weight in kg"}/>
       <AgeWeightRuler language={lang} ageYears="" weightKg={weight} onAgeChange={() => {}} onWeightChange={setWeight} weightOnly/>
-      {weight.trim() && patientWeight === null ? <Text style={styles.warning}>{da ? "Indtast en gyldig vægt (over 0, højst 500 kg)." : "Enter a valid weight (above 0, at most 500 kg)."}</Text> : null}
-      {tbsa !== null && tbsa > 0 && patientWeight !== null ? <View style={styles.surface}>
-        <Text style={isFluidRelevant ? styles.warning : styles.choiceText}>{isFluidRelevant ? (da ? "Væskeresuscitering bør overvejes" : "Consider fluid resuscitation") : (da ? "Under standard væskegrænse – ikke en væskeanbefaling" : "Below usual fluid threshold – not a fluid recommendation")}</Text>
+      {weight.trim() && patientWeight === null ? <Text style={styles.warning}>{da ? "Angiv vægt over 0 og højst 500 kg med højst tre decimaler." : "Enter weight above 0 and up to 500 kg, with up to three decimals."}</Text> : null}
+      {ageGroup === "child" ? (
+        <Text testID="burn-child-hold" style={styles.warning}>{da
+          ? "Børn kræver særskilt vurdering, herunder vedligeholdelsesvæske. Beregning afventer lokal godkendelse."
+          : "Children require separate assessment including maintenance fluids. Calculation awaits local approval."}</Text>
+      ) : tbsa !== null && tbsa > 0 && !isBurnFluidRelevant(ageGroup, tbsa) ? (
+        <Text testID="burn-threshold-hold" style={styles.warning}>{da
+          ? "Under 20 % TBSA vises intet Parkland-estimat for voksne. Vurdér væskebehov særskilt efter lokal instruks."
+          : "Below 20% TBSA the adult Parkland estimate is withheld. Assess fluid needs separately under local guidance."}</Text>
+      ) : estimateMl !== null ? <View style={styles.surface}>
+        <Text testID="burn-estimate-warning" style={styles.warning}>{da?"Nominelt regneeksempel fra skadestidspunktet. Ingen ordination eller infusionshastighed. Forløbet tid og allerede givet væske er ikke fratrukket. Følg lokal instruks og lægelig vurdering.":"Nominal arithmetic from the time of injury. No prescription or infusion rate. Elapsed time and prior fluids are not deducted. Follow local instructions and medical assessment."}</Text>
         <ToolSectionLabel>{da ? "Modificeret Parkland · 24 timer" : "Modified Parkland · 24 hours"}</ToolSectionLabel>
-        <Text testID="burn-fluid-total" style={[styles.total,{fontSize:34,lineHeight:40}]}>{fmt(Math.round(fluids.modifiedParklandTotal), lang)} ml</Text>
-        <Subtle>Ringer-laktat</Subtle>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {[[da ? "Første 8 timer" : "First 8 hours", fluids.firstEightHours, fluids.firstHourRate], [da ? "Næste 16 timer" : "Next 16 hours", fluids.nextSixteenHours, fluids.laterHourRate]].map(([label,vol,rate]) => <View key={String(label)} style={[styles.surface,{flex:1,minWidth:0}]}>
-            <Subtle>{label}</Subtle><Text style={styles.actionTitle}>{fmt(Math.round(Number(vol)),lang)} ml</Text><Text style={styles.choiceText}>{fmt(Math.round(Number(rate)),lang)} ml/{da?"t":"h"}</Text>
-          </View>)}
-        </View>
-        <Subtle>{da ? "Regnet fra skadestidspunktet. Tilpas altid efter klinik, transporttid, lokal instruks og lægelig konference." : "From time of injury. Always adjust to clinical status, transport time, local protocol and medical consultation."}</Subtle>
+        <Text testID="burn-fluid-total" style={[styles.total,{fontSize:34,lineHeight:40}]}>{fmt(estimateMl, lang)} ml</Text>
+        <Subtle>{da
+          ? "3 ml × kg × TBSA i procent. RH-kortet har særskilt transportvejledning. Lokal godkendelse af værktøjet er ikke dokumenteret."
+          : "3 mL × kg × TBSA in percent. The RH card covers transport separately. Local approval of the tool is undocumented."}</Subtle>
       </View> : <Subtle>{da ? "Indtast gyldig TBSA og vægt for at beregne." : "Enter valid TBSA and weight to calculate."}</Subtle>}
     </Sheet>}
     {panel === "care" && <Sheet title={da ? "Præhospital huskeliste" : "Prehospital checklist"} close={() => setPanel(null)} lang={lang}>

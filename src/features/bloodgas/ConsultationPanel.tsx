@@ -60,7 +60,11 @@ export function ConsultationPanel({isDa, values, form}: {isDa:boolean; values:Pa
     {!prompts.length&&<Subtle>{tr("Vælg kontekst for relevante overvejelser.","Choose context for relevant considerations.")}</Subtle>}
     {context.includes("pneumonia")&&<CollapsibleCard title="CRB-65 / CURB-65">
       <Subtle>{tr("Kun ved klinisk diagnosticeret samfundserhvervet pneumoni hos voksne. CRB-65 anvendes typisk i primærsektoren; CURB-65 inkluderer karbamid. Ikke en selvstændig beslutning om transport eller hjemmebehandling.","Only for clinically diagnosed community-acquired pneumonia in adults. CRB-65 is generally used in primary care; CURB-65 includes urea. Not a standalone transport or home-treatment decision.")}</Subtle>
-      <Toggle label={tr("Voksen med klinisk diagnosticeret pneumoni","Adult with clinically diagnosed pneumonia")} selected={adultCap} onPress={()=>setAdultCap(v=>!v)}/>
+      <Toggle label={tr("Voksen med klinisk diagnosticeret pneumoni","Adult with clinically diagnosed pneumonia")} selected={adultCap} onPress={() => {
+        setAdultCap(v => !v);
+        setConfusion(null);
+        setVitals({ age: "", rf: "", sys: "", dia: "" });
+      }}/>
       {adultCap&&<>
         <Text style={{color:theme.colors.text,fontWeight:"700"}}>{tr("Ny konfusion / AMT ≤8","New confusion / AMT ≤8")}</Text>
         <View style={{flexDirection:"row",gap:6}}>{([null,false,true] as const).map(v=><Toggle key={String(v)} label={v===null?tr("Ukendt","Unknown"):v?tr("Ja","Yes"):tr("Nej","No")} selected={confusion===v} onPress={()=>setConfusion(v)}/>)}</View>

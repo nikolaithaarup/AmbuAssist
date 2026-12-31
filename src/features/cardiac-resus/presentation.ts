@@ -22,7 +22,6 @@ export const EVENT_LABELS_DA: Record<ArrestEventType, string> = {
   mors: "MORS registreret",
   transport_decision: "Transportbeslutning registreret",
   physician_instruction: "Lægelig ordre registreret",
-  free_note: "Note registreret",
   event_correction: "Registrering rettet",
   session_ended: "Session afsluttet",
 };
@@ -39,7 +38,6 @@ export const VISIBLE_EVENT_BUTTONS: {
   { type: "amiodarone_given", label: "Amiodaron", category: "medication" },
   { type: "rosc", label: "ROSC", category: "outcome-success" },
   { type: "mors", label: "MORS", category: "outcome-danger" },
-  { type: "free_note", label: "Note", category: "other" },
 ];
 
 export function formatArrestEventLabel(
@@ -142,6 +140,6 @@ export function getArrestHandover(session: ArrestSession) {
   const shocks=byType("shock_delivered"), adrenaline=byType("adrenaline_given"), amiodarone=byType("amiodarone_given");
   const noShock=byType("rhythm_check").filter(e=>e.note?.startsWith("Stød ikke afgivet"));
   const outcome=last(effective.filter(e=>e.type==="rosc"||e.type==="mors"||e.type==="re_arrest"));
-  const relevant=effective.filter(e=>["shock_delivered","adrenaline_given","amiodarone_given","rhythm_check","airway_event","rosc","re_arrest","mors","transport_decision","physician_instruction","free_note"].includes(e.type));
+  const relevant=effective.filter(e=>["shock_delivered","adrenaline_given","amiodarone_given","rhythm_check","airway_event","rosc","re_arrest","mors","transport_decision","physician_instruction"].includes(e.type));
   return {shocks,adrenaline,amiodarone,noShock,outcome,firstShock:shocks[0]??null,lastShock:last(shocks),lastAdrenaline:last(adrenaline),lastAmiodarone:last(amiodarone),relevant};
 }

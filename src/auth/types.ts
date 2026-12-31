@@ -1,9 +1,5 @@
 export type ProductEntitlementKey =
-  | "ambuassist"
-  | "ppj"
-  | "facilitator"
-  | "admin"
-  | (string & {});
+  "ambuassist" | "ppj" | "facilitator" | "admin" | (string & {});
 
 export type ProductEntitlement = {
   granted: boolean;
@@ -78,13 +74,18 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 export function parsePortalSession(value: unknown): AmbuAssistSession | null {
-  if (!isObject(value) || !isObject(value.user) || !isObject(value.entitlements)) {
+  if (
+    !isObject(value) ||
+    !isObject(value.user) ||
+    !isObject(value.entitlements)
+  ) {
     return null;
   }
 
   const user = value.user;
   if (
     typeof user.id !== "string" ||
+    !user.id.trim() ||
     typeof user.email !== "string" ||
     typeof user.emailVerified !== "boolean" ||
     typeof value.expiresAt !== "string"
@@ -94,7 +95,13 @@ export function parsePortalSession(value: unknown): AmbuAssistSession | null {
 
   const entitlements: Record<string, ProductEntitlement | undefined> = {};
   for (const [key, entitlement] of Object.entries(value.entitlements)) {
-    if (!isObject(entitlement) || typeof entitlement.granted !== "boolean") {
+    if (
+      !isObject(entitlement) ||
+      typeof entitlement.granted !== "boolean" ||
+      (entitlement.expiresAt != null &&
+        (typeof entitlement.expiresAt !== "string" ||
+          !Number.isFinite(Date.parse(entitlement.expiresAt))))
+    ) {
       return null;
     }
     entitlements[key] = {
@@ -102,7 +109,8 @@ export function parsePortalSession(value: unknown): AmbuAssistSession | null {
       source:
         typeof entitlement.source === "string" ? entitlement.source : undefined,
       expiresAt:
-        typeof entitlement.expiresAt === "string" || entitlement.expiresAt === null
+        typeof entitlement.expiresAt === "string" ||
+        entitlement.expiresAt === null
           ? entitlement.expiresAt
           : undefined,
     };

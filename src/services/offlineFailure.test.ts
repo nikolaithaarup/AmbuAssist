@@ -10,6 +10,8 @@ jest.mock("firebase/firestore", () => ({
   collection: jest.fn(() => ({})),
   doc: jest.fn(() => ({})),
   getDoc: (...args: unknown[]) => mockGetDoc(...args),
+  getDocFromServer: (...args: unknown[]) => mockGetDoc(...args),
+  getDocsFromServer: (...args: unknown[]) => mockGetDocs(...args),
   getDocs: (...args: unknown[]) => mockGetDocs(...args),
   query: jest.fn((value) => value),
   where: jest.fn(() => ({})),
@@ -21,15 +23,22 @@ jest.mock("./visitationRemote", () => ({
 }));
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { NEW_SUPPORT_NUMBERS, SUPPORT_NUMBERS_FALLBACK } from "../data/supportNumbersFallback";
+import { SUPPORT_NUMBERS_FALLBACK } from "../data/supportNumbersFallback";
 import { getReference } from "./referenceService";
 import { getSupportNumbers } from "./supportNumbers";
 import {
   LOCAL_VISITATION_DATA,
   loadVisitationData,
+  loadVisitationSnapshot,
 } from "./visitationService";
 import type { BackendVisitationData } from "./visitationSchema";
-import { getHospitalPhoneNumbersByCode } from "../dev/hospitalNumbers";
+import { getHospitalPhoneNumber, getHospitalPhoneNumbersByCode } from "../dev/hospitalNumbers";
+
+import { BUNDLED_HOSPITAL_PHONE_NUMBERS } from "../data/hospitalPhoneData";
+import { REGION_BYEN_MAP } from "../features/destination/data/regionByen";
+import { REGION_MIDT_MAP } from "../features/destination/data/regionMidt";
+import { REGION_NORD_MAP } from "../features/destination/data/regionNord";
+import { REGION_SYD_MAP } from "../features/destination/data/regionSyd";
 
 const mockGetItem = AsyncStorage.getItem as jest.Mock;
 const mockSetItem = AsyncStorage.setItem as jest.Mock;
@@ -42,13 +51,7 @@ function cachedVisitation(version = "cached-v1"): BackendVisitationData {
 }
 
 function visitationSnapshot(areas: Record<string, unknown>) {
-  return {
-    forEach: (callback: (areaDoc: { id: string; data: () => unknown }) => void) => {
-      Object.entries(areas).forEach(([id, data]) => {
-        callback({ id, data: () => data });
-      });
-    },
-  };
+  return { docs: Object.entries(areas).map(([id, data]) => ({ id, data: () => data })) };
 }
 
 function supportSnapshot(entries: Array<{ id: string; data: unknown }>) {
@@ -97,27 +100,43 @@ describe("offline and failure behavior", () => {
       expect(mockSetItem).not.toHaveBeenCalled();
     });
 
-    test("uses valid remote data first and caches it", async () => {
+    test("a coherent five-area legacy publication is required", async () => {
       const local = LOCAL_VISITATION_DATA;
-      mockGetItem.mockResolvedValue(JSON.stringify(cachedVisitation()));
-      mockGetDoc.mockResolvedValue({
-        exists: () => true,
-        data: () => ({
-          activeVersion: "remote-v2",
-          updatedAt: "2026-07-02T00:00:00.000Z",
-        }),
-      });
-      mockGetDocs.mockResolvedValue(
-        visitationSnapshot({
-          byen: local.byen,
-          regionMidt: local.region,
-        }),
-      );
-
-      const result = await loadVisitationData();
-
-      expect(result.version).toBe("remote-v2");
+      const updatedAt = "2026-07-02T00:00:00.000Z";
+      mockGetDoc.mockResolvedValue({ data: () => ({ activeVersion: "v2", updatedAt }) });
+      const area = (map: unknown) => ({ categories: local.region.categories, map, updatedAt });
+      const areas = {
+        byen: { ...local.byen, updatedAt },
+        regionMidt: area(REGION_MIDT_MAP), regionNord: area(REGION_NORD_MAP),
+        regionByen: area(REGION_BYEN_MAP), regionSyd: area(REGION_SYD_MAP),
+      };
+      mockGetDocs.mockResolvedValue(visitationSnapshot({ byen: areas.byen, regionMidt: area(local.region.map) }));
+      expect((await loadVisitationSnapshot()).source).toBe("bundle");
+      mockGetDocs.mockResolvedValue(visitationSnapshot({ ...areas, regionNord: { ...areas.regionNord, updatedAt: "older" } }));
+      expect((await loadVisitationSnapshot()).source).toBe("bundle");
+      expect(mockSetItem).not.toHaveBeenCalled();
+      mockGetDocs.mockResolvedValue(visitationSnapshot(areas));
+      expect(await loadVisitationSnapshot()).toMatchObject({ source: "firestore", data: { version: "v2" } });
       expect(mockSetItem).toHaveBeenCalledTimes(1);
+    });
+
+    test("a failed read withholds routing and a failed write is labelled", async () => {
+      mockFetchPublishedVisitation.mockResolvedValue(cachedVisitation("published-v3"));
+      mockGetItem.mockRejectedValueOnce(new Error("storage denied"));
+      expect(await loadVisitationSnapshot()).toEqual({ source: "unavailable", reason: "unreadable" });
+      expect(mockSetItem).not.toHaveBeenCalled();
+      mockSetItem.mockRejectedValueOnce(new Error("quota"));
+      expect(await loadVisitationSnapshot()).toMatchObject({ source: "portal", notSaved: true });
+    });
+
+    test("a late publication checks the cache again after download", async () => {
+      let finish!: (data: BackendVisitationData) => void;
+      mockFetchPublishedVisitation.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+      const lookup = loadVisitationSnapshot();
+      mockGetItem.mockResolvedValue(JSON.stringify(cachedVisitation("published-v10")));
+      finish(cachedVisitation("published-v9"));
+      expect(await lookup).toMatchObject({ source: "cache", data: { version: "published-v10" } });
+      expect(mockSetItem).not.toHaveBeenCalled();
     });
 
     test("uses validated cache when Firestore is unavailable", async () => {
@@ -147,11 +166,38 @@ describe("offline and failure behavior", () => {
       expect(mockSetItem).not.toHaveBeenCalled();
     });
 
-    test.each([
-      ["corrupted", "{not-json"],
-      ["missing", null],
-    ])("uses bundled data when cache is %s and Firestore fails", async (_case, cache) => {
-      mockGetItem.mockResolvedValue(cache);
+    test.each(["{not-json", "{}", JSON.stringify({ ...LOCAL_VISITATION_DATA, region: { categories: [], map: {} } })])(
+      "an unreadable or incomplete prior revision cannot be overwritten or silently rolled back",
+      async cache => {
+        mockGetItem.mockResolvedValue(cache);
+        mockFetchPublishedVisitation.mockResolvedValue(cachedVisitation("published-v10"));
+        expect(await loadVisitationSnapshot()).toEqual({ source: "unavailable", reason: "unreadable" });
+        await expect(loadVisitationData()).rejects.toThrow("VISITATION_UNAVAILABLE");
+        expect(mockSetItem).not.toHaveBeenCalled();
+      },
+    );
+
+    test("expired withdrawals block bundle rollback until a valid successor preserves the hold", async () => {
+      const withheld = JSON.parse(JSON.stringify(cachedVisitation("published-v10")));
+      withheld.region.map.Ballerup.akutmodtagelse = "UNKNOWN";
+      withheld.effectiveUntil = "2001-01-01";
+      mockGetItem.mockResolvedValue(JSON.stringify(withheld));
+      const blocked = { source: "unavailable", reason: "expired", version: "published-v10" };
+      mockGetDoc.mockRejectedValue(new Error("offline"));
+      expect(await loadVisitationSnapshot()).toEqual(blocked);
+      mockFetchPublishedVisitation.mockResolvedValue(cachedVisitation("published-v11"));
+      expect(await loadVisitationSnapshot()).toEqual(blocked);
+      mockFetchPublishedVisitation.mockResolvedValue({ ...withheld, version: "published-v9", effectiveUntil: "2099-12-31" });
+      expect(await loadVisitationSnapshot()).toEqual(blocked);
+      expect(mockSetItem).not.toHaveBeenCalled();
+      const successor = { ...withheld, version: "published-v11", effectiveUntil: "2099-12-31" };
+      mockFetchPublishedVisitation.mockResolvedValue(successor);
+      expect(await loadVisitationSnapshot()).toMatchObject({ source: "portal", data: successor });
+      expect(mockSetItem).toHaveBeenCalledTimes(1);
+    });
+
+    test("uses bundled data only on confirmed cache absence when Firestore fails", async () => {
+      mockGetItem.mockResolvedValue(null);
       mockGetDoc.mockRejectedValue(new Error("offline"));
 
       await expect(loadVisitationData()).resolves.toBe(LOCAL_VISITATION_DATA);
@@ -159,94 +205,61 @@ describe("offline and failure behavior", () => {
     });
   });
 
-  describe("support-number fallback chain", () => {
-    const cached = [
-      {
-        id: "cached",
-        nameDa: "Cache",
-        nameEn: "Cache",
-        phone: "+4511111111",
-        active: true,
-      },
-    ];
-
-    test("uses valid remote data first and caches it", async () => {
-      mockGetItem.mockResolvedValue(JSON.stringify(cached));
-      mockGetDocs.mockResolvedValue(
-        supportSnapshot([
-          {
-            id: "remote",
-            data: {
-              nameDa: "Remote",
-              nameEn: "Remote",
-              phone: "+4522222222",
-              active: true,
-            },
-          },
-        ]),
-      );
-
-      await expect(getSupportNumbers()).resolves.toEqual([
-        ...NEW_SUPPORT_NUMBERS,
-        expect.objectContaining({ id: "remote" }),
-      ]);
-      expect(mockSetItem).toHaveBeenCalledTimes(1);
+  describe("operational contacts require a live active listing and independently documented role", () => {
+    const line = BUNDLED_HOSPITAL_PHONE_NUMBERS.find(item => item.id === "BBH_trombolyse")!;
+    const record = { ...line, active: true };
+    const contact = SUPPORT_NUMBERS_FALLBACK.find(item => item.id === "cvi_byen")!;
+    test("a matching active specialty is returned, never another specialty", async () => {
+      mockGetDocs.mockResolvedValue(supportSnapshot([{ id: record.id, data: record }]));
+      expect(await getHospitalPhoneNumber("BBH", "trombolyse")).toMatchObject(record);
+      expect(await getHospitalPhoneNumber("BBH", "kardiologi")).toBeNull();
+      expect(await getHospitalPhoneNumber("RH", "trombolyse")).toBeNull();
     });
 
-    test("remote inactive contacts and matching phone numbers override bundled additions", async () => {
-      const disabled = { ...NEW_SUPPORT_NUMBERS[0], active: false };
-      const duplicate = { ...NEW_SUPPORT_NUMBERS[1], id: "remote-trauma", phone: NEW_SUPPORT_NUMBERS[1].phone.slice(3) };
-      mockGetDocs.mockResolvedValue(supportSnapshot([disabled, duplicate].map(({ id, ...data }) => ({ id, data }))));
-      const result = await getSupportNumbers();
-      expect(result.map(item => item.id)).not.toContain(disabled.id);
-      expect(result.map(item => item.id)).not.toContain(NEW_SUPPORT_NUMBERS[1].id);
-      expect(result.map(item => item.id)).toContain(duplicate.id);
-      expect(result).toHaveLength(3);
-    });
-
-    test("uses validated cache when Firestore is unavailable", async () => {
-      mockGetItem.mockResolvedValue(JSON.stringify(cached));
-      mockGetDocs.mockRejectedValue(new Error("offline"));
-
-      await expect(getSupportNumbers()).resolves.toEqual([...NEW_SUPPORT_NUMBERS, ...cached]);
-      expect(mockSetItem).not.toHaveBeenCalled();
-    });
-
-    test("rejects a partially malformed remote payload and keeps cache", async () => {
-      mockGetItem.mockResolvedValue(JSON.stringify(cached));
-      mockGetDocs.mockResolvedValue(
-        supportSnapshot([
-          {
-            id: "valid",
-            data: {
-              nameDa: "Valid",
-              nameEn: "Valid",
-              phone: "+4533333333",
-              active: true,
-            },
-          },
-          {
-            id: "invalid",
-            data: { nameDa: "Missing fields", active: true },
-          },
-        ]),
-      );
-
-      await expect(getSupportNumbers()).resolves.toEqual([...NEW_SUPPORT_NUMBERS, ...cached]);
-      expect(mockSetItem).not.toHaveBeenCalled();
+    test("only a documented live switchboard in its effective period can serve as main", async () => {
+      const main = BUNDLED_HOSPITAL_PHONE_NUMBERS.find(item => item.id === "GEH_main")!;
+      const current = { ...main, active: true, effectiveFrom: "2020-01-01", effectiveUntil: "2099-12-31" };
+      mockGetDocs.mockResolvedValue(supportSnapshot([{ id: main.id, data: current }]));
+      expect(await getHospitalPhoneNumber("GEH", "other")).toMatchObject({ specialtyKey: "main" });
+      mockGetDocs.mockResolvedValue(supportSnapshot([{ id: main.id, data: { ...current, effectiveUntil: undefined } }]));
+      expect(await getHospitalPhoneNumber("GEH", "other")).toBeNull();
     });
 
     test.each([
-      ["corrupted", "not-json"],
-      ["missing", null],
-    ])("uses bundled numbers when cache is %s and Firestore fails", async (_case, cache) => {
-      mockGetItem.mockResolvedValue(cache);
-      mockGetDocs.mockRejectedValue(new Error("offline"));
+      { active: "false" }, { active: false }, { deleted: true }, { tombstone: true },
+      { phone: 1 }, { phone: line.phone + ",1" }, { phone: contact.phone },
+      { source: "unknown" }, { scope: "other" }, { effectiveFrom: "9999-01-01" },
+      { effectiveUntil: "2001-10-10" }, { effectiveUntil: "2001-02-29" },
+      { hospitalCode: "RH" }, { specialtyKey: "main" }, { displayNameDa: null },
+    ])("rejects contradictory or unsafe contact metadata %o", async override => {
+      mockGetDocs.mockResolvedValue(supportSnapshot([{ id: line.id, data: { ...record, ...override } }]));
+      expect(await getHospitalPhoneNumbersByCode("BBH")).toEqual([]);
+    });
 
-      await expect(getSupportNumbers()).resolves.toEqual(
-        SUPPORT_NUMBERS_FALLBACK,
-      );
-      expect(mockSetItem).not.toHaveBeenCalled();
+    test("missing, contradictory and mislabeled records are withheld", async () => {
+      const trauma = BUNDLED_HOSPITAL_PHONE_NUMBERS.find(item => item.id === "RH_main")!;
+      for (const records of [[], [{ id: trauma.id, data: { ...trauma, active: true } }],
+        [{ id: record.id, data: record }, { id: "inactive", data: { ...record, active: false } }]]) {
+        mockGetDocs.mockResolvedValue(supportSnapshot(records));
+        expect(await getHospitalPhoneNumbersByCode("BBH")).toEqual([]);
+        expect(await getHospitalPhoneNumbersByCode("RH")).toEqual([]);
+      }
+    });
+
+    test("support numbers do not repopulate from an old cache after deactivation", async () => {
+      mockGetItem.mockResolvedValue(JSON.stringify([contact]));
+      mockGetDocs.mockResolvedValue(supportSnapshot([{ id: contact.id, data: contact }]));
+      expect(await getSupportNumbers()).toEqual([expect.objectContaining(contact)]);
+      for (const data of [{ ...contact, active: false }, { ...contact, tombstone: true },
+        { ...contact, phone: contact.phone + "#1" }, { ...contact, scope: "unrelated" }]) {
+        mockGetDocs.mockResolvedValue(supportSnapshot([{ id: contact.id, data }]));
+        expect(await getSupportNumbers()).toEqual([]);
+      }
+      mockGetDocs.mockResolvedValue(supportSnapshot([]));
+      expect(await getSupportNumbers()).toEqual([]);
+      mockGetDocs.mockRejectedValue(new Error("offline"));
+      expect(await getSupportNumbers()).toEqual([]);
+      expect(mockGetItem).not.toHaveBeenCalled();
     });
   });
 
@@ -255,11 +268,10 @@ describe("offline and failure behavior", () => {
     mockGetDoc.mockRejectedValue(permissionDenied);
     mockGetDocs.mockRejectedValue(permissionDenied);
     await expect(loadVisitationData()).resolves.toBe(LOCAL_VISITATION_DATA);
-    await expect(getSupportNumbers()).resolves.toEqual(SUPPORT_NUMBERS_FALLBACK);
+    await expect(getSupportNumbers()).resolves.toEqual([]);
     await expect(getReference("news2")).resolves.toBeNull();
     const numbers = await getHospitalPhoneNumbersByCode("BBH");
-    expect(numbers.length).toBeGreaterThan(1);
-    expect(numbers.every(item => item.source === "bundled")).toBe(true);
+    expect(numbers).toEqual([]);
     expect(mockSetItem).not.toHaveBeenCalled();
   });
 
@@ -269,18 +281,8 @@ describe("offline and failure behavior", () => {
     await expect(getReference("news2")).resolves.toBeNull();
   });
 
-  test("uses complete bundled hospital numbers when Firestore is unavailable", async () => {
+  test("offline cannot reactivate a stale bundled number", async () => {
     mockGetDocs.mockRejectedValue(new Error("offline"));
-
-    const numbers = await getHospitalPhoneNumbersByCode("BBH");
-
-    expect(numbers.length).toBeGreaterThan(1);
-    expect(numbers.every((item) => item.source === "bundled")).toBe(true);
-    expect(numbers).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ specialtyKey: "main" }),
-        expect.objectContaining({ specialtyKey: "kardiologi" }),
-      ]),
-    );
+    expect(await getHospitalPhoneNumbersByCode("BBH")).toEqual([]);
   });
 });

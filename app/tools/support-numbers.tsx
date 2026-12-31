@@ -5,7 +5,8 @@ import {
   View,
 } from "react-native";
 
-import { SUPPORT_NUMBERS_FALLBACK } from "../../src/data/supportNumbersFallback";
+import { cardiologySource, cviSource, strokeSource, verifyActiveContact } from "../../src/services/operationalContacts";
+import { onClockMinute } from "../../src/lib/onClockMinute";
 import { useT } from "../../src/i18n/useT";
 import { openPhoneNumber } from "../../src/services/phoneAction";
 import {
@@ -29,14 +30,6 @@ import {
 } from "../../src/ui/ToolSurface";
 import { theme } from "../../src/ui/theme";
 
-function normalizePhone(phone: string) {
-  const trimmed = String(phone ?? "").trim();
-  if (!trimmed) return "";
-
-  if (trimmed.startsWith("+")) return trimmed;
-  return `+45${trimmed.replace(/\s+/g, "")}`;
-}
-
 export default function SupportNumbersPage() {
   const { settings } = useSettings();
   const { t } = useT();
@@ -44,43 +37,25 @@ export default function SupportNumbersPage() {
   const { isExpanded } = useResponsiveLayout();
 
   const [reference, setReference] = useState<ReferenceDoc | null>(null);
-  const [numbers, setNumbers] = useState<SupportNumber[]>(
-    SUPPORT_NUMBERS_FALLBACK.map((item) => ({
-      ...item,
-      phone: normalizePhone(item.phone),
-    })),
-  );
-  const [loading, setLoading] = useState(false);
-  const [refreshingFromBackend, setRefreshingFromBackend] = useState(true);
+  const [numbers, setNumbers] = useState<SupportNumber[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => onClockMinute(() => setRefresh(previous => previous + 1)), []);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    getSupportNumbers().then(result => {
+      if (active) setNumbers(result);
+    }).catch(() => {
+      if (active) setNumbers([]);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [refresh]);
 
   useEffect(() => {
     let active = true;
-
-    async function loadNumbersFromBackend() {
-      try {
-        setRefreshingFromBackend(true);
-        const backendNumbers = await getSupportNumbers();
-
-        if (!active) return;
-
-        if (backendNumbers.length > 0) {
-          setNumbers(
-            backendNumbers.map((item) => ({
-              ...item,
-              phone: normalizePhone(item.phone),
-            })),
-          );
-        }
-      } catch (error) {
-        console.error("Error refreshing support numbers:", error);
-      } finally {
-        if (active) {
-          setRefreshingFromBackend(false);
-          setLoading(false);
-        }
-      }
-    }
-
     async function loadReferenceData() {
       try {
         const referenceData = await getReference("support_numbers");
@@ -91,7 +66,6 @@ export default function SupportNumbersPage() {
       }
     }
 
-    loadNumbersFromBackend();
     loadReferenceData();
 
     return () => {
@@ -110,8 +84,10 @@ export default function SupportNumbersPage() {
     });
   }, [numbers, lang]);
 
-  const callNumber = async (phone: string) => {
-    await openPhoneNumber(phone).catch(() => false);
+  const callNumber = async (item: SupportNumber) => {
+    if (verifyActiveContact(item.id, "support:" + item.id, item)) {
+      await openPhoneNumber(item.phone).catch(() => false);
+    }
   };
 
   const fallbackSources = [
@@ -168,17 +144,18 @@ export default function SupportNumbersPage() {
               <View style={{ flex: 1 }}>
                 <ToolSectionLabel>{lang === "da" ? "Kontakter" : "Contacts"}</ToolSectionLabel>
               </View>
-              {refreshingFromBackend ? (
-                <Subtle>{lang === "da" ? "Opdaterer…" : "Updating…"}</Subtle>
-              ) : null}
+
             </View>
+            <Subtle>{lang === "da"
+              ? "Kun aktive numre med dokumenteret kontaktfunktion vises. Følg den lokale kontaktliste for øvrige numre."
+              : "Only active lines with a documented role are shown. Use the local directory for other contacts."}</Subtle>
             {loading ? (
               <Text style={{ color: theme.colors.mutedText }}>
                 {lang === "da" ? "Henter supportnumre…" : "Loading support numbers…"}
               </Text>
             ) : sortedNumbers.length === 0 ? (
               <Text style={{ color: theme.colors.mutedText }}>
-                {lang === "da" ? "Ingen supportnumre fundet endnu." : "No support numbers found yet."}
+                {lang === "da" ? "Ingen aktuelle numre bekræftet. Brug lokal kontaktliste." : "No current lines confirmed. Use the local directory."}
               </Text>
             ) : (
               <View
@@ -207,16 +184,17 @@ export default function SupportNumbersPage() {
                         borderBottomColor: theme.colors.divider,
                       }}
                     >
-                      <Text style={{ flex: 1, minWidth: 0, color: theme.colors.text, fontSize: 15, lineHeight: 20, fontWeight: "800" }}>
-                        {name}
-                      </Text>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={{ color: theme.colors.text, fontSize: 15, lineHeight: 20, fontWeight: "800" }}>{name}</Text>
+                        <Text selectable style={{ color: theme.colors.text }}>{item.phone}</Text>
+                      </View>
                       <View style={{ width: 116 }}>
                         <ToolActionButton
                           tone="call"
                           compact
-                          label={item.phone.replace(/^\+45(\d{2})(\d{2})(\d{2})(\d{2})$/, "$1 $2 $3 $4")}
+                          label={lang === "da" ? "Ring op" : "Call"}
                           accessibilityLabel={`${lang === "da" ? "Ring" : "Call"} ${name}: ${item.phone}`}
-                          onPress={() => callNumber(item.phone)}
+                          onPress={() => callNumber(item)}
                         />
                       </View>
                     </View>
@@ -231,7 +209,12 @@ export default function SupportNumbersPage() {
               "Numrene i dette værktøj er vejledende og skal altid verificeres mod gældende lokale instrukser, officielle kontaktlister og klinisk/operativ vurdering."}
             sourcesIntro={reference?.sourcesSub[lang] ??
               "Kilder og lokale kontaktgrundlag for supportnumre."}
-            sources={renderedSources}
+            sources={[
+              ...renderedSources,
+              { id: "cvi-source", title: "sundhed.dk · CVI", subtitle: "08.01.2025", url: cviSource },
+              { id: "cvi-roles", title: "sundhed.dk · CVI", subtitle: "05.2026", url: strokeSource },
+              { id: "cardiology-source", title: "sundhed.dk · Kardiologi", subtitle: "05.2024", url: cardiologySource },
+            ]}
           />
         </ScrollView>
       </Screen>

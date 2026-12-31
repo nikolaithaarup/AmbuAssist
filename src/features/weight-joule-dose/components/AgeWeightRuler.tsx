@@ -16,6 +16,7 @@ import {
   AGE_RULER_MONTHS,
   WEIGHT_RULER_KG,
   ageRulerLabel,
+  canEstimateWeightFromAge,
   formatAgeRulerInput,
   formatWeightRulerInput,
   nearestRulerIndex,
@@ -54,14 +55,13 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
   const parsedWeight = toNum(weightKg);
   // When no measured weight is present, position the weight ruler at the AGE estimate.
   // Merely opening the weight tab never converts that estimate into a measured override.
-  const estimatedWeight = Number.isFinite(parsedAge) && parsedAge >= 1 && parsedAge <= 12
+  const estimatedWeight = canEstimateWeightFromAge(parsedAge)
     ? parsedAge * 2 + 8 : NaN;
-  const effectiveWeight = Number.isFinite(parsedWeight) && parsedWeight > 0
-    ? parsedWeight : estimatedWeight;
+  const effectiveWeight = weightKg === "" ? estimatedWeight : parsedWeight > 0 ? parsedWeight : NaN;
   const target = mode === "age" ? parsedAge * 12 : effectiveWeight;
   const defaultIndex = mode === "age" ? 12 : nearestRulerIndex(options, weightOnly ? 70 : 10);
   const indexFromText = nearestRulerIndex(options, target, defaultIndex);
-  const hasSelection = mode === "age" ? ageYears.trim().length > 0 : weightKg.trim().length > 0;
+  const hasSelection = mode === "age" ? ageYears.trim().length > 0 : parsedWeight > 0;
 
   useEffect(() => {
     if (userScrolling.current || !viewportWidth) return;
@@ -76,6 +76,15 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
     scroller.current?.scrollTo({ x, animated: false });
   }, [mode, indexFromText, viewportWidth, offset, weightOnly]);
 
+  // An old wheel selection must not overwrite a newer manual edit.
+  useEffect(() => {
+    if (!weightOnly && settleTimer.current !== null) {
+      clearTimeout(settleTimer.current);
+      settleTimer.current = null;
+      userScrolling.current = false;
+    }
+  }, [weightOnly, ageYears, weightKg]);
+
   // Cancel pending selections when navigating away; never update an unmounted calculator.
   useEffect(() => () => {
     if (settleTimer.current !== null) clearTimeout(settleTimer.current);
@@ -83,8 +92,7 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
 
   const choose = (index: number) => {
     const safe = Math.min(options.length - 1, Math.max(0, index));
-    // Re-selecting an age must still clear a previous measured-weight override.
-    if (safe === selectedIndex.current && hasSelection && (mode === "weight" || !weightKg.trim())) return;
+    if (safe === selectedIndex.current && hasSelection && target === options[safe]) return;
     selectedIndex.current = safe;
     if (mode === "age") onAgeChange(formatAgeRulerInput(options[safe], language));
     else onWeightChange(formatWeightRulerInput(options[safe]));
@@ -152,8 +160,8 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
     ? (hasSelection && Number.isFinite(parsedAge)
       ? ageRulerLabel(Math.round(parsedAge * 12), language)
       : prompt)
-    : weightKg.trim()
-      ? `${weightKg} kg`
+    : weightKg !== ""
+      ? (parsedWeight > 0 ? `${weightKg} kg` : "—")
       : Number.isFinite(estimatedWeight)
         ? `≈ ${Math.round(estimatedWeight)} kg`
         : prompt;

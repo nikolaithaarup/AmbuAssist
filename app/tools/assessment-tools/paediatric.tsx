@@ -60,11 +60,9 @@ export default function Paediatric() {
         <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
           <AssessmentTabs options={tabs} selected={tool} onSelect={setTool} />
 
-          {tool === "apgar" ? (
-            <ApgarContent lang={lang} reference={apgarRef} />
-          ) : (
-            <FlaccContent lang={lang} reference={flaccRef} />
-          )}
+          {/* Keep unfinished answers only for this mounted assessment route. */}
+          <View style={{display:tool === "apgar" ? "flex":"none"}}><ApgarContent lang={lang} reference={apgarRef} /></View>
+          <View style={{display:tool === "flacc" ? "flex":"none"}}><FlaccContent lang={lang} reference={flaccRef} /></View>
         </ScrollView>
       </Screen>
     </Background>

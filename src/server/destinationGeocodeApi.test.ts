@@ -1,3 +1,5 @@
+import {verifiedGeocodeSubject} from "./geocodeAccess";
+jest.mock("./geocodeAccess",()=>({...jest.requireActual("./geocodeAccess"),verifiedGeocodeSubject:jest.fn()}));
 import handler from "../../api/destination-geocode";
 import { reverseGeocodeCandidatesWithDar } from "./destinationGeocoder";
 
@@ -11,7 +13,7 @@ const originalClientSecret = process.env.DATAFORDELER_CLIENT_SECRET;
 
 function request(
   headers: Record<string, string>,
-  body: unknown = { latitude: 55.6761, longitude: 12.5683 },
+  body: unknown = { latitude: 0, longitude: 0 },
 ) {
   return {
     method: "POST",
@@ -56,6 +58,7 @@ async function invoke(headers: Record<string, string>, body?: unknown) {
 describe("destination geocoder API boundary", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(verifiedGeocodeSubject).mockResolvedValue("synthetic-grant");
     process.env.DATAFORDELER_CLIENT_ID = "configured-client";
     process.env.DATAFORDELER_CLIENT_SECRET = "configured-secret";
   });
@@ -81,7 +84,15 @@ describe("destination geocoder API boundary", () => {
     expect(mockedReverseGeocode).not.toHaveBeenCalled();
   });
 
-  test("accepts a same-origin Node.js serverless request", async () => {
+  test("rejects a matching origin without entitlement before geocoding",async()=>{
+    jest.mocked(verifiedGeocodeSubject).mockResolvedValue(null);
+    const {adapter,result}=response();
+    await handler({...request({}),method:"GET"},adapter);
+    expect(result.body).toEqual({enabled:false});
+    expect((await invoke({"Content-Type":"application/json",Origin:"https://ambuassist.synapsestudio.dk"})).statusCode).toBe(403);
+    expect(mockedReverseGeocode).not.toHaveBeenCalled();
+  });
+  test("accepts a same-origin server-authorized synthetic request", async () => {
     mockedReverseGeocode.mockResolvedValue([{
       street: "Testvej",
       streetNumber: "1",
@@ -99,7 +110,7 @@ describe("destination geocoder API boundary", () => {
       addresses: [{ formattedAddress: "Testvej 1, 2100 København Ø" }],
     });
     expect(mockedReverseGeocode).toHaveBeenCalledWith(
-      { latitude: 55.6761, longitude: 12.5683 },
+      { latitude: 0, longitude: 0 },
       { clientId: "configured-client", clientSecret: "configured-secret" },
     );
   });

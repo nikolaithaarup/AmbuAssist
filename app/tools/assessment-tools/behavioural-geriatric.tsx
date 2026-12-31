@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useT } from "../../../src/i18n/useT";
 import { useSettings } from "../../../src/state/settings";
 import {
@@ -55,13 +55,10 @@ export default function BehaviouralGeriatric() {
           }
         }} />
         <ScrollView ref={scroll} contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
-          {tab === "bvc" ? (
-            <BvcContent lang={lang} reference={references.bvc ?? null} />
-          ) : tab === "abcstamp" ? (
-            <AbcStampContent lang={lang} reference={references.abcstamp ?? null} />
-          ) : (
-            <CfsContent lang={lang} reference={references.cfs ?? null} />
-          )}
+          {/* Keep unfinished answers only for this mounted assessment route. */}
+          <View style={{display:tab === "bvc" ? "flex":"none"}}><BvcContent lang={lang} reference={references.bvc ?? null} /></View>
+          <View style={{display:tab === "abcstamp" ? "flex":"none"}}><AbcStampContent lang={lang} reference={references.abcstamp ?? null} /></View>
+          <View style={{display:tab === "cfs" ? "flex":"none"}}><CfsContent lang={lang} reference={references.cfs ?? null} /></View>
         </ScrollView>
       </Screen>
     </Background>

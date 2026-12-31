@@ -64,3 +64,5 @@ html.round-watch #export #qr{
   --qr-size:min(100%,250px,64vmin,var(--qr-visible-limit,250px));
   margin-top:max(3px,calc((var(--qr-visible-height,100vh) - min(250px,64vmin,var(--qr-visible-limit,250px)))/2 - 12px));
 }
+
+.exercise-flag{position:sticky;top:0;z-index:3;text-align:center;padding:2px;color:#ffe194;background:#352d1d;font-size:clamp(10px,5vw,13px);font-weight:850;line-height:1.15}

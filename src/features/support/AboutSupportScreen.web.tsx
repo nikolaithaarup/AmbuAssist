@@ -388,7 +388,7 @@ function InstallGuide() {
   );
 }
 
-export function AboutSupportScreen({ initialSection, footer }: { initialSection?: AboutSupportSection; footer?: ReactNode }) {
+export function AboutSupportScreen({ initialSection, footer, hideAccount=false }: { initialSection?: AboutSupportSection; footer?: ReactNode; hideAccount?:boolean }) {
   const { t, lang } = useT();
   const { state, logout } = useAuth();
   const appVersion = Constants.expoConfig?.version ?? "–";
@@ -406,11 +406,11 @@ export function AboutSupportScreen({ initialSection, footer }: { initialSection?
     const subject = encodeURIComponent(bug
       ? (lang === "da" ? "Fejl i AmbuAssist" : "AmbuAssist bug report")
       : t("contact_email_subject"));
-    const body = encodeURIComponent(bug
+    const body = encodeURIComponent((lang==="da"?"Medtag aldrig patientoplysninger.\n\n":"Never include patient information.\n\n") + (bug
       ? (lang === "da"
         ? "Hej Nikolai,\n\nHvor i appen?\n\nHvad skete der?\n\nHvad forventede du?\n\n"
         : "Hi Nikolai,\n\nWhere in the app?\n\nWhat happened?\n\nWhat did you expect?\n\n")
-      : t("contact_email_body_greeting") + "\n\n");
+      : t("contact_email_body_greeting") + "\n\n"));
     const mailto = "mailto:" + SUPPORT_EMAIL + "?subject=" + subject + "&body=" + body;
     try {
       await Linking.openURL(mailto);
@@ -444,8 +444,12 @@ export function AboutSupportScreen({ initialSection, footer }: { initialSection?
             />
           </View>
 
-          {emailError ? <View accessibilityLiveRegion="polite"><Warning>{lang === "da" ? "Kunne ikke åbne e-mail. Kopiér adressen nedenfor." : "Could not open email. Copy the address below."}</Warning><Text selectable style={{ color: theme.colors.text }}>{SUPPORT_EMAIL}</Text></View> : null}
+          {emailError ? <View accessibilityLiveRegion="polite"><Warning>{lang === "da" ? "Kunne ikke åbne e-mail. Kopiér adressen." : "Could not open email. Copy the address."}</Warning></View> : null}
 
+          <View style={{gap:4}}>
+            <Text selectable testID="support-copy-email" style={{color:theme.colors.headingAccent,fontWeight:"700"}}>{SUPPORT_EMAIL}</Text>
+            <Text style={{color:theme.colors.warn,fontWeight:"700"}}>{lang==="da"?"Medtag aldrig patientoplysninger i feedback eller billeder.":"Never include patient information in feedback or images."}</Text>
+          </View>
           <Text style={{ color: theme.colors.mutedText, fontSize: 12, lineHeight: 18, paddingHorizontal: 2 }}>
             {lang === "da"
               ? "Til faglig støtte – ikke en erstatning for klinisk vurdering. Akut behandling må aldrig forsinkes."
@@ -482,10 +486,12 @@ export function AboutSupportScreen({ initialSection, footer }: { initialSection?
             >
               <Body>{t("about_privacy_local")}</Body>
               <Body>{t("about_privacy_auth")}</Body>
+              <Body>{process.env.EXPO_PUBLIC_USAGE_TELEMETRY_APPROVED==="true" ? t("about_privacy_usage") : lang==="da"?"Brugsrapportering til Portal er slået fra.":"Usage reporting to Portal is off."}</Body>
+              <Body>{t("about_privacy_feedback")}</Body>
               <InfoRow label={t("about_info_version")} value={appVersion} />
             </SupportSection>
 
-            {!footer ? <SupportSection
+            {!footer && !hideAccount ? <SupportSection
               id="account"
               title={t("account_title")}
               subtitle=""

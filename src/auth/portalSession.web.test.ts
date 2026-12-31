@@ -77,6 +77,41 @@ describe("AmbuAssist Portal client", () => {
     });
   });
 
+  test.each(["success", "failure"])(
+    "a cross-tab sign-out beats an in-flight %s even before the storage event arrives",
+    async (outcome) => {
+      const originalWindow = global.window;
+      const marker = "ambuassist:local-signout-v1";
+      const storage = new Map<string, string>();
+      Object.defineProperty(global, "window", {
+        configurable: true, writable: true,
+        value: { localStorage: { getItem: (key: string) => storage.get(key) ?? null } },
+      });
+      try {
+        global.fetch = jest.fn().mockImplementation(async () => {
+          if (outcome === "failure") {
+            storage.set(marker, "pending");
+            throw new Error("offline");
+          }
+          return {
+            status: 200, ok: true,
+            json: async () => {
+              storage.set(marker, "done");
+              return validResponse;
+            },
+          };
+        });
+        const result = await loadAmbuAssistSession();
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(result).toEqual({ status: "unauthenticated" });
+      } finally {
+        Object.defineProperty(global, "window", {
+          configurable: true, writable: true, value: originalWindow,
+        });
+      }
+    },
+  );
+
   test("denies a valid identity without AmbuAssist entitlement", async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
@@ -330,4 +365,48 @@ describe("Pre-router URL capture", () => {
       Object.defineProperty(global, "window", { configurable: true, writable: true, value: originalWindow });
     }
   });
+});
+
+test("denied storage cannot prevent immediate logout, recovery or a subsequent explicit sign-in",async()=>{
+  const original=global.window,originalFetch=global.fetch;
+  Object.defineProperty(global,"window",{configurable:true,writable:true,value:{
+    get localStorage(){throw new Error("storage disabled");}
+  }});
+  try {
+    global.fetch=jest.fn().mockRejectedValue(new Error("offline"));
+    await signOutCurrentDevice();
+    await expect(hasOfflineAccess()).resolves.toBe(false);
+    await expect(loadAmbuAssistSession()).resolves.toEqual({status:"unauthenticated"});
+    await expect(preparePortalLogin()).rejects.toThrow();
+    global.fetch=jest.fn().mockResolvedValue({ok:true,status:204});
+    await preparePortalLogin();
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(/device\/logout$/),expect.objectContaining({method:"POST"}));
+  } finally {global.fetch=originalFetch;Object.defineProperty(global,"window",{configurable:true,writable:true,value:original});}
+});
+
+test("a stale completed sign-out in read-only storage cannot suppress a new revocation", async () => {
+  const original = global.window;
+  const originalFetch = global.fetch;
+  const localStorage = {
+    getItem: () => "done",
+    setItem() { throw new Error("read only"); },
+    removeItem() { throw new Error("read only"); },
+  };
+  Object.defineProperty(global, "window", {
+    configurable: true, writable: true, value: { localStorage },
+  });
+  try {
+    global.fetch = jest.fn().mockRejectedValue(new Error("offline"));
+    await signOutCurrentDevice();
+    await expect(loadAmbuAssistSession()).resolves.toEqual({ status: "unauthenticated" });
+    await expect(preparePortalLogin()).rejects.toThrow("offline");
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 204 });
+    await preparePortalLogin();
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/device\/logout$/), expect.objectContaining({ method: "POST" }),
+    );
+  } finally {
+    global.fetch = originalFetch;
+    Object.defineProperty(global, "window", { configurable: true, writable: true, value: original });
+  }
 });

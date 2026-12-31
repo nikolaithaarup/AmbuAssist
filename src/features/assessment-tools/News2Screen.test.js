@@ -19,7 +19,11 @@ jest.mock("../../ui/haptics", () => ({ hapticReset: jest.fn() }));
 function textContent(root) {
   return root
     .findAllByType(Text)
-    .flatMap((node) => (Array.isArray(node.props.children) ? node.props.children : [node.props.children]))
+    .flatMap((node) =>
+      Array.isArray(node.props.children)
+        ? node.props.children
+        : [node.props.children],
+    )
     .filter((child) => typeof child === "string" || typeof child === "number")
     .join(" ");
 }
@@ -34,16 +38,48 @@ describe("NEWS2 screen", () => {
 
     const root = renderer.root;
     act(() => {
-      root.findByProps({ accessibilityLabel: "Resp. frekvens (RF)" }).props.onChangeText("25");
+      root
+        .findByProps({ accessibilityLabel: "Resp. frekvens (RF)" })
+        .props.onChangeText("25");
       root.findByProps({ accessibilityLabel: "SpO₂" }).props.onChangeText("93");
-      root.findByProps({ accessibilityLabel: "Systolisk BT" }).props.onChangeText("100");
-      root.findByProps({ accessibilityLabel: "Puls" }).props.onChangeText("111");
-      root.findByProps({ accessibilityLabel: "Temperatur" }).props.onChangeText("39.1");
+      root
+        .findByProps({ accessibilityLabel: "Systolisk BT" })
+        .props.onChangeText("100");
+      root
+        .findByProps({ accessibilityLabel: "Puls" })
+        .props.onChangeText("111");
+      root
+        .findByProps({ accessibilityLabel: "Temperatur" })
+        .props.onChangeText("39.1");
       root.findByProps({ accessibilityLabel: "Ja" }).props.onPress();
       root.findByProps({ accessibilityLabel: "V" }).props.onPress();
     });
 
     expect(textContent(renderer.root)).toContain("NEWS2:  16");
-    expect(renderer.root.findByProps({ accessibilityLabel: "Ja" }).props.accessibilityState).toEqual({ selected: true });
+    expect(
+      renderer.root.findByProps({ accessibilityLabel: "Ja" }).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
   });
+});
+
+test("no defaults or false low score, with red flags even when a vital is unobtainable", async () => {
+  let renderer;
+  await act(async () => {
+    renderer = TestRenderer.create(<NEWS2 />);
+  });
+  const get = (accessibilityLabel) =>
+    renderer.root.findByProps({ accessibilityLabel }).props;
+  expect(textContent(renderer.root)).toContain("Ufuldstændig");
+  expect(textContent(renderer.root)).not.toContain("Lav risiko");
+  act(() => {
+    get("C").onPress();
+    get("SpO₂").onChangeText("101");
+  });
+  expect(textContent(renderer.root)).toContain("Ugyldig");
+  expect(textContent(renderer.root)).toContain("Enkelt-parameter");
+  act(() => get("SpO₂ · Kan ikke måles").onPress());
+  expect(textContent(renderer.root)).toContain("NEWS2:  —");
+  expect(textContent(renderer.root)).toContain("Enkelt-parameter");
+  expect(textContent(renderer.root)).not.toContain("Ugyldig");
 });

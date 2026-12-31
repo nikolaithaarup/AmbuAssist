@@ -34,18 +34,28 @@ describe("ambulance fixed age-based weight rule", () => {
     ["1", 10],
     ["2", 12],
     ["5", 18],
-    ["12", 32],
+    ["10", 28],
   ])("%s years estimates %s kg using (age × 2) + 8", (age, expected) => {
     const result = calculate(age);
     expect(result.estKg).toBe(expected);
     expect(result.weightKg).toBe(expected);
   });
 
-  test.each(["", "0", "6 mdr", "11 mdr", "13", "not an age"]) (
+  test.each(["", "0", "6 mdr", "11 mdr", "121 mo", "11", "12", "13", "not an age"]) (
     "age %s requires a measured weight rather than extrapolation",
     (age) => {
       const result = calculate(age);
       expect(result.estKg).toBeNaN();
+      expect(result.weightKg).toBeNaN();
+    },
+  );
+
+  test.each(["0", " ", "0,0", "-1", "3 4", "3,", "6kg", "Infinity", "0x14", "1e2"])(
+    "invalid measured weight %s blocks age fallback",
+    (weight) => {
+      const result = calculate("5", weight);
+      expect(result.invalidWeight).toBe(true);
+      expect(result.estimated).toBe(false);
       expect(result.weightKg).toBeNaN();
     },
   );

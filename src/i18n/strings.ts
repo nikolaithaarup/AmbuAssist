@@ -404,13 +404,13 @@ export const en = {
   press_part2_sub: "Severity / LVO-oriented assessment",
 
   press_p1_face_title: "Facial palsy",
-  press_p1_arm_title: "Arm weakness",
+  press_p1_arm_title: "Arm drift",
   press_p1_speech_title: "Speech disturbance",
-  press_p1_other_title: "Other neurological symptoms",
+  press_p1_other_title: "Leg weakness, altered sensation, ataxia, visual field loss or double vision",
 
   press_p2_armDrift_title: "Arm drift",
-  press_p2_loc_title: "Incorrect month and/or age",
-  press_p2_gaze_title: "Gaze palsy / deviation",
+  press_p2_loc_title: "Unable to state the current month or own age correctly",
+  press_p2_gaze_title: "Head or eye deviation, or both",
 
   press_opt_yes: "Yes",
   press_opt_no: "No",
@@ -419,7 +419,7 @@ export const en = {
   press_part2_score: "PreSS Part 2:",
   press_part1_positive:
     "Positive screening for suspected stroke/TIA. Use together with clinical judgement and local protocol.",
-  press_part1_negative: "No positive items selected.",
+  press_part1_negative: "No findings selected. Stroke, TIA and large vessel occlusion remain possible.",
   press_needAll: "Complete all items to view the result.",
   press_result_disclaimer:
     "PreSS is decision support only and must not replace clinical assessment, local guidelines, or neurologist consultation when indicated.",
@@ -485,12 +485,17 @@ export const en = {
   // NEWS2
   // =========================================================
   news2_title: "NEWS2",
-  news2_sub: "Enter values — score and escalation update live.",
+  news2_sub: "Age 16+ excluding pregnancy. Assess clinical concerns regardless of score.",
   news2_scale: "SpO₂ scale",
   news2_scale1: "Scale 1",
   news2_scale2: "Scale 2",
   news2_o2: "Supplemental O₂",
-  news2_consciousness: "Consciousness (AVPU)",
+  news2_consciousness: "Consciousness (ACVPU)",
+  news2_acvpu: "A alert · C new confusion, including delirium (not unchanged chronic confusion) · V responds to voice · P to pain · U unresponsive",
+  news2_eligibility: "Scale 2 only on documented clinical direction for blood gas confirmed hypercapnic respiratory failure and prescribed 88–92% target. Otherwise use Scale 1.",
+  news2_unavailable: "Unobtainable",
+  news2_incomplete: "Incomplete assessment. No total. Assess missing observations clinically.",
+  news2_invalid: "Invalid or outside input range. Check value and unit immediately.",
   news2_rr: "Respiratory rate (RR)",
   news2_spo2: "SpO₂",
   news2_sbp: "Systolic BP",
@@ -568,11 +573,11 @@ export const en = {
   // NIHSS
   // =========================================================
   nihss_title: "NIHSS",
-  nihss_sub: "Select one option per item — total updates live.",
+  nihss_sub: "Scoring aid for trained assessors using the original materials. A score of zero does not exclude stroke.",
   nihss_scoreLabel: "NIHSS:",
   nihss_needAll:
     "Complete all NIHSS items before interpreting the score group.",
-  nihss_noStroke: "0: No stroke symptoms",
+  nihss_noStroke: "No scored deficits. NIHSS 0 does not exclude stroke.",
   nihss_minor: "1–4: Minor stroke",
   nihss_moderate: "5–15: Moderate stroke",
   nihss_modSevere: "16–20: Moderate-severe stroke",
@@ -651,7 +656,7 @@ export const en = {
   nihss_11_title: "11. Extinction & inattention (neglect)",
   nihss_11_opt_none: "No abnormality",
   nihss_11_opt_mild: "Mild (1 modality)",
-  nihss_11_opt_severe: "Severe (≥2 modalities)",
+  nihss_11_opt_severe: "Profound hemi-inattention or extinction in ≥2 modalities",
 
   nihss_page_disclaimer:
     "NIHSS is a structured neurological assessment tool and must not be used as the sole basis for diagnosis, destination choice, thrombolysis considerations, or other treatment decisions. The score must always be interpreted together with the overall clinical picture, local stroke guidance, and clinical judgement.",
@@ -1194,11 +1199,11 @@ export const en = {
   // =========================================================
   flacc_title: "FLACC score",
   flacc_sub:
-    "Behavioural pain assessment (Face, Legs, Activity, Cry, Consolability). Choose one option per category.",
+    "Children unable to self-report pain, typically 2 months to 7 years. Compare observable behaviour with baseline.",
   flacc_face_title: "Face",
-  flacc_face_0: "Disinterested",
-  flacc_face_1: "Occasional grimace, withdrawn",
-  flacc_face_2: "Frequent frown, clenched jaw",
+  flacc_face_0: "Neutral expression or smile",
+  flacc_face_1: "Occasional grimace or frown, withdrawn or disinterested",
+  flacc_face_2: "Frequent or persistent chin tremor, jaw clenched",
 
   flacc_legs_title: "Legs",
   flacc_legs_0: "No particular position or relaxed",
@@ -1206,7 +1211,7 @@ export const en = {
   flacc_legs_2: "Kicking or legs drawn up",
 
   flacc_activity_title: "Activity",
-  flacc_activity_0: "Normal position",
+  flacc_activity_0: "Quiet, usual position, moves easily",
   flacc_activity_1: "Squirming, tense",
   flacc_activity_2: "Arched, rigid, or jerking",
 
@@ -1217,12 +1222,12 @@ export const en = {
 
   flacc_consolability_title: "Consolability",
   flacc_consolability_0: "Content, relaxed",
-  flacc_consolability_1: "Distractible",
-  flacc_consolability_2: "Inconsolable",
+  flacc_consolability_1: "Settles with touch or talk, can be distracted",
+  flacc_consolability_2: "Difficult to comfort",
 
   flacc_scoreLabel: "Total:",
   flacc_needAll: "Choose one option in every category to interpret the score.",
-  flacc_severity_0: "0 = Relaxed and comfortable.",
+  flacc_severity_0: "No pain behaviours observed. Pain is still possible.",
   flacc_severity_mild: "1–3 = Mild discomfort/pain.",
   flacc_severity_mod: "4–6 = Moderate pain.",
   flacc_severity_severe: "7–10 = Severe pain/discomfort.",
@@ -1251,26 +1256,26 @@ export const en = {
   // APGAR
   // =========================================================
   apgar_title: "APGAR score",
-  apgar_sub: "Newborn assessment. Choose one option per category (0–2).",
+  apgar_sub: "Newborn assessment at 1 and 5 minutes. Never delay resuscitation or base it on the total.",
   apgar_appearance_title: "Appearance (skin color)",
   apgar_appearance_0: "Cyanotic / pale all over",
   apgar_appearance_1: "Peripheral cyanosis only",
   apgar_appearance_2: "Pink",
 
   apgar_pulse_title: "Pulse (heart rate)",
-  apgar_pulse_0: "0",
-  apgar_pulse_1: "<100",
-  apgar_pulse_2: "100–140",
+  apgar_pulse_0: "No heartbeat",
+  apgar_pulse_1: "1–99/min",
+  apgar_pulse_2: "≥100/min",
 
   apgar_grimace_title: "Grimace (reflex irritability)",
   apgar_grimace_0: "No response to stimulation",
-  apgar_grimace_1: "Grimace or weak cry with stimulation",
-  apgar_grimace_2: "Cries with stimulation",
+  apgar_grimace_1: "Grimace with stimulation",
+  apgar_grimace_2: "Cries, coughs, sneezes or pulls away",
 
   apgar_activity_title: "Activity (tone)",
   apgar_activity_0: "Floppy",
   apgar_activity_1: "Some flexion",
-  apgar_activity_2: "Well flexed and resists extension",
+  apgar_activity_2: "Active movement with good flexion",
 
   apgar_respiration_title: "Respiration",
   apgar_respiration_0: "Apneic",
@@ -1279,10 +1284,10 @@ export const en = {
 
   apgar_scoreLabel: "Total:",
   apgar_needAll: "Choose one option in every category to interpret the score.",
-  apgar_interp_ok: "7–10 = Generally normal adaptation.",
-  apgar_interp_mod: "4–6 = Moderately depressed — support may be needed.",
+  apgar_interp_ok: "7–10. Check each observation and the time of assessment.",
+  apgar_interp_mod: "4–6. Assess the newborn directly.",
   apgar_interp_crit:
-    "0–3 = Critically low — immediate resuscitation measures may be needed.",
+    "0–3. Low score. Follow neonatal guidance immediately.",
   apgar_disclaimer:
     "Reminder: APGAR complements, but does not replace, ongoing assessment and resuscitation algorithms.",
 
@@ -1408,13 +1413,13 @@ export const en = {
   about_privacy_title: "Privacy and app information",
   about_privacy_sub: "Local settings, Portal access, usage data, and version.",
   about_privacy_local:
-    "Settings and favourites are stored locally on your device.",
+    "Settings and favourites are stored locally on your device. This includes medication settings and cached routing tables. Arrest events stay in memory during the session. A completed summary is available for up to 15 minutes. Reload, exit or account change can erase it. Earlier versions may have left logs on this device.",
   about_privacy_auth:
-    "Access to the web app is verified through your existing SynapsePortal session.",
+    "Web access is checked through SynapsePortal. A local marker can allow offline access for up to 30 days after verification. Native profiles use a local BAM ID. The app reads reference and contact data remotely. Location for nearby offers is optional and distance is calculated on this device. Native address lookups use the device geocoder. Opening a map passes the selected business to the maps provider.",
   about_privacy_usage:
-    "Basic app and tool use may be recorded to operate and improve AmbuAssist; clinical values entered in tools are not included in that usage report.",
+    "Signed-in web sessions can report opens and tool identifiers to Portal with session cookies. The report excludes clinical values and coordinates.",
   about_privacy_feedback:
-    "Feedback opens your email app. Do not include names, CPR numbers, or other patient-identifying information.",
+    "Feedback opens your email app. Never send patient details or identifiable images.",
 
   install_title: "Add to Home Screen",
   install_entry_title: "Add to Home Screen",
@@ -1962,13 +1967,13 @@ export const da: typeof en = {
   press_part2_sub: "Sværhedsgrad / LVO-orienteret vurdering",
 
   press_p1_face_title: "Ansigtsparese",
-  press_p1_arm_title: "Armsvækkelse",
+  press_p1_arm_title: "Armdrift",
   press_p1_speech_title: "Talepåvirkning",
-  press_p1_other_title: "Andre neurologiske symptomer",
+  press_p1_other_title: "Kraftnedsættelse i ben, ændret sensibilitet, ataksi, synsfeltsudfald eller dobbeltsyn",
 
   press_p2_armDrift_title: "Armdrift",
-  press_p2_loc_title: "Forkert måned og/eller alder",
-  press_p2_gaze_title: "Blikparese / blikdeviation",
+  press_p2_loc_title: "Kan ikke angive aktuel måned eller egen alder korrekt",
+  press_p2_gaze_title: "Hoveddeviation, blikdeviation eller begge dele",
 
   press_opt_yes: "Ja",
   press_opt_no: "Nej",
@@ -1977,7 +1982,7 @@ export const da: typeof en = {
   press_part2_score: "PreSS del 2:",
   press_part1_positive:
     "Positiv screening for mistanke om apopleksi/TCI. Bruges sammen med klinisk vurdering og lokale retningslinjer.",
-  press_part1_negative: "Ingen positive fund valgt.",
+  press_part1_negative: "Ingen fund markeret. Stroke, TCI og storkarsokklusion kan ikke udelukkes.",
   press_needAll: "Udfyld alle punkter for at se resultatet.",
   press_result_disclaimer:
     "PreSS er kun beslutningsstøtte og må ikke erstatte klinisk vurdering, lokale retningslinjer eller neurologkontakt, når det er indiceret.",
@@ -2044,12 +2049,17 @@ export const da: typeof en = {
   // NEWS2
   // =========================================================
   news2_title: "NEWS2",
-  news2_sub: "Indtast værdier — score og eskalation opdateres live.",
+  news2_sub: "Fra 16 år, ikke gravide. Vurdér altid klinisk bekymring uanset score.",
   news2_scale: "SpO₂-skala",
   news2_scale1: "Skala 1",
   news2_scale2: "Skala 2",
   news2_o2: "Supplerende O₂",
-  news2_consciousness: "Bevidsthed (AVPU)",
+  news2_consciousness: "Bevidsthed (ACVPU)",
+  news2_acvpu: "A vågen · C nyopstået konfusion, inkl. delirium (ikke uændret kronisk konfusion) · V reagerer på tiltale · P på smerte · U ingen reaktion",
+  news2_eligibility: "Skala 2 kræver en dokumenteret klinisk beslutning ved blodgasbekræftet hyperkapnisk respirationssvigt og ordineret mål på 88–92 %. Brug ellers skala 1.",
+  news2_unavailable: "Kan ikke måles",
+  news2_incomplete: "Ufuldstændig vurdering. Ingen samlet score. Vurdér manglende observationer klinisk.",
+  news2_invalid: "Ugyldig eller uden for indtastningsområdet. Kontrollér straks værdi og enhed.",
   news2_rr: "Resp. frekvens (RF)",
   news2_spo2: "SpO₂",
   news2_sbp: "Systolisk BT",
@@ -2128,10 +2138,10 @@ export const da: typeof en = {
   // NIHSS
   // =========================================================
   nihss_title: "NIHSS",
-  nihss_sub: "Vælg én mulighed pr. punkt — total opdateres live.",
+  nihss_sub: "Scoringsstøtte til oplært personale med originalt testmateriale. NIHSS 0 udelukker ikke stroke.",
   nihss_scoreLabel: "NIHSS:",
   nihss_needAll: "Udfyld alle NIHSS-punkter, før scorekategorien tolkes.",
-  nihss_noStroke: "0: Ingen apopleksisymptomer",
+  nihss_noStroke: "Ingen pointgivende udfald. NIHSS 0 udelukker ikke stroke.",
   nihss_minor: "1–4: Let apopleksi",
   nihss_moderate: "5–15: Moderat apopleksi",
   nihss_modSevere: "16–20: Moderat-svær apopleksi",
@@ -2210,7 +2220,7 @@ export const da: typeof en = {
   nihss_11_title: "11. Neglekt",
   nihss_11_opt_none: "Ingen",
   nihss_11_opt_mild: "Let (1 modalitet)",
-  nihss_11_opt_severe: "Svær (≥2 modaliteter)",
+  nihss_11_opt_severe: "Udtalt halvsidig uopmærksomhed eller ekstinktion i ≥2 modaliteter",
 
   nihss_page_disclaimer:
     "NIHSS er et struktureret neurologisk vurderingsværktøj og må ikke bruges som eneste grundlag for diagnose, visitationssted, trombolyseovervejelser eller andre behandlingsbeslutninger. Scoren skal altid tolkes sammen med det samlede kliniske billede, lokale apopleksi-retningslinjer og klinisk skøn.",
@@ -2752,11 +2762,11 @@ export const da: typeof en = {
   // =========================================================
   flacc_title: "FLACC-score",
   flacc_sub:
-    "Adfærdsbaseret smertevurdering (Ansigt, Ben, Aktivitet, Gråd, Trøstbarhed). Vælg én mulighed pr. kategori.",
+    "Børn, der ikke selv kan angive smerter, typisk 2 måneder til 7 år. Sammenlign observeret adfærd med det vanlige.",
   flacc_face_title: "Ansigt",
-  flacc_face_0: "Uinteresseret",
-  flacc_face_1: "Lejlighedsvis grimasse, tilbagetrukket",
-  flacc_face_2: "Hyppig rynken, sammenbidt kæbe",
+  flacc_face_0: "Neutralt ansigtsudtryk eller smil",
+  flacc_face_1: "Lejlighedsvis grimasse eller panderynken, tilbagetrukket eller uinteresseret",
+  flacc_face_2: "Hyppigt eller vedvarende dirrende hage, sammenbidt kæbe",
 
   flacc_legs_title: "Ben",
   flacc_legs_0: "Ingen særlig stilling eller afslappet",
@@ -2764,7 +2774,7 @@ export const da: typeof en = {
   flacc_legs_2: "Sparker eller ben trukket op",
 
   flacc_activity_title: "Aktivitet",
-  flacc_activity_0: "Normal stilling",
+  flacc_activity_0: "Rolig i normal stilling, bevæger sig ubesværet",
   flacc_activity_1: "Vridende, spændt",
   flacc_activity_2: "Krum, stiv eller rykvise bevægelser",
 
@@ -2775,12 +2785,12 @@ export const da: typeof en = {
 
   flacc_consolability_title: "Trøstbarhed",
   flacc_consolability_0: "Tilfreds, afslappet",
-  flacc_consolability_1: "Kan afledes",
-  flacc_consolability_2: "Utrøstelig",
+  flacc_consolability_1: "Beroliges ved berøring eller tale, kan afledes",
+  flacc_consolability_2: "Svær at trøste",
 
   flacc_scoreLabel: "Total:",
   flacc_needAll: "Vælg én mulighed i alle kategorier for at tolke scoren.",
-  flacc_severity_0: "0 = Rolig og komfortabel.",
+  flacc_severity_0: "Ingen smerteadfærd observeret. Smerter kan ikke udelukkes.",
   flacc_severity_mild: "1–3 = Let ubehag/smerte.",
   flacc_severity_mod: "4–6 = Moderat smerte.",
   flacc_severity_severe: "7–10 = Svær smerte/ubehag.",
@@ -2809,26 +2819,26 @@ export const da: typeof en = {
   // APGAR
   // =========================================================
   apgar_title: "APGAR-score",
-  apgar_sub: "Vurdering af nyfødt. Vælg én mulighed pr. kategori (0–2).",
+  apgar_sub: "Vurdér den nyfødte ved 1 og 5 minutter. Forsink aldrig genoplivning, og brug ikke summen til at afgøre behovet.",
   apgar_appearance_title: "Udseende (hudfarve)",
   apgar_appearance_0: "Cyanotisk / bleg over hele kroppen",
   apgar_appearance_1: "Kun perifer cyanose",
   apgar_appearance_2: "Lyserød",
 
   apgar_pulse_title: "Puls (hjertefrekvens)",
-  apgar_pulse_0: "0",
-  apgar_pulse_1: "<100",
-  apgar_pulse_2: "100–140",
+  apgar_pulse_0: "Ingen hjerteaktion",
+  apgar_pulse_1: "1–99/min",
+  apgar_pulse_2: "≥100/min",
 
   apgar_grimace_title: "Grimasse (refleksirritabilitet)",
   apgar_grimace_0: "Ingen respons på stimulation",
-  apgar_grimace_1: "Grimasse eller svagt skrig ved stimulation",
-  apgar_grimace_2: "Skriger ved stimulation",
+  apgar_grimace_1: "Grimasse ved stimulation",
+  apgar_grimace_2: "Skriger, hoster, nyser eller trækker sig væk",
 
   apgar_activity_title: "Aktivitet (tonus)",
   apgar_activity_0: "Slap",
   apgar_activity_1: "Noget fleksion",
-  apgar_activity_2: "Vel-flekteret og modstår ekstension",
+  apgar_activity_2: "Aktive bevægelser med god fleksion",
 
   apgar_respiration_title: "Respiration",
   apgar_respiration_0: "Apnø",
@@ -2837,10 +2847,10 @@ export const da: typeof en = {
 
   apgar_scoreLabel: "Total:",
   apgar_needAll: "Vælg én mulighed i alle kategorier for at tolke scoren.",
-  apgar_interp_ok: "7–10 = Overordnet normal adaptation.",
-  apgar_interp_mod: "4–6 = Moderat påvirket — støtte kan være nødvendig.",
+  apgar_interp_ok: "7–10. Kontrollér hvert fund og vurderingstidspunktet.",
+  apgar_interp_mod: "4–6. Vurdér den nyfødte direkte.",
   apgar_interp_crit:
-    "0–3 = Kritisk lav — akutte genoplivningstiltag kan være nødvendige.",
+    "0–3. Lav score. Følg straks neonatal instruks.",
   apgar_disclaimer:
     "Husk: APGAR supplerer (erstatter ikke) løbende vurdering og genoplivningsalgoritmer.",
 
@@ -2962,13 +2972,13 @@ export const da: typeof en = {
   about_privacy_title: "Privatliv og app-information",
   about_privacy_sub: "Lokale indstillinger, Portal-adgang, brugsdata og version.",
   about_privacy_local:
-    "Indstillinger og favoritter gemmes lokalt på din enhed.",
+    "Indstillinger og favoritter gemmes lokalt. Det gælder også medicinindstillinger og gemte visitationstabeller. Hjertestophændelser ligger i arbejdshukommelsen under sessionen. En afsluttet oversigt er tilgængelig i op til 15 minutter. Genindlæsning, lukning eller kontoskift kan slette den. Ældre versioner kan have efterladt logge på enheden.",
   about_privacy_auth:
-    "Adgang til webappen bekræftes via din eksisterende SynapsePortal-session.",
+    "Webadgang kontrolleres via SynapsePortal. En lokal markering kan give offlineadgang i op til 30 dage efter kontrol. Mobilappen bruger et lokalt BAM-id. Kilder og kontakter hentes online. Afstand til tilbud beregnes lokalt med valgfri position. Mobilappen bruger enhedens adresseopslag. Ved åbning af kort sendes det valgte tilbudssted til korttjenesten.",
   about_privacy_usage:
-    "Grundlæggende brug af appen og værktøjerne kan registreres for at drive og forbedre AmbuAssist; kliniske værdier, du indtaster i værktøjer, indgår ikke i denne brugsrapportering.",
+    "Ved login på web kan åbninger og værktøjs-id’er sendes til Portal med sessionscookies. Rapporten indeholder ingen kliniske værdier eller koordinater.",
   about_privacy_feedback:
-    "Feedback åbner din email-app. Medtag ikke navne, CPR-numre eller andre patientidentificerende oplysninger.",
+    "Feedback åbner din mailapp. Send aldrig patientoplysninger eller identificerbare billeder.",
 
   install_title: "Føj til hjemmeskærmen",
   install_entry_title: "Tilføj til hjemmeskærmen",

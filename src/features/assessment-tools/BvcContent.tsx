@@ -1,3 +1,4 @@
+import { unavailableChoice } from "./scoreReview";
 import type { Key } from "../../i18n/strings";
 import { useT } from "../../i18n/useT";
 import type { ReferenceDoc } from "../../services/referenceService";
@@ -23,19 +24,18 @@ const definitions: readonly { id: string; labelKey: Key; da: string; en: string 
 
 export default function BvcContent({ lang, reference }: { lang: "en" | "da"; reference: ReferenceDoc | null }) {
   const { t } = useT();
-  const items: FixedChoiceItem<number>[] = definitions.map((item) => ({
+  const items: FixedChoiceItem<number | null>[] = definitions.map((item) => ({
     id: item.id,
     title: t(item.labelKey),
     subtitle: item[lang],
     choices: [
       { value: 0, label: t("no"), badge: "0" },
       { value: 1, label: t("yes"), badge: "1" },
+      unavailableChoice(lang),
     ],
   }));
   const sourceReference: ReferenceDoc = {
     key: "bvc",
-    version: 1,
-    updatedAt: "",
     ...reference,
     disclaimer: {
       da: "Brug BVC som vurderingsstøtte, ikke som garanti for sikkerhed. Følg lokale procedurer.",
@@ -55,11 +55,13 @@ export default function BvcContent({ lang, reference }: { lang: "en" | "da"; ref
   return (
     <FixedChoiceAssessment
       title={t("bvc_title")}
-      intro={lang === "da" ? `Brøset Violence Checklist: Korttidsvurdering (næste døgn). ${baseline.da}` : `Brøset Violence Checklist: Short-term assessment (next 24 hours). ${baseline.en}`}
+      intro={lang === "da" ? `Brøset Violence Checklist: Psykiatrisk vurdering for næste døgn. Lav score garanterer ikke sikkerhed. ${baseline.da}` : `Brøset Violence Checklist: Psychiatric assessment for the next 24 hours. Low risk does not guarantee safety. ${baseline.en}`}
       items={items}
       evaluate={(answers) => {
-        const total = sumAssessmentAnswers(definitions.map((item) => item.id), answers);
+        const total = sumAssessmentAnswers(definitions.map((item) => item.id), answers, 1);
+        if(total===null) return {score:"—",interpretation:lang==="da"?"Ufuldstændig vurdering":"Assessment incomplete"};
         const risk = classifyBvc(total);
+        if (!risk) return {score:"—",interpretation:lang==="da"?"Ugyldig vurdering":"Invalid assessment"};
         return {
           score: `${t("bvc_scoreLabel")} ${total} / 6`,
           interpretation: risk === "low" ? t("bvc_low") : risk === "moderate" ? t("bvc_mod") : t("bvc_high"),

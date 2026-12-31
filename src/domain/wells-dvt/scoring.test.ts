@@ -1,5 +1,4 @@
 import {
-  WELLS_DVT_CRITERION_POINTS,
   calculateWellsDvtScore,
   classifyWellsDvt,
   classifyWellsDvtThreeTier,
@@ -9,36 +8,32 @@ import {
 } from "./scoring";
 
 describe("Wells DVT scoring", () => {
-  test("scores each individual criterion", () => {
-    const expected = Object.entries(WELLS_DVT_CRITERION_POINTS) as Array<
-      [WellsDvtCriterion, number]
-    >;
-
-    expected.forEach(([criterion, points]) => {
-      expect(scoreWellsDvtCriterion(criterion)).toBe(points);
-      expect(calculateWellsDvtScore({ [criterion]: true })).toBe(points);
-    });
+  // NICE NG158 table 1, independent of the production criterion map.
+  const assessed = {
+    cancer: false, paralysis: false, bedridden: false, tenderness: false, swollen_leg: false,
+    calf_3cm: false, pitting: false, collateral: false, previous: false, alt_dx: false,
+  };
+  test("scores each assessed criterion, including the negative alternative diagnosis", () => {
+    expect(calculateWellsDvtScore(assessed)).toBe(0);
+    for (const id of Object.keys(assessed) as WellsDvtCriterion[]) {
+      const expected = id === "alt_dx" ? -2 : 1;
+      expect(scoreWellsDvtCriterion(id)).toBe(expected);
+      expect(calculateWellsDvtScore({ ...assessed, [id]: true })).toBe(expected);
+      expect(calculateWellsDvtScore({ ...assessed, [id]: null })).toBeNull();
+      expect(calculateWellsDvtScore({ ...assessed, [id]: undefined })).toBeNull();
+    }
   });
-
-  test("subtracts 2 for an alternative diagnosis", () => {
-    expect(scoreWellsDvtCriterion("alt_dx")).toBe(-2);
-    expect(
-      calculateWellsDvtScore({ cancer: true, tenderness: true, alt_dx: true }),
-    ).toBe(0);
+  test("cannot classify invalid or incomplete data", () => {
+    expect(calculateWellsDvtScore({})).toBeNull();
+    expect(calculateWellsDvtScore({ cancer: true })).toBeNull();
+    for (const total of [-3, 10, 0.5, NaN, Infinity]) {
+      expect(classifyWellsDvt(total)).toBeNull();
+      expect(classifyWellsDvtTwoTier(total)).toBeNull();
+      expect(classifyWellsDvtThreeTier(total)).toBeNull();
+    }
   });
-
-  test("calculates the total from selected criteria only", () => {
-    expect(
-      calculateWellsDvtScore({
-        cancer: true,
-        paralysis: false,
-        bedridden: true,
-        tenderness: true,
-        previous: true,
-        alt_dx: true,
-      }),
-    ).toBe(2);
-    expect(calculateWellsDvtScore({})).toBe(0);
+  test("subtracts two for an alternative diagnosis", () => {
+    expect(calculateWellsDvtScore({ ...assessed, cancer: true, tenderness: true, alt_dx: true })).toBe(0);
   });
 
   test.each([

@@ -6,7 +6,6 @@ import {
   addCycleTimerResetEvent,
   addShockEvent,
   addNoShockEvent,
-  addNoteEvent,
   createArrestSession,
   correctLatestManualArrestEvent,
   endArrestSession,
@@ -80,7 +79,7 @@ describe("CardiacResus session utilities", () => {
 
   test("defensively clamps times before the session start", () => {
     expect(getElapsedSeconds(START, "2026-07-12T09:59:00.000Z")).toBe(0);
-    const updated = addArrestEvent(createArrestSession(START), "free_note", "2026-07-12T09:59:00.000Z");
+    const updated = addArrestEvent(createArrestSession(START), "rhythm_check", "2026-07-12T09:59:00.000Z");
     expect(updated.events.at(-1)).toMatchObject({ occurredAt: START, elapsedSeconds: 0, cycleNumber: 1 });
   });
 
@@ -155,9 +154,9 @@ describe("CardiacResus session utilities", () => {
     });
   });
 
-  test("default visible controls contain only the approved six actions", () => {
+  test("default visible controls contain only the structured actions", () => {
     const types = VISIBLE_EVENT_BUTTONS.map((button) => button.type);
-    expect(types).toEqual(["shock_delivered", "adrenaline_given", "amiodarone_given", "rosc", "mors", "free_note"]);
+    expect(types).toEqual(["shock_delivered", "adrenaline_given", "amiodarone_given", "rosc", "mors"]);
   });
 
   test.each([
@@ -183,14 +182,6 @@ describe("CardiacResus session utilities", () => {
     expect(summary.shockCount).toBe(1);
     expect(summary.shockVfCount).toBe(rhythm === "VF" ? 1 : 0);
     expect(summary.shockPvtCount).toBe(rhythm === "pVT" ? 1 : 0);
-  });
-
-  test("stores trimmed note text and ignores an empty note", () => {
-    const session = createArrestSession(START);
-    const unchanged = addNoteEvent(session, "   ", "2026-07-12T10:01:00.000Z");
-    expect(unchanged).toBe(session);
-    const updated = addNoteEvent(session, "  Teamledernote  ", "2026-07-12T10:01:00.000Z");
-    expect(updated.events.at(-1)).toMatchObject({ type: "free_note", note: "Teamledernote" });
   });
 
   test.each(["rosc", "mors"] as const)("records %s and ends the session", (outcome) => {
@@ -385,15 +376,15 @@ describe("Whole-minute cardiac time adjustments", () => {
     expect(summarizeArrestSession(adjusted)).toMatchObject({ shockCount: 1, shockVfCount: 1, totalRecordedEvents: 1 });
   });
 
-  test("preserves free text and rejects changes to corrected, system or future events", () => {
-    const session = addNoteEvent(createArrestSession(START), "Non-identifying note", "2026-07-12T10:02:35.000Z");
+  test("preserves the no-shock marker and rejects changes to corrected, system or future events", () => {
+    const session = addNoShockEvent(createArrestSession(START), "2026-07-12T10:02:35.000Z");
     const original = session.events.at(-1)!;
     const now = "2026-07-12T10:04:00.000Z";
     expect(adjustManualArrestEventMinute(session, session.events[0].id, 1, now)).toBe(session);
     expect(adjustManualArrestEventMinute(session, original.id, 10, now)).toBe(session);
     expect(adjustManualArrestEventMinute(session, original.id, -1, now)).toBe(session);
     const adjusted = adjustManualArrestEventMinute(session, original.id, 1, now);
-    expect(getEffectiveArrestEvents(adjusted).find((e) => e.type === "free_note")?.note).toBe("Non-identifying note");
+    expect(getEffectiveArrestEvents(adjusted).find((e) => e.type === "rhythm_check")?.note).toBe("Stød ikke afgivet");
     expect(adjustManualArrestEventMinute(adjusted, original.id, 2, now)).toBe(adjusted);
     expect(adjustManualArrestEventMinute(endArrestSession(session, now), original.id, 1, now)).toHaveProperty("status", "ended");
   });

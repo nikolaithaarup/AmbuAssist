@@ -17,7 +17,6 @@ export type ArrestEventType =
   | "mors"
   | "transport_decision"
   | "physician_instruction"
-  | "free_note"
   | "event_correction"
   | "session_ended";
 
@@ -30,7 +29,7 @@ export type ArrestEvent = {
   occurredAt: string;
   elapsedSeconds: number;
   cycleNumber: number;
-  note?: string;
+  note?: "Tid justeret" | "Seneste registrering markeret som rettet" | "Stød ikke afgivet" | "Stød ikke afgivet · Apple Watch";
   source: "manual" | "system";
   correctedEventId?: string;
   metadata?: {
@@ -252,7 +251,7 @@ export function addArrestEvent(
   session: ArrestSession,
   type: ArrestEventType,
   now: TimeValue,
-  note?: string,
+  note?: ArrestEvent["note"],
   source: ArrestEvent["source"] = "manual",
   metadata?: ArrestEvent["metadata"],
 ): ArrestSession {
@@ -261,7 +260,6 @@ export function addArrestEvent(
   const requestedTimestamp = toTimestamp(now) ?? startTimestamp;
   const timestamp = Math.max(startTimestamp, requestedTimestamp);
   const elapsedSeconds = getElapsedSeconds(session.startedAt, timestamp);
-  const trimmedNote = note?.trim();
   const previous = session.events.at(-1);
   if (
     source === "manual" &&
@@ -269,7 +267,7 @@ export function addArrestEvent(
     previous?.source === "manual" &&
     previous.type === type &&
     timestamp - (toTimestamp(previous.occurredAt) ?? 0) < RAPID_EVENT_GUARD_MILLISECONDS &&
-    (previous.note ?? "") === (trimmedNote ?? "") &&
+    (previous.note ?? "") === (note ?? "") &&
     (previous.metadata?.shockRhythm ?? null) === (metadata?.shockRhythm ?? null) &&
     (previous.metadata?.nonShockRhythm ?? null) === (metadata?.nonShockRhythm ?? null)
   ) {
@@ -282,7 +280,7 @@ export function addArrestEvent(
     elapsedSeconds,
     cycleNumber: getCycleNumber(elapsedSeconds, session.cycleDurationSeconds),
     source,
-    ...(trimmedNote ? { note: trimmedNote } : {}),
+    ...(note ? { note } : {}),
     ...(metadata ? { metadata } : {}),
   };
   return { ...session, events: [...session.events, event] };
@@ -347,14 +345,6 @@ export function addShockEvent(
 export function addNoShockEvent(session: ArrestSession, now: TimeValue, rhythm?: NonShockRhythm): ArrestSession {
   const metadata = { ...rhythmResetMetadata(session, now), ...(rhythm ? { nonShockRhythm: rhythm } : {}) };
   return addArrestEvent(session, "rhythm_check", now, "Stød ikke afgivet", "manual", metadata.cycleNumberAtReset === undefined && !rhythm ? undefined : metadata);
-}
-
-export function addNoteEvent(
-  session: ArrestSession,
-  note: string,
-  now: TimeValue,
-): ArrestSession {
-  return note.trim() ? addArrestEvent(session, "free_note", now, note) : session;
 }
 
 /** A displayed timer may be set to N whole minutes elapsed without moving the

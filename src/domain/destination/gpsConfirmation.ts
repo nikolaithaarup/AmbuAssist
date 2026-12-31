@@ -26,6 +26,7 @@ function classifyCandidate(
     subregion: candidate.subregion ?? "",
     region: candidate.region ?? "",
     municipalityCode: candidate.municipalityCode,
+    isoCountryCode: candidate.isoCountryCode,
   }, streetRows, aliases);
   return { street, house, postcode, strategy };
 }

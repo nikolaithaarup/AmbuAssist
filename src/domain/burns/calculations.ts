@@ -41,11 +41,12 @@ export type BurnFluidCalculation = {
 export function calculateBurnFluids(
   patientWeightKg: number,
   tbsaPercent: number,
-): BurnFluidCalculation {
+): BurnFluidCalculation | null {
+  if(!Number.isFinite(patientWeightKg) || patientWeightKg<=0 || patientWeightKg>500 ||
+     !Number.isFinite(tbsaPercent) || tbsaPercent<=0 || tbsaPercent>100) return null;
   const modifiedParklandTotal =
-    patientWeightKg > 0 && tbsaPercent > 0
-      ? patientWeightKg * tbsaPercent * MODIFIED_PARKLAND_ML_PER_KG_PERCENT
-      : 0;
+    patientWeightKg * tbsaPercent * MODIFIED_PARKLAND_ML_PER_KG_PERCENT;
+  if(modifiedParklandTotal<=0) return null;
   const firstEightHours = modifiedParklandTotal / 2;
   const nextSixteenHours = modifiedParklandTotal / 2;
   const firstHourRate = firstEightHours / 8;
@@ -58,4 +59,19 @@ export function calculateBurnFluids(
     firstHourRate,
     laterHourRate,
   };
+}
+
+// RH pocket card p.2 (marked 2024). Only the nominal adult 24-hour
+// arithmetic is in scope. Never expose a schedule, a catch-up rate,
+// paediatric requirements or a judgement that fluid is unnecessary.
+export function adultBurnEstimateMl(
+  ageGroup: BurnAgeGroup,
+  weightKg: number | null,
+  tbsa: number | null,
+): number | null {
+  if (
+    ageGroup !== "adult" || weightKg === null || tbsa === null ||
+    !isBurnFluidRelevant(ageGroup, tbsa)
+  ) return null;
+  return calculateBurnFluids(weightKg, tbsa)?.modifiedParklandTotal ?? null;
 }

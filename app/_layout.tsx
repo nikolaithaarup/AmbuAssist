@@ -12,7 +12,7 @@ import { theme } from "../src/ui/theme";
 import PwaUpdateManager from "../src/pwa/PwaUpdateManager";
 
 function AppStack() {
-  const { state } = useAuth();
+  const { state,ownerEpoch } = useAuth();
   const pathname = usePathname();
   const pwa = Platform.OS === "web";
   const routeTransition = useWebRouteTransition(pathname, pwa);
@@ -28,7 +28,7 @@ function AppStack() {
   if (Platform.OS === "web" && !authorized) return <AuthLanding />;
 
   const stack = (
-    <Stack
+    <Stack key={ownerEpoch}
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: "transparent" },

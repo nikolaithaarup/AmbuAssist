@@ -66,13 +66,10 @@ export default function Neurological() {
         <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 16 }}>
           <AssessmentTabs options={tabs} selected={tool} onSelect={setTool} />
 
-          {tool === "nihss" ? (
-            <NihssContent lang={lang} reference={nihssRef} />
-          ) : tool === "press" ? (
-            <PressContent lang={lang} reference={pressRef} />
-          ) : (
-            <HintsContent lang={lang} reference={hintsRef} />
-          )}
+          {/* Keep unfinished answers only for this mounted assessment route. */}
+          <View style={{display:tool === "nihss" ? "flex":"none"}}><NihssContent lang={lang} reference={nihssRef} /></View>
+          <View style={{display:tool === "press" ? "flex":"none"}}><PressContent lang={lang} reference={pressRef} /></View>
+          <View style={{display:tool === "hints" ? "flex":"none"}}><HintsContent lang={lang} reference={hintsRef} /></View>
         </ScrollView>
       </Screen>
     </Background>

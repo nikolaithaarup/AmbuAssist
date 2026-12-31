@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { copenhagenDay } from "../lib/copenhagen";
 import { mapStreetBydelToOfficialBydel, norm } from "../domain/destination/routing";
 
 import type {
@@ -31,6 +32,8 @@ export type StreetSampleRow = {
 export type BackendVisitationData = {
   version: string;
   updatedAt?: string;
+  effectiveFrom?: string;
+  effectiveUntil?: string;
   byen: {
     categories: VisitationCategory[];
     map: Record<Bydel, Partial<Record<ByenCategory, HospitalCode>>>;
@@ -136,20 +139,22 @@ const streetSampleSchema = z
   .object({
     street: z.string().min(1),
     bydel: z.string().min(1),
-    from: z.number().optional(),
-    to: z.number().optional(),
+    from: z.number().int().positive().max(9999).optional(),
+    to: z.number().int().positive().max(9999).optional(),
     side: z.enum(["odd", "even"]).optional(),
     postalCodes: z
       .array(z.string().regex(/^\d{4}$/))
-      .max(MAX_POSTAL_CODES_PER_RULE)
+      .min(1).max(MAX_POSTAL_CODES_PER_RULE)
       .optional(),
-    unresolvedReason: z.string().optional(),
+    unresolvedReason: z.string().trim().min(1).max(500).optional(),
   })
-  .passthrough();
+  .strict().refine(row => row.from === undefined || row.to === undefined || row.from <= row.to);
 
 export const visitationDataSchema = z.object({
-  version: z.string().min(1),
-  updatedAt: z.string().optional(),
+  version: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/),
+  updatedAt: z.iso.datetime({ offset: true }).optional(),
+  effectiveFrom: z.iso.date().optional(),
+  effectiveUntil: z.iso.date().optional(),
   byen: z.object({
     categories: z.array(categorySchema(byenCategorySchema)).max(MAX_CATEGORY_COUNT),
     map: z.record(
@@ -172,7 +177,12 @@ export function parseVisitationData(
   value: unknown,
 ): BackendVisitationData | null {
   const result = visitationDataSchema.safeParse(value);
-  return result.success ? (result.data as BackendVisitationData) : null;
+  if (!result.success) return null;
+  const { updatedAt, effectiveFrom, effectiveUntil } = result.data;
+  const day = copenhagenDay();
+  if ((updatedAt && Date.parse(updatedAt) > Date.now()) ||
+      (effectiveFrom && effectiveFrom > day) || (effectiveUntil && effectiveUntil < day)) return null;
+  return result.data as BackendVisitationData;
 }
 
 export type VisitationUpdate = {
@@ -193,14 +203,50 @@ export function hasVisitationCoverage(
   const covers = (
     candidate: Record<string, Partial<Record<string, HospitalCode>> | undefined>,
     required: Record<string, Partial<Record<string, HospitalCode>> | undefined>,
-  ) => Object.entries(required).every(([geography, cells]) =>
-    Object.keys(cells ?? {}).every((category) =>
-      candidate[geography]?.[category] !== undefined,
-    ),
-  );
-  return covers(data.byen.map, baseline.byen.map) &&
-    covers(data.region.map, baseline.region.map) &&
-    (baseline.byen.streetSample.length === 0 || data.byen.streetSample.length > 0);
+  ) => Object.keys(candidate).length === Object.keys(required).length &&
+    Object.entries(required).every(([geography, cells]) => {
+      const row = candidate[geography];
+      return !!row && Object.keys(row).length === Object.keys(cells ?? {}).length &&
+        // A new receiving site needs a separately reviewed release. A
+        // publication may still withdraw a destination immediately.
+        Object.entries(cells ?? {}).every(([category, code]) =>
+          row[category] === code || row[category] === "UNKNOWN");
+    });
+  const categoriesMatch = (candidate: VisitationCategory[], required: VisitationCategory[]) =>
+    candidate.length === required.length && required.every(({ key, labelKey }) =>
+      candidate.some(item => item.key === key && item.labelKey === labelKey));
+  if (!covers(data.byen.map, baseline.byen.map) || !covers(data.region.map, baseline.region.map) ||
+      !categoriesMatch(data.byen.categories, baseline.byen.categories) ||
+      !categoriesMatch(data.region.categories, baseline.region.categories)) return false;
+
+  // Validate complete normalized rule sets, not just row counts. In particular
+  // an alias cannot bypass a hold, a split or a constrained number band.
+  const { aliases = {}, streetSample } = applyReviewedStreetCorrections(data, baseline).byen;
+  const requiredAliases = baseline.byen.aliases ?? {};
+  if (Object.keys(aliases).length !== Object.keys(requiredAliases).length ||
+      !Object.entries(requiredAliases).every(([key, target]) => aliases[key] === target)) return false;
+  const group = (rows: StreetSampleRow[]) => {
+    const groups = new Map<string, StreetSampleRow[]>();
+    for (const row of rows) {
+      const key = norm(row.street);
+      const group = groups.get(key);
+      if (group) group.push(row);
+      else groups.set(key, [row]);
+    }
+    return groups;
+  };
+  const expected = group(baseline.byen.streetSample);
+  const actual = group(streetSample);
+  if (actual.size !== expected.size) return false;
+  for (const [key, rules] of expected) {
+    const rows = actual.get(key);
+    if (!rows || rows.some(row => /\(.*\bnr\./iu.test(row.street))) return false;
+    if (rows.length === 1 && rows[0].unresolvedReason) continue;
+    if (rules.length !== rows.length ||
+        !rows.every(row => rules.some(rule => norm(row.bydel) === norm(rule.bydel))) ||
+        !sameStreetRules(rows, rules)) return false;
+  }
+  return true;
 }
 
 // These are the exact old rules from the shipped dataset and Portal bootstrap.
@@ -250,6 +296,7 @@ export function applyReviewedStreetCorrections(
     const duplicates = key === "jagtvej" ? PORTAL_JAGTVEJ_DUPLICATES : [];
     const legacyKeys = new Set([...legacy, ...duplicates].map((row) => norm(row.street)));
     const affected = streetSample.filter((row) => legacyKeys.has(norm(row.street)));
+    if (!affected.length) continue;
     const alias = aliases && Object.prototype.hasOwnProperty.call(aliases, key) ? aliases[key] : undefined;
     const knownDuplicateSignatures = new Set(duplicates.map(streetRuleSignature));
     const distinctRules = affected.filter((row) => !knownDuplicateSignatures.has(streetRuleSignature(row)));
@@ -272,19 +319,40 @@ export function applyReviewedStreetCorrections(
     { ...data, byen: { ...data.byen, streetSample, ...(aliases ? { aliases } : {}) } };
 }
 
+// A timestamp is publication metadata, never a clinical effective date.
+// Incomparable revisions cannot replace a known-good snapshot.
+export function canSupersede(next: BackendVisitationData, previous: BackendVisitationData) {
+  if (next.version === previous.version) {
+    return JSON.stringify(next) === JSON.stringify(previous);
+  }
+  const parse = (version: string) => /^(.*?)(\d+)$/.exec(version);
+  const a = parse(next.version);
+  const b = parse(previous.version);
+  const comparable = a && b && a[1] === b[1];
+  if (a && b && comparable && !(Number(a[2]) > Number(b[2]))) return false;
+  if (previous.updatedAt) {
+    if (!next.updatedAt || Date.parse(next.updatedAt) < Date.parse(previous.updatedAt)) return false;
+    if (!comparable && Date.parse(next.updatedAt) === Date.parse(previous.updatedAt)) return false;
+  } else if (!comparable) return false;
+  if (previous.effectiveFrom && (!next.effectiveFrom || next.effectiveFrom < previous.effectiveFrom)) return false;
+  // A newer timestamp alone is insufficient to lift a previously stored hold.
+  return hasVisitationCoverage(next, previous);
+}
+
 export function resolveVisitationUpdate(
   remote: unknown,
   cached: BackendVisitationData | null,
   local: BackendVisitationData,
 ): VisitationUpdate {
   const validatedRemote = parseVisitationData(remote);
-
-  if (validatedRemote && hasVisitationCoverage(validatedRemote, local)) {
+  const previous = cached && parseVisitationData(cached) && hasVisitationCoverage(cached, local) ? cached : null;
+  if (validatedRemote && validatedRemote.version !== local.version &&
+      hasVisitationCoverage(validatedRemote, local) &&
+      (!previous || canSupersede(validatedRemote, previous))) {
     return { data: applyReviewedStreetCorrections(validatedRemote, local), dataToCache: validatedRemote };
   }
-
   return {
-    data: cached && hasVisitationCoverage(cached, local) ? applyReviewedStreetCorrections(cached, local) : local,
+    data: previous ? applyReviewedStreetCorrections(previous, local) : local,
     dataToCache: null,
   };
 }

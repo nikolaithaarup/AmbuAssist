@@ -1,181 +1,235 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { ArrestEvent, ArrestEventType, ArrestSession } from "../domain/cardiac-resus/session";
+import {
+  createArrestSession,
+  endArrestSession,
+  endArrestSessionWithOutcome,
+  resumeArrestSession,
+  type ArrestSession,
+} from "../domain/cardiac-resus/session";
+import { createSessionClock, monotonicNow } from "../domain/cardiac-resus/clock";
+import { compileWatchQr, type WatchQrPage } from "../domain/cardiac-resus/watchQr";
+import { acquireArrestLease, type ReleaseLease } from "./arrestLease";
 
-const ACTIVE_SESSION_KEY = "ambuassist.cardiac-resus.active.v1";
-const LATEST_SESSION_KEY = "ambuassist.cardiac-resus.latest.v1";
+// Deliberately never read, migrate, remove or write device-global legacy keys.
+// No clinical data leaves the owning document/runtime. See ARREST_REVIEW.md.
+export const SUMMARY_RETENTION_MS = 15 * 60 * 1000;
+export type SessionRecord = Readonly<{
+  generation: number;
+  revision: number;
+  session: ArrestSession;
+}>;
+type Handover = SessionRecord & { readonly wallDeadline: number; readonly tickDeadline: number };
+type State = Readonly<{
+  generation: number;
+  active: SessionRecord | null;
+  latest: Handover | null;
+  watch: Handover | null;
+}>;
 
-const KNOWN_EVENT_TYPES = new Set<ArrestEventType>([
-  "session_started", "rhythm_check", "shock_delivered", "cpr_cycle_marker",
-  "cycle_timer_reset", "adrenaline_given", "adrenaline_timer_reset",
-  "amiodarone_given", "airway_event", "rosc", "re_arrest", "mors",
-  "transport_decision", "physician_instruction", "free_note", "session_ended",
-  "event_correction",
-]);
-
-function isValidTimestamp(value: unknown): value is string {
-  return typeof value === "string" && Number.isFinite(new Date(value).getTime());
+function check(condition: unknown): asserts condition {
+  if (!condition) throw new Error("Session changed or unavailable");
 }
 
-function parseEvent(value: unknown): ArrestEvent | null {
-  if (!value || typeof value !== "object") return null;
-  const event = value as Record<string, unknown>;
-  if (
-    typeof event.id !== "string" ||
-    !isValidTimestamp(event.occurredAt) ||
-    !Number.isFinite(event.elapsedSeconds) || Number(event.elapsedSeconds) < 0 ||
-    !Number.isFinite(event.cycleNumber) || Number(event.cycleNumber) < 1 ||
-    (event.source !== "manual" && event.source !== "system") ||
-    typeof event.type !== "string"
-  ) return null;
+function seal(session: ArrestSession): ArrestSession {
+  for (const event of session.events) {
+    check(
+      event.note === undefined ||
+        (event.type === "rhythm_check" && event.note === "Stød ikke afgivet") ||
+        (event.type === "event_correction" &&
+          (event.note === "Seneste registrering markeret som rettet" || event.note === "Tid justeret")),
+    );
+    if (event.metadata) Object.freeze(event.metadata);
+    Object.freeze(event);
+  }
+  Object.freeze(session.events);
+  return Object.freeze(session);
+}
 
-  const knownType = KNOWN_EVENT_TYPES.has(event.type as ArrestEventType);
-  const originalNote = typeof event.note === "string" ? event.note : undefined;
-  const shockRhythm = event.metadata && typeof event.metadata === "object"
-    ? (event.metadata as { shockRhythm?: unknown }).shockRhythm
-    : undefined;
-  const nonShockRhythm = event.type === "rhythm_check" && event.metadata && typeof event.metadata === "object"
-    ? (event.metadata as { nonShockRhythm?: unknown }).nonShockRhythm
-    : undefined;
-  const cycleNumberAtReset = event.metadata && typeof event.metadata === "object"
-    ? (event.metadata as { cycleNumberAtReset?: unknown }).cycleNumberAtReset
-    : undefined;
+function remaining(record: Handover | null) {
+  if (!record) return Infinity;
+  const wall = record.wallDeadline - Date.now();
+  const ticks = record.tickDeadline - monotonicNow();
+  // A backwards wall adjustment must never extend the handover window.
+  if (!Number.isFinite(wall) || wall > SUMMARY_RETENTION_MS) return 0;
+  return Number.isFinite(ticks) ? Math.min(wall, ticks) : wall;
+}
+
+export function createArrestStore(acquire = acquireArrestLease) {
+  let owner: string | null = null;
+  let state: State = Object.freeze({ generation: 0, active: null, latest: null, watch: null });
+  let revision = 0;
+  let release: ReleaseLease | undefined;
+  let pending: symbol | undefined;
+  let clock: ReturnType<typeof createSessionClock> | undefined;
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  const listeners = new Set<() => void>();
+
+  function scheduleExpiry() {
+    if (expiry !== undefined) clearTimeout(expiry);
+    const delay = Math.min(remaining(state.latest), remaining(state.watch));
+    if (Number.isFinite(delay)) {
+      expiry = setTimeout(
+        () => {
+          expire();
+          scheduleExpiry();
+        },
+        Math.max(1, Math.ceil(delay)),
+      );
+      (expiry as unknown as { unref?: () => void }).unref?.();
+    }
+  }
+  function publish(next: State) {
+    state = Object.freeze(next);
+    scheduleExpiry();
+    for (const notify of listeners) notify();
+  }
+  function expire() {
+    const latest = remaining(state.latest) > 0 ? state.latest : null;
+    const watch = remaining(state.watch) > 0 ? state.watch : null;
+    if (!latest && !state.active) clock = undefined;
+    if (latest !== state.latest || watch !== state.watch) publish({ ...state, latest, watch });
+  }
+  function record(session: ArrestSession): SessionRecord {
+    return Object.freeze({ session: seal(session), generation: state.generation, revision: ++revision });
+  }
+  function handover(session: ArrestSession): Handover {
+    return Object.freeze({
+      ...record(session),
+      wallDeadline: Date.now() + SUMMARY_RETENTION_MS,
+      tickDeadline: monotonicNow() + SUMMARY_RETENTION_MS,
+    });
+  }
+  function relinquish() {
+    const done = release;
+    release = undefined;
+    done?.();
+  }
+  function clearMemory() {
+    pending = undefined;
+    relinquish();
+    clock = undefined;
+    publish({ generation: state.generation + 1, active: null, latest: null, watch: null });
+  }
+  function assertActive(expected: SessionRecord) {
+    check(
+      owner &&
+        release &&
+        state.active &&
+        state.active === expected &&
+        expected.generation === state.generation &&
+        expected.session.id === state.active.session.id &&
+        expected.revision === state.active.revision,
+    );
+  }
+  async function activate(expected: State, resume: boolean, stillFocused: () => boolean) {
+    expire();
+    check(owner && !pending && !state.active && expected === state && (!resume || state.latest));
+    const ticket = Symbol();
+    pending = ticket;
+    const nextClock = resume ? clock : createSessionClock();
+    const start = nextClock?.().now;
+    let acquired: ReleaseLease | undefined;
+    try {
+      acquired = await acquire();
+      expire();
+      check(
+        owner &&
+          expected === state &&
+          pending === ticket &&
+          !state.active &&
+          stillFocused() &&
+          nextClock &&
+          start !== undefined,
+      );
+      const active = record(
+        resume && state.latest ? resumeArrestSession(state.latest.session) : createArrestSession(start),
+      );
+      release = acquired;
+      acquired = undefined;
+      clock = nextClock;
+      publish({ ...state, active, latest: null, watch: null });
+      return active;
+    } finally {
+      acquired?.();
+      if (pending === ticket) pending = undefined;
+    }
+  }
 
   return {
-    id: event.id,
-    type: knownType ? event.type as ArrestEventType : "free_note",
-    occurredAt: event.occurredAt,
-    elapsedSeconds: Math.floor(Number(event.elapsedSeconds)),
-    cycleNumber: Math.floor(Number(event.cycleNumber)),
-    source: event.source,
-    ...(knownType
-      ? (originalNote ? { note: originalNote } : {})
-      : { note: `Ukendt tidligere hændelse: ${event.type}${originalNote ? ` · ${originalNote}` : ""}` }),
-    ...(
-      shockRhythm === "VF" || shockRhythm === "pVT" || nonShockRhythm === "ASYS" || nonShockRhythm === "PEA" ||
-      (Number.isFinite(cycleNumberAtReset) && Number(cycleNumberAtReset) > 0)
-        ? {
-            metadata: {
-              ...(shockRhythm === "VF" || shockRhythm === "pVT" ? { shockRhythm } : {}),
-              ...(nonShockRhythm === "ASYS" || nonShockRhythm === "PEA" ? { nonShockRhythm } : {}),
-              ...(Number.isFinite(cycleNumberAtReset) && Number(cycleNumberAtReset) > 0
-                ? { cycleNumberAtReset: Math.floor(Number(cycleNumberAtReset)) }
-                : {}),
-            },
-          }
-        : {}
-    ),
-    ...(typeof event.correctedEventId === "string" ? { correctedEventId: event.correctedEventId } : {}),
+    subscribe(callback: () => void) {
+      listeners.add(callback);
+      return () => {
+        listeners.delete(callback);
+      };
+    },
+    snapshot: () => state,
+    expire,
+    clearMemory,
+    setOwner(next: string | null) {
+      if (next === owner) return;
+      owner = next;
+      clearMemory();
+    },
+    time: () => clock?.() ?? { now: Date.now(), uncertain: false },
+    canReload: () => !pending && !state.active && !state.latest && !state.watch,
+    start: (expected: State, stillFocused: () => boolean) => activate(expected, false, stillFocused),
+    resume: (expected: State, stillFocused: () => boolean) => activate(expected, true, stillFocused),
+    update(expected: SessionRecord, transform: (session: ArrestSession, now: number) => ArrestSession) {
+      assertActive(expected);
+      const previous = expected.session;
+      const next = transform(previous, clock!().now);
+      if (next === previous) return false;
+      assertActive(expected);
+      // A stale or replacement log must never overwrite any committed event.
+      check(
+        next.id === previous.id &&
+          next.startedAt === previous.startedAt &&
+          next.status === "active" &&
+          next.cycleDurationSeconds === previous.cycleDurationSeconds &&
+          next.events.length > previous.events.length &&
+          previous.events.every((event, index) => event === next.events[index]),
+      );
+      const active = record(next);
+      publish({ ...state, active });
+      return true;
+    },
+    finish(expected: SessionRecord, outcome?: "rosc" | "mors") {
+      assertActive(expected);
+      const now = clock!().now;
+      // Construct and validate the complete replacement before a single synchronous
+      // transition. No half-written summary + active pair and no later async clear.
+      const latest = handover(
+        outcome
+          ? endArrestSessionWithOutcome(expected.session, outcome, now)
+          : endArrestSession(expected.session, now),
+      );
+      relinquish();
+      publish({ ...state, active: null, latest });
+    },
+    clearActive(expected: SessionRecord) {
+      assertActive(expected);
+      relinquish();
+      clock = undefined;
+      publish({ ...state, active: null });
+    },
+    clearSummary(expected: SessionRecord) {
+      expire();
+      check(owner && expected && (expected === state.latest || expected === state.watch));
+      if (expected === state.latest) {
+        clock = undefined;
+        publish({ ...state, latest: null });
+      } else {
+        publish({ ...state, watch: null });
+      }
+    },
+    importExercise(pages: WatchQrPage[], generation: number) {
+      check(owner && generation === state.generation);
+      const session = compileWatchQr(pages);
+      check(/^watch-demo-[a-f0-9]{12}$/.test(session.id) && session.status === "ended");
+      publish({ ...state, watch: handover(session) });
+    },
   };
 }
 
-export function parseStoredArrestSession(raw: string | null): ArrestSession | null {
-  if (!raw) return null;
-  try {
-    const value = JSON.parse(raw) as Record<string, unknown>;
-    if (
-      !value || typeof value !== "object" ||
-      value.schemaVersion !== 1 ||
-      typeof value.id !== "string" ||
-      !isValidTimestamp(value.startedAt) ||
-      (value.status !== "active" && value.status !== "ended") ||
-      !Number.isFinite(value.cycleDurationSeconds) || Number(value.cycleDurationSeconds) <= 0 ||
-      !Array.isArray(value.events) ||
-      (value.endedAt !== undefined && !isValidTimestamp(value.endedAt))
-    ) return null;
-    const events = value.events.map(parseEvent);
-    if (events.some((event) => event === null)) return null;
-    return {
-      id: value.id,
-      startedAt: value.startedAt,
-      status: value.status,
-      cycleDurationSeconds: Number(value.cycleDurationSeconds),
-      events: events as ArrestEvent[],
-      schemaVersion: 1,
-      ...(typeof value.endedAt === "string" ? { endedAt: value.endedAt } : {}),
-    };
-  } catch {
-    return null;
-  }
-}
-
-export type ActiveSessionInspection = {
-  session: ArrestSession | null;
-  corrupted: boolean;
-};
-
-export async function inspectActiveArrestSession(): Promise<ActiveSessionInspection> {
-  const raw = await AsyncStorage.getItem(ACTIVE_SESSION_KEY);
-  if (raw === null) return { session: null, corrupted: false };
-  const session = parseStoredArrestSession(raw);
-  return session?.status === "active"
-    ? { session, corrupted: false }
-    : { session: null, corrupted: true };
-}
-
-export async function getActiveArrestSession(): Promise<ArrestSession | null> {
-  return (await inspectActiveArrestSession()).session;
-}
-
-export async function saveActiveArrestSession(session: ArrestSession): Promise<void> {
-  if (session.status !== "active" || isWatchTestSession(session)) throw new Error("Only active clinical sessions can be saved as drafts");
-  await AsyncStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(session));
-}
-
-export type SerializedArrestSessionWriter = {
-  save: (session: ArrestSession) => Promise<void>;
-  flush: () => Promise<void>;
-};
-
-export function createSerializedArrestSessionWriter(
-  persist: (session: ArrestSession) => Promise<void> = saveActiveArrestSession,
-): SerializedArrestSessionWriter {
-  let pending: Promise<void> = Promise.resolve();
-  return {
-    save(session) {
-      const write = pending.catch(() => undefined).then(() => persist(session));
-      pending = write;
-      return write;
-    },
-    flush() {
-      return pending;
-    },
-  };
-}
-
-export async function clearActiveArrestSession(): Promise<void> {
-  await AsyncStorage.removeItem(ACTIVE_SESSION_KEY);
-}
-
-export type EndedSessionSaveResult = { activeDraftRemoved: boolean };
-
-export async function saveEndedArrestSession(session: ArrestSession): Promise<EndedSessionSaveResult> {
-  if (session.status !== "ended" || isWatchTestSession(session)) throw new Error("Only ended clinical sessions can be saved as latest sessions");
-  await AsyncStorage.setItem(LATEST_SESSION_KEY, JSON.stringify(session));
-  try {
-    await clearActiveArrestSession();
-    return { activeDraftRemoved: true };
-  } catch {
-    return { activeDraftRemoved: false };
-  }
-}
-
-export async function getLatestArrestSession(): Promise<ArrestSession | null> {
-  const session = parseStoredArrestSession(await AsyncStorage.getItem(LATEST_SESSION_KEY));
-  return session?.status === "ended" ? session : null;
-}
-
-// Watch imports are deliberately separate from the active/latest clinical records.
-const WATCH_SESSION_KEY = "ambuassist.watch.last-simulation.v1";
-export function isWatchTestSession(session: ArrestSession): boolean {
-  return /^watch-demo-[a-f0-9]{12}$/.test(session.id);
-}
-export async function getLatestWatchSession(): Promise<ArrestSession | null> {
-  const session = parseStoredArrestSession(await AsyncStorage.getItem(WATCH_SESSION_KEY));
-  return session && session.status === "ended" && isWatchTestSession(session) ? session : null;
-}
-export async function saveLatestWatchSession(session: ArrestSession): Promise<void> {
-  if (!isWatchTestSession(session) || session.status !== "ended") throw new Error("Only completed watch test sessions can be imported");
-  const valid = parseStoredArrestSession(JSON.stringify(session));
-  if (!valid) throw new Error("Invalid watch session");
-  await AsyncStorage.setItem(WATCH_SESSION_KEY, JSON.stringify(valid));
-}
+export const arrestStore = createArrestStore();
+export const setClinicalSessionOwner = arrestStore.setOwner;
+export const clearClinicalSessionMemory = arrestStore.clearMemory;

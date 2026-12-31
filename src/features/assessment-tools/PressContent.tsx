@@ -1,4 +1,7 @@
 import { useMemo } from "react";
+import { Text } from "react-native";
+import { theme } from "../../ui/theme";
+import { scoreReference, unavailableChoice } from "./scoreReview";
 import type { AssessmentDefinition } from "../../domain/assessment-flow/flow";
 import {
   calculatePressResult,
@@ -23,17 +26,19 @@ const items: readonly Item[] = [
   { id: "p1_arm", titleKey: "press_p1_arm_title", part: 1 },
   { id: "p1_speech", titleKey: "press_p1_speech_title", part: 1 },
   { id: "p1_other", titleKey: "press_p1_other_title", part: 1 },
-  { id: "p2_armDrift", titleKey: "press_p2_armDrift_title", part: 2 },
   { id: "p2_loc", titleKey: "press_p2_loc_title", part: 2 },
   { id: "p2_gaze", titleKey: "press_p2_gaze_title", part: 2 },
 ];
 
-const definition: AssessmentDefinition<PressItemId, number> = {
+const definition: AssessmentDefinition<PressItemId, number | null> = {
   startStepId: items[0].id,
   steps: items.map((item, index) => ({
     id: item.id,
-    next: () => items[index + 1]?.id ?? null,
+    next: (_, answers) => item.id === "p1_other" && !calculatePressResult(answers).part2Required
+      ? null
+      : items[index + 1]?.id ?? null,
   })),
+  totalSteps: (answers) => calculatePressResult(answers).part2Required ? 6 : 4,
 };
 
 export default function PressContent({ lang, reference }: {
@@ -52,15 +57,22 @@ export default function PressContent({ lang, reference }: {
     <>
       <Card>
         <Title>{t("press_title")}</Title>
-        <Subtle>{t("press_sub")}</Subtle>
+        <Subtle>{lang === "da" ? "PreSS kan ikke udelukke stroke. Følg lokal instruks og kontakt neurolog ved indikation." : "PreSS cannot rule out stroke. Follow local guidance and consult neurology when indicated."}</Subtle>
+        {result.anyFinding ? (
+          <Text accessibilityRole="alert" style={{ color: theme.colors.warn, fontWeight: "800" }}>
+            {lang === "da" ? "Neurologiske fund markeret. Afvent ikke en fuld score." : "Neurological findings selected. Do not wait for a complete score."}
+          </Text>
+        ) : null}
       </Card>
       {flow.state.completed ? (
         <AssessmentResultCard
-          score={`${t("press_part1_score")} ${result.part1Score} · ${t("press_part2_score")} ${result.part2Score}`}
+          score={!result.complete ? "—" : `${t("press_part1_score")} ${result.part1Score}` +
+            (result.part2Required ? ` · ${t("press_part2_score")} ${result.part2Score}` : "")}
           interpretation={
-            result.part1Positive
-              ? t("press_part1_positive")
-              : t("press_part1_negative")
+            !result.complete ? (lang === "da" ? "Ufuldstændig vurdering" : "Assessment incomplete")
+              : !result.part1Positive ? t("press_part1_negative")
+              : result.part2Positive ? (lang === "da" ? "Positiv screening for mulig storkarsokklusion." : "Positive screen for possible large vessel occlusion.")
+              : t("press_part1_positive") + (lang === "da" ? " Storkarsokklusion kan ikke udelukkes." : " Large vessel occlusion cannot be excluded.")
           }
           supportingText={t("press_result_disclaimer")}
           onReview={flow.back}
@@ -73,12 +85,13 @@ export default function PressContent({ lang, reference }: {
           subtitle={
             current.part === 1
               ? `${t("press_part1_title")} · ${t("press_part1_sub")}`
-              : `${t("press_part2_title")} · ${t("press_part2_sub")}`
+              : `${t("press_part2_title")} · ${lang === "da" ? "Armdrift medregnes fra del 1" : "Arm drift carried over from part 1"}`
           }
           progress={flow.progress}
           choices={[
             { value: 0, label: t("press_opt_no"), badge: "0" },
             { value: 1, label: t("press_opt_yes"), badge: "1" },
+            unavailableChoice(lang),
           ]}
           selected={flow.state.answers[current.id]}
           onSelect={(answer) => flow.answer(current.id, answer)}
@@ -88,7 +101,7 @@ export default function PressContent({ lang, reference }: {
         />
       ) : null}
       <AssessmentReferenceCards
-        reference={reference}
+        reference={scoreReference("press", reference)}
         lang={lang}
       />
     </>

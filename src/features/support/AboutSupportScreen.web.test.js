@@ -67,7 +67,8 @@ describe("AboutSupportScreen web experience", () => {
     expect(copy).toContain("Akut behandling må aldrig forsinkes");
     expect(copy).toContain("Nikolai Louis Kleftås Thaarup");
     expect(copy).not.toContain("Tilsigtet brug");
-    expect(copy).not.toContain("nikolai_91@live.com");
+    expect(copy).toContain("nikolai_91@live.com");
+    expect(copy).toContain("Medtag aldrig patientoplysninger");
     expect(copy).not.toContain("Grundlæggende brug af appen og værktøjerne kan registreres");
   });
 
@@ -108,7 +109,8 @@ describe("AboutSupportScreen web experience", () => {
 
     const copy = textContent(renderer.root);
     expect(copy).toContain("Kontakt & support");
-    expect(copy).not.toContain("nikolai_91@live.com");
+    expect(copy).toContain("nikolai_91@live.com");
+    expect(copy).toContain("Medtag aldrig patientoplysninger");
     expect(copy).not.toContain("Grundlæggende brug af appen og værktøjerne kan registreres");
   });
 
@@ -140,6 +142,8 @@ describe("AboutSupportScreen web experience", () => {
     expect(privacy.props.accessibilityState).toEqual({ expanded: true });
     expect(textContent(renderer.root)).not.toContain("AmbuAssist samler praktiske værktøjer");
     expect(textContent(renderer.root)).toContain("Indstillinger og favoritter gemmes lokalt");
+    expect(textContent(renderer.root)).toContain("Brugsrapportering til Portal er slået fra");
+    expect(textContent(renderer.root)).toContain("15 minutter");
   });
 
   test("removes disclosure and selection transitions when Reduced Motion is enabled", () => {

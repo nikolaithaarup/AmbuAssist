@@ -16,8 +16,8 @@ export type ReferenceSource = {
 
 export type ReferenceDoc = {
   key: string;
-  version: number;
-  updatedAt: string;
+  version?: number;
+  updatedAt?: string;
   reviewDate?: string;
   disclaimer: LangMap;
   sourcesSub: LangMap;
@@ -35,8 +35,8 @@ const titleSchema = z.object({
 });
 
 const urlMapSchema = z.object({
-  en: z.url(),
-  da: z.url(),
+  en: z.url({protocol:/^https$/}),
+  da: z.url({protocol:/^https$/}),
 });
 
 const dateMetadataSchema = z.union([

@@ -1,6 +1,6 @@
 import {
   parseSupportNumbersPayload,
-  resolveSupportNumbersUpdate,
+  prepareSupportNumbers,
   type SupportNumber,
 } from "./supportNumbersSchema";
 
@@ -28,7 +28,7 @@ describe("support-number payload validation", () => {
     ];
 
     expect(parseSupportNumbersPayload(payload)).toEqual(payload);
-    expect(resolveSupportNumbersUpdate(payload, null, []).data).toEqual([
+    expect(prepareSupportNumbers(payload)).toEqual([
       payload[1],
       payload[0],
     ]);
@@ -44,39 +44,20 @@ describe("support-number payload validation", () => {
     expect(parseSupportNumbersPayload(payload)).toBeNull();
   });
 
-  test("uses a known-good cache and forbids a cache write for invalid remote data", () => {
-    const cached = [number("cached")];
-    const bundled = [number("bundled")];
-    const update = resolveSupportNumbersUpdate(
-      [{ id: "invalid" }],
-      cached,
-      bundled,
-    );
+  test.each(["+4512345678#1", "+4512345678,100", "+4512345678;1", "tel:+4512345678"])(
+    "rejects dialler suffixes or schemes %s", phone => {
+      expect(parseSupportNumbersPayload([number("invalid", { phone })])).toBeNull();
+    },
+  );
 
-    expect(update.data).toEqual(cached);
-    expect(update.dataToCache).toBeNull();
-  });
-
-  test("uses bundled data when remote data is invalid and no cache exists", () => {
-    const bundled = [number("bundled")];
-    const update = resolveSupportNumbersUpdate({}, null, bundled);
-
-    expect(update.data).toEqual(bundled);
-    expect(update.dataToCache).toBeNull();
+  test("invalid dates and malformed activation flags cannot be coerced", () => {
+    expect(parseSupportNumbersPayload([number("invalid", { effectiveUntil: "2026-02-29" })])).toBeNull();
+    expect(parseSupportNumbersPayload([{ ...number("inactive"), active: "false" }])).toBeNull();
   });
 
   test("rejects an otherwise valid payload containing one invalid entry", () => {
-    const cached = [number("cached")];
     const partiallyInvalid = [number("valid"), { ...number("invalid"), phone: 1234 }];
-    const update = resolveSupportNumbersUpdate(
-      partiallyInvalid,
-      cached,
-      [number("bundled")],
-    );
-
     expect(parseSupportNumbersPayload(partiallyInvalid)).toBeNull();
-    expect(update.data).toEqual(cached);
-    expect(update.dataToCache).toBeNull();
   });
 
   test("rejects an oversized remote support-number collection", () => {

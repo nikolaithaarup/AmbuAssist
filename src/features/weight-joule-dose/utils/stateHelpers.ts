@@ -51,3 +51,11 @@ export function changeConcentrationUnit(med: MedConfig, next: DoseUnit): MedConf
     ? undefined : convertDose(med.concentration, previous, next);
   return { ...med, concUnit: next, concentration };
 }
+
+// Older saved relabelled values may have a concentration in the wrong dimension.
+// Let the user choose a compatible mass unit directly, without changing the dose.
+export function nextConcentrationUnit(med: MedConfig): DoseUnit {
+  const current = med.concUnit ?? med.doseUnit;
+  if (med.doseUnit === "IE") return "IE";
+  return current === "IE" ? med.doseUnit : nextMassUnit(current);
+}

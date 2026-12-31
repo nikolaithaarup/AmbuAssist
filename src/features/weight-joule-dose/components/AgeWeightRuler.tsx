@@ -49,6 +49,7 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastScrollX = useRef(0);
   const programmaticX = useRef<number | null>(null);
+  const programmaticUntil = useRef(0);
   const options = mode === "age" ? AGE_RULER_MONTHS : weightOnly ? BURN_WEIGHT_KG : WEIGHT_RULER_KG;
   const parsedAge = parseAgeYears(ageYears);
   const parsedWeight = toNum(weightKg);
@@ -67,6 +68,14 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
     if (userScrolling.current || !viewportWidth) return;
     selectedIndex.current = indexFromText;
     const x = indexFromText * TICK;
+    if (!weightOnly) {
+      // A remount or typed value may produce an initial/intermediate scroll event
+      // (including x=0). It is placement, not a new patient weight.
+      if (settleTimer.current !== null) clearTimeout(settleTimer.current);
+      settleTimer.current = null;
+      programmaticUntil.current = Date.now() + SETTLE_DELAY_MS * 2;
+      programmaticX.current = Math.abs(x - lastScrollX.current) > 0.5 ? x : null;
+    }
     if (weightOnly) {
       // Instant programmatic positioning is not a user-selected weight.
       programmaticX.current = Math.abs(x - lastScrollX.current) > 0.5 ? x : null;
@@ -75,6 +84,14 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
     offset.setValue(x);
     scroller.current?.scrollTo({ x, animated: false });
   }, [mode, indexFromText, viewportWidth, offset, weightOnly]);
+
+  // An explicit text edit also wins over any earlier, uncommitted wheel motion.
+  useEffect(() => {
+    if (weightOnly) return;
+    if (settleTimer.current !== null) clearTimeout(settleTimer.current);
+    settleTimer.current = null;
+    userScrolling.current = false;
+  }, [ageYears, weightKg, weightOnly]);
 
   // Cancel pending selections when navigating away; never update an unmounted calculator.
   useEffect(() => () => {
@@ -135,6 +152,16 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
           scheduleSettle(x);
           return;
         }
+        // Browser layout may momentarily report x=0 before the scroll-to-target
+        // settles. A real gesture cancels the guard immediately.
+        if (!userScrolling.current && programmaticX.current !== null) {
+          if (Math.abs(x - programmaticX.current) < 0.5) {
+            programmaticX.current = null;
+            lastScrollX.current = x;
+          }
+          return;
+        }
+        if (!userScrolling.current && Date.now() < programmaticUntil.current) return;
         // Don't turn the initial programmatic scroll into an unsolicited selection.
         if (!userScrolling.current && settleTimer.current === null && Math.abs(x - indexFromText * TICK) < 0.5) return;
         scheduleSettle(x);
@@ -201,10 +228,12 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
           scrollEventThrottle={16}
           contentContainerStyle={{ alignItems: "center", paddingHorizontal: Math.max(0, (viewportWidth - TICK) / 2) }}
           onScroll={onScroll}
-          onScrollBeginDrag={() => { userScrolling.current = true; programmaticX.current = null; cancelSettle(); }}
+          onTouchStart={() => { if (!weightOnly) { programmaticUntil.current = 0; programmaticX.current = null; } }}
+          {...(Platform.OS === "web" ? { onWheel: () => { if (!weightOnly) { programmaticUntil.current = 0; programmaticX.current = null; } } } : {})}
+          onScrollBeginDrag={() => { userScrolling.current = true; programmaticX.current = null; programmaticUntil.current = 0; cancelSettle(); }}
           onScrollEndDrag={(event) => { const x = event.nativeEvent.contentOffset.x; if (weightOnly && Number.isFinite(x)) { userScrolling.current = true; choose(Math.round(x / TICK)); } scheduleSettle(x); }}
-          onMomentumScrollBegin={() => { userScrolling.current = true; cancelSettle(); }}
-          onMomentumScrollEnd={(event) => { settleSelection(event.nativeEvent.contentOffset.x); }}
+          onMomentumScrollBegin={() => { if (!weightOnly && !userScrolling.current && (programmaticX.current !== null || Date.now() < programmaticUntil.current)) return; userScrolling.current = true; cancelSettle(); }}
+          onMomentumScrollEnd={(event) => { if (!weightOnly && !userScrolling.current && (programmaticX.current !== null || Date.now() < programmaticUntil.current || settleTimer.current === null)) return; settleSelection(event.nativeEvent.contentOffset.x); }}
         >
           {options.map((value, index) => {
             const major = mode === "age" ? value % 12 === 0 : value % 5 === 0;

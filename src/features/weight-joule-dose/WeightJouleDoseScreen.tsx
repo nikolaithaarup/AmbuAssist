@@ -48,7 +48,7 @@ import {
   unitLabel,
 } from "./utils/formatting";
 import { toNum } from "./utils/parsing";
-import { newMed, nextMassUnit, tOr, changeDoseUnit, changeConcentrationUnit } from "./utils/stateHelpers";
+import { newMed, nextMassUnit, tOr, changeDoseUnit, changeConcentrationUnit, nextConcentrationUnit } from "./utils/stateHelpers";
 
 export function WeightJouleDoseScreen() {
   const { settings, setSettings, resetSettings, isReady } = useSettings();
@@ -579,6 +579,7 @@ export function WeightJouleDoseScreen() {
 
                       <View style={{ gap: 6 }}>
                         <Label>{t("settings_med_conc")}</Label>
+                        {((m.concUnit ?? m.doseUnit) === "IE") !== (m.doseUnit === "IE") ? <Subtle>{draft.language === "da" ? "Styrken har en uforenelig enhed. Vælg den korrekte enhed, og indtast styrken igen." : "The concentration has an incompatible unit. Select the compatible unit and re-enter concentration."}</Subtle> : null}
 
                         <View
                           style={{
@@ -594,9 +595,8 @@ export function WeightJouleDoseScreen() {
                               if (!validatePending()) return;
                               const committed = commitMedText(draft);
                               setDraft({ ...committed, meds: committed.meds.map(x => {
-                                if (x.id !== m.id || x.doseUnit === "IE") return x;
-                                const current = x.concUnit ?? x.doseUnit;
-                                return changeConcentrationUnit(x, nextMassUnit(current));
+                                if (x.id !== m.id) return x;
+                                return changeConcentrationUnit(x, nextConcentrationUnit(x));
                               }) });
                               setMedText({});
                             }}

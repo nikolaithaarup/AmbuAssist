@@ -1,4 +1,4 @@
-import { nextUnit, nextMassUnit, tOr, newMed, changeDoseUnit, changeConcentrationUnit } from "./stateHelpers";
+import { nextUnit, nextMassUnit, nextConcentrationUnit, tOr, newMed, changeDoseUnit, changeConcentrationUnit } from "./stateHelpers";
 
 describe("weight/joule/dose state helpers", () => {
   test.each([
@@ -29,3 +29,11 @@ test("unit changes preserve dose and maximum mass, and separately preserve conce
 });
 
 test("mass-only cycle cannot clear values by passing through IE",()=>{ expect(nextMassUnit("g")).toBe("ug"); expect(nextMassUnit("IE")).toBe("IE"); });
+
+test("legacy incompatible concentration can be corrected without changing the dose", () => {
+  const med = {...newMed(),doseUnit:"mg" as const,dosePerKg:0.25,concUnit:"IE" as const,concentration:1000};
+  const repaired = changeConcentrationUnit(med, nextConcentrationUnit(med));
+  expect(repaired).toMatchObject({doseUnit:"mg",dosePerKg:0.25,concUnit:"mg",concentration:undefined});
+  const ie = {...med,doseUnit:"IE" as const,concUnit:"mg" as const};
+  expect(changeConcentrationUnit(ie,nextConcentrationUnit(ie))).toMatchObject({doseUnit:"IE",concUnit:"IE",concentration:undefined});
+});

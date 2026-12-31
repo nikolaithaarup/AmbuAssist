@@ -410,6 +410,8 @@ async function run() {
         await page.waitForFunction(()=>document.querySelector('[data-testid="wjd-med-dose-ketamine"]')?.value==="0,00025");
         await page.getByRole("button",{name:"Gem indstillinger",exact:true}).click();
         await page.getByTestId("wjd-compact-doses").getByText("0,0015 g",{exact:true}).waitFor();
+        await page.waitForTimeout(500); // remount/settle regression: measured input must stay unchanged.
+        assert.equal(await page.getByTestId("wjd-input-weight").inputValue(),"6");
         await page.getByTestId("wjd-compact-doses").getByText(/0,06 mL/).first().waitFor();
         await page.getByRole("button",{name:"Indstillinger",exact:true}).filter({hasText:"⚙"}).click();
         await page.getByTestId("wjd-med-expand-ketamine").click();
@@ -419,6 +421,24 @@ async function run() {
         await page.getByText(/Ret ugyldige medicinværdier/).waitFor();
         await page.getByRole("button",{name:"Luk",exact:true}).filter({hasText:"✕"}).click();
         await page.getByTestId("wjd-compact-doses").getByText("0,0015 g",{exact:true}).waitFor();
+        await page.waitForTimeout(500); // remount/settle regression: measured input must stay unchanged.
+        assert.equal(await page.getByTestId("wjd-input-weight").inputValue(),"6");
+        // A second remount without saving must also leave patient weight intact.
+        await page.getByRole("button",{name:"Indstillinger",exact:true}).filter({hasText:"⚙"}).click();
+        await page.getByRole("button",{name:"Luk",exact:true}).filter({hasText:"✕"}).click();
+        await page.getByTestId("wjd-input-weight").waitFor();
+        await page.waitForTimeout(500);
+        assert.equal(await page.getByTestId("wjd-input-weight").inputValue(),"6");
+        await page.getByTestId("wjd-compact-doses").getByText("0,0015 g",{exact:true}).waitFor();
+        const measuredWheel = page.getByTestId("wjd-ruler-track-weight");
+        await measuredWheel.waitFor();
+        await page.waitForFunction(()=>Math.abs(document.querySelector('[data-testid="wjd-ruler-track-weight"]')?.scrollLeft - 5*36) < 2);
+        // Browser user wheel event then actual horizontal scroll, not a tick press.
+        await measuredWheel.hover();
+        await page.mouse.wheel(72,0);
+        await page.waitForFunction(()=>document.querySelector('[data-testid="wjd-input-weight"]')?.value === "8");
+        await page.getByTestId("weight-joule-result").getByText("32 J",{exact:true}).waitFor();
+
 
 
                 // Burn estimation: partial region labels and live horizontal wheel in real RN Web.

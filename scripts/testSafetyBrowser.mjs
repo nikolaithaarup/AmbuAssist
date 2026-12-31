@@ -114,7 +114,7 @@ export async function testSafetyBrowser(browser, origin) {
     return route.abort();
   });
   try {
-    const page = await context.newPage();
+    let page = await context.newPage();
     const button = name => page.getByRole("button", { name, exact: true });
     const text = label => page.getByText(label, { exact: true }).waitFor({ state: "visible" });
     const inputs = ["Resp. frekvens (RF)", "SpO₂", "Systolisk BT", "Puls", "Temperatur"]
@@ -194,7 +194,18 @@ export async function testSafetyBrowser(browser, origin) {
     await page.getByRole("button",{name:/Tilføj favorit · NIHSS/}).click();
     await page.reload();
     await page.getByRole("button",{name:/Fjern favorit · NIHSS/}).waitFor({state:"visible"});
-    if (isWebKit) await testArrestBrowser(page,origin,()=>{portalDown=true;});
+    // Keep storage and the browser partition, but release previous navigation
+    // histories before the two-tab exercise and location fixture.
+    if (isWebKit) {
+      await page.close();
+      page = await context.newPage();
+      await page.setViewportSize({ width: 390, height: 780 });
+      await page.goto(origin + "/watch.css");
+      await testArrestBrowser(page, origin, () => { portalDown = true; });
+    }
+    await page.close();
+    page = await context.newPage();
+    await page.setViewportSize({ width: 390, height: 780 });
     portalDown = false;
     await page.addInitScript(() => {
       window.positionAttempts = 0;

@@ -4,7 +4,7 @@ import { testArrestBrowser } from "./testArrestBrowser.mjs";
 
 // Exercise the browser's actual CSS env() insets in addition to the portable
 // CSS-variable scenarios. This does not model a hinge or an installed app.
-async function testRotatingInsets(page, back, footer, input) {
+async function testRotatingInsets(page, back, footer, inputs) {
   const cdp = await page.context().newCDPSession(page);
   try {
     await page.evaluate(() => {
@@ -18,7 +18,29 @@ async function testRotatingInsets(page, back, footer, input) {
     ]) {
       await page.setViewportSize({ width, height });
       await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { left, right, top, bottom } });
-      // The SafeAreaProvider listens for completed CSS transitions.
+      // The provider reports a changed side after a transition. A check of
+      // the settled layout alone misses fields hidden during the first frames.
+      if (right === 84) {
+        const frames = await page.evaluate(async () => {
+          const samples = [];
+          for (let frame = 0; frame < 8; frame++) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            samples.push(Array.from(document.querySelectorAll("input[aria-label]"))
+              .map(element => element.getBoundingClientRect())
+              .filter(box => box.width > 0)
+              .map(({ left, right }) => [left, right]));
+          }
+          return samples;
+        });
+        for (const [frame, fields] of frames.entries()) {
+          assert.equal(fields.length, inputs.length);
+          for (const [x0, x1] of fields) {
+            assert.ok(x0 >= left - 1 && x1 <= width - right + 1,
+              JSON.stringify({ frame, width, left, right, x0, x1 }));
+          }
+        }
+      }
+      // Vertical positioning still depends on the safe-area provider.
       await page.waitForFunction(({ left, right, top, bottom }) => {
         const bounds = selector => document.querySelector(selector)?.getBoundingClientRect();
         const header = bounds('[aria-label="Back"]');
@@ -29,7 +51,7 @@ async function testRotatingInsets(page, back, footer, input) {
           header.top >= top - 1 && header.bottom <= nav.top &&
           Math.abs(innerHeight - nav.bottom - bottom) <= 2;
       }, { left, right, top, bottom });
-      for (const control of [back, footer, input]) {
+      for (const control of [back, footer, ...inputs]) {
         const box = await control.boundingBox();
         assert.ok(box && box.x >= left - 1 && box.x + box.width <= width - right + 1,
           JSON.stringify({ width, height, left, right, box }));
@@ -175,7 +197,7 @@ export async function testSafetyBrowser(browser, origin) {
         await close.click();
       }
     }
-    if (!isWebKit) await testRotatingInsets(page, button("Back"), footer, inputs[0]);
+    if (!isWebKit) await testRotatingInsets(page, button("Back"), footer, inputs);
     await page.setViewportSize({width:390,height:780});
     await page.goto(origin+"/tools/weight-joule-dose");
     await page.getByTestId("wjd-input-age").fill("5");

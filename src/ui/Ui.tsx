@@ -34,21 +34,20 @@ export function Screen({
   const { isCompact, isExpanded } = useResponsiveLayout();
   const footerOwnsBottom = useContext(ScreenFooterContext);
   const effectiveEdges = footerOwnsBottom ? edges.filter(edge => edge !== "bottom") : edges;
+  // On web, the provider reports horizontal changes after a CSS transition.
+  // Read the live insets here so rotating between sides cannot momentarily
+  // put fields under the new system area. Apply each edge exactly once.
   const safeAreaEdges =
     Platform.OS === "web"
       ? {
           top: effectiveEdges.includes("top")
             ? ("additive" as const)
             : ("off" as const),
-          right: effectiveEdges.includes("right")
-            ? ("additive" as const)
-            : ("off" as const),
+          right: "off" as const,
           bottom: effectiveEdges.includes("bottom")
             ? ("additive" as const)
             : ("off" as const),
-          left: effectiveEdges.includes("left")
-            ? ("additive" as const)
-            : ("off" as const),
+          left: "off" as const,
         }
       : effectiveEdges;
   const webLayout =
@@ -69,7 +68,10 @@ export function Screen({
   return (
     <SafeAreaView style={styles.safe} edges={safeAreaEdges}>
       <View style={[{flex:1,minHeight:0},Platform.OS==="web" && {
-        paddingLeft:"var(--ambu-safe-left, 0px)",paddingRight:"var(--ambu-safe-right, 0px)"
+        paddingLeft: effectiveEdges.includes("left")
+          ? "max(var(--ambu-safe-left, 0px), env(safe-area-inset-left, 0px))" : 0,
+        paddingRight: effectiveEdges.includes("right")
+          ? "max(var(--ambu-safe-right, 0px), env(safe-area-inset-right, 0px))" : 0,
       } as unknown as ViewStyle]}>
       <ResponsiveToolContainer style={[styles.inner, webLayout, style]}>
         {children}

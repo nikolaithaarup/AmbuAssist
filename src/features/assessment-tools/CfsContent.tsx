@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { useT } from "../../i18n/useT";
 import type { Key } from "../../i18n/strings";
 import type { ReferenceDoc } from "../../services/referenceService";
+import { ClinicalContainment } from "../../ui/ClinicalContainment";
 import { ClinicalDisclosure } from "../../ui/ClinicalDisclosure";
 import { Subtle, Title } from "../../ui/Ui";
 import { ToolActionButton, ToolSectionLabel, ToolSurface } from "../../ui/ToolSurface";
@@ -71,13 +72,14 @@ export default function CfsContent({ lang, reference }: Props) {
         <Subtle style={{ fontSize: 13, lineHeight: 18 }}>{t("cfs_note")}</Subtle>
       </View>
 
+      <ClinicalContainment testID="cfs-containment" reasonDa="Beskrivelserne kan kun ses som reference. Klinisk CFS-score afventer verificeret anvendelsesområde og vurdering af personens habitualtilstand." reasonEn="Descriptors are reference only. Clinical CFS scoring awaits verified eligibility and assessment of usual baseline status." />
       <ToolSurface>
         <ToolSectionLabel>{t("cfs_pickTitle")}</ToolSectionLabel>
         <Subtle>{t("cfs_pickSub")}</Subtle>
         {picked ? (
           <View accessibilityLiveRegion="polite" testID="cfs-selection">
             <Text style={{ color: theme.colors.headingAccent, fontWeight: "900", fontSize: 16 }}>
-              {`${t("cfs_scoreLabel")} ${picked.score} · ${t(picked.titleKey)}`}
+              {(lang === "da" ? "Valgt referencebeskrivelse: " : "Selected reference descriptor: ") + t(picked.titleKey)}
             </Text>
             <ToolActionButton label={t("reset")} onPress={reset} tone="secondary" compact />
           </View>

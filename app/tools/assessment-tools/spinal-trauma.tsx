@@ -215,9 +215,9 @@ export default function SpinalTraumaFlow() {
           {flow.state.completed && outcome ? (
             <AssessmentResultCard
               title={t("spine_result")}
-              score={outcomeTitle}
-              interpretation={outcomeBody}
-              supportingText={`${outcomePractical}\n\n${t("spine_result_disclaimer")}`}
+              score={lang === "da" ? "Resultat tilbageholdt" : "Result withheld"}
+              interpretation={lang === "da" ? "Klinisk handlingsanbefaling er tilbageholdt, indtil patientgruppe og lokal instruks er verificeret." : "Clinical action advice is withheld until patient eligibility and local instructions are verified."}
+              supportingText={t("spine_result_disclaimer")}
               onReview={flow.back}
               onRestart={() => {
                 flow.restart();

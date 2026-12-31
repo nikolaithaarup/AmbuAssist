@@ -1,7 +1,7 @@
 import type { Key } from "../../i18n/strings";
 import { useT } from "../../i18n/useT";
 import type { ReferenceDoc } from "../../services/referenceService";
-import { classifyFlacc, sumAssessmentAnswers } from "../../domain/assessments/simpleScores";
+
 import {
   FixedChoiceAssessment,
   type FixedChoiceItem,
@@ -25,16 +25,10 @@ export default function FlaccContent({ lang, reference }: { lang: "en" | "da"; r
   return (
     <FixedChoiceAssessment
       title={t("flacc_title")}
-      intro={t("flacc_sub")}
+      intro={t("flacc_sub") + (lang === "da" ? " · Reference, resultat tilbageholdt." : " · Reference, result withheld.")}
       items={items}
-      evaluate={(answers) => {
-        const total = sumAssessmentAnswers(definitions.map((item) => item.id), answers);
-        const severityKey = { none: "flacc_severity_0", mild: "flacc_severity_mild", moderate: "flacc_severity_mod", severe: "flacc_severity_severe" }[classifyFlacc(total)] as Key;
-        return {
-          score: `${t("flacc_scoreLabel")} ${total} / 10`,
-          interpretation: t(severityKey),
-          supportingText: t("flacc_result_disclaimer"),
-        };
+      evaluate={() => {
+        return { score: lang === "da" ? "Resultat tilbageholdt" : "Result withheld", interpretation: lang === "da" ? "Klinisk anvendelse og fortolkning afventer verifikation. Brug gældende godkendt instruks." : "Clinical applicability and interpretation await verification. Follow current approved instructions." };
       }}
       reference={reference}
       lang={lang}

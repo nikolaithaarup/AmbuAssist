@@ -1,11 +1,8 @@
 import { useEffect, useState } from "react";
 import { Platform, ScrollView, View } from "react-native";
 import {
-  calculateWellsDvtScore,
-  classifyWellsDvt,
   scoreWellsDvtCriterion,
   type WellsDvtCriterion,
-  type WellsDvtSelections,
 } from "../../../src/domain/wells-dvt/scoring";
 import {
   FixedChoiceAssessment,
@@ -61,17 +58,13 @@ export default function WellsDvt() {
             <FixedChoiceAssessment
               title={t("wells_title")}
               showTitle={false}
-              intro={t("wells_sub")}
+              intro={lang === "da" ? "Referencegennemgang. Den lokale kriterievariant og fortolkning er endnu ikke verificeret." : "Reference review. The local criterion variant and interpretation are not yet verified."}
               items={flowItems}
-              evaluate={(answers) => {
-                const selections = answers as WellsDvtSelections;
-                const score = calculateWellsDvtScore(selections);
-                const result = classifyWellsDvt(score);
-                const three = result.three === "low" ? t("wells_three_low") : result.three === "moderate" ? t("wells_three_moderate") : t("wells_three_high");
+              evaluate={() => {
                 return {
-                  score: `${t("wells_score")}: ${score}`,
-                  interpretation: `${t("wells_twoLevel")}: ${result.likely ? t("wells_result_twolevel_likely") : t("wells_result_twolevel_unlikely")} · ${t("wells_threeLevel")}: ${three}`,
-                  supportingText: `${t("wells_clinical_reminder")}\n\n${t("wells_result_disclaimer")}`,
+                  score: lang === "da" ? "Resultat tilbageholdt" : "Result withheld",
+                  interpretation: lang === "da" ? "Hverken en to- eller tredelt klinisk risikovurdering er godkendt ud fra denne variant." : "Neither a two- nor three-level clinical risk classification is approved from this variant.",
+                  supportingText: lang === "da" ? "Brug gældende lokal instruks." : "Follow the current approved local instruction.",
                 };
               }}
               reference={reference}

@@ -1,7 +1,7 @@
 import type { Key } from "../../i18n/strings";
 import { useT } from "../../i18n/useT";
 import type { ReferenceDoc } from "../../services/referenceService";
-import { classifyNihss, sumAssessmentAnswers } from "../../domain/assessments/simpleScores";
+import { assessNihss, type NihssAnswer } from "../../domain/assessments/nihss";
 import {
   FixedChoiceAssessment,
   type FixedChoiceItem,
@@ -29,10 +29,10 @@ const itemsDefinition: readonly Item[] = [
 
 export default function NihssContent({ lang, reference }: { lang: "en" | "da"; reference: ReferenceDoc | null }) {
   const { t } = useT();
-  const items: FixedChoiceItem<number>[] = itemsDefinition.map((item) => ({
+  const items: FixedChoiceItem<NihssAnswer>[] = itemsDefinition.map((item) => ({
     id: item.id,
     title: t(item.titleKey),
-    choices: item.options.map((choice) => ({ value: choice.points, label: t(choice.labelKey), badge: String(choice.points) })),
+    choices: [...item.options.map((choice) => ({ value: choice.points, label: t(choice.labelKey), badge: String(choice.points) })), { value: "incomplete" as const, label: lang === "da" ? "Ikke vurderet" : "Not assessed" }],
   }));
   return (
     <FixedChoiceAssessment
@@ -40,9 +40,14 @@ export default function NihssContent({ lang, reference }: { lang: "en" | "da"; r
       intro={t("nihss_sub")}
       items={items}
       evaluate={(answers) => {
-        const total = sumAssessmentAnswers(itemsDefinition.map((item) => item.id), answers);
-        const severity = { none: t("nihss_noStroke"), minor: t("nihss_minor"), moderate: t("nihss_moderate"), "moderate-severe": t("nihss_modSevere"), severe: t("nihss_severe") }[classifyNihss(total)];
-        return { score: `${t("nihss_scoreLabel")} ${total}`, interpretation: severity, supportingText: t("nihss_result_disclaimer") };
+        const { total, unknown } = assessNihss(answers);
+        return {
+          score: total === null ? (lang === "da" ? "Ingen totalscore" : "No total") : `${t("nihss_scoreLabel")} ${total}`,
+          interpretation: total === null
+            ? ((lang === "da" ? "Kontrollér manglende eller modstridende fund: " : "Review missing or conflicting findings: ") + unknown.join(", "))
+            : (lang === "da" ? "Matematisk sum. Stroke kan ikke udelukkes, heller ikke ved 0." : "Mathematical total. Stroke cannot be excluded, including at 0."),
+          supportingText: lang === "da" ? "Brug originalt testmateriale og gældende lokal instruks; klinisk anvendelse er ikke bekræftet." : "Use original test materials and current local guidance; clinical applicability is unconfirmed.",
+        };
       }}
       reference={reference}
       lang={lang}

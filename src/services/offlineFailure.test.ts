@@ -11,6 +11,7 @@ jest.mock("firebase/firestore", () => ({
   doc: jest.fn(() => ({})),
   getDoc: (...args: unknown[]) => mockGetDoc(...args),
   getDocs: (...args: unknown[]) => mockGetDocs(...args),
+  getDocsFromServer: (...args: unknown[]) => mockGetDocs(...args),
   query: jest.fn((value) => value),
   where: jest.fn(() => ({})),
 }));
@@ -21,7 +22,7 @@ jest.mock("./visitationRemote", () => ({
 }));
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { NEW_SUPPORT_NUMBERS, SUPPORT_NUMBERS_FALLBACK } from "../data/supportNumbersFallback";
+import { SUPPORT_NUMBERS_FALLBACK } from "../data/supportNumbersFallback";
 import { getReference } from "./referenceService";
 import { getSupportNumbers } from "./supportNumbers";
 import {
@@ -159,107 +160,40 @@ describe("offline and failure behavior", () => {
     });
   });
 
-  describe("support-number fallback chain", () => {
-    const cached = [
-      {
-        id: "cached",
-        nameDa: "Cache",
-        nameEn: "Cache",
-        phone: "+4511111111",
-        active: true,
-      },
-    ];
-
-    test("uses valid remote data first and caches it", async () => {
-      mockGetItem.mockResolvedValue(JSON.stringify(cached));
-      mockGetDocs.mockResolvedValue(
-        supportSnapshot([
-          {
-            id: "remote",
-            data: {
-              nameDa: "Remote",
-              nameEn: "Remote",
-              phone: "+4522222222",
-              active: true,
-            },
-          },
-        ]),
-      );
-
-      await expect(getSupportNumbers()).resolves.toEqual([
-        ...NEW_SUPPORT_NUMBERS,
-        expect.objectContaining({ id: "remote" }),
-      ]);
-      expect(mockSetItem).toHaveBeenCalledTimes(1);
-    });
-
-    test("remote inactive contacts and matching phone numbers override bundled additions", async () => {
-      const disabled = { ...NEW_SUPPORT_NUMBERS[0], active: false };
-      const duplicate = { ...NEW_SUPPORT_NUMBERS[1], id: "remote-trauma", phone: NEW_SUPPORT_NUMBERS[1].phone.slice(3) };
-      mockGetDocs.mockResolvedValue(supportSnapshot([disabled, duplicate].map(({ id, ...data }) => ({ id, data }))));
-      const result = await getSupportNumbers();
-      expect(result.map(item => item.id)).not.toContain(disabled.id);
-      expect(result.map(item => item.id)).not.toContain(NEW_SUPPORT_NUMBERS[1].id);
-      expect(result.map(item => item.id)).toContain(duplicate.id);
-      expect(result).toHaveLength(3);
-    });
-
-    test("uses validated cache when Firestore is unavailable", async () => {
-      mockGetItem.mockResolvedValue(JSON.stringify(cached));
-      mockGetDocs.mockRejectedValue(new Error("offline"));
-
-      await expect(getSupportNumbers()).resolves.toEqual([...NEW_SUPPORT_NUMBERS, ...cached]);
+  describe("support-number containment", () => {
+    const valid = SUPPORT_NUMBERS_FALLBACK.find(item => item.id === "cvi_syd")!;
+    const cached = JSON.stringify([valid]);
+    test("returns an existing source-matched active contact only after a fresh server read", async () => {
+      const { id, ...entry } = valid;
+      mockGetItem.mockResolvedValue(cached);
+      mockGetDocs.mockResolvedValue(supportSnapshot([{ id, data: { ...entry, active: true } }]));
+      await expect(getSupportNumbers()).resolves.toEqual([expect.objectContaining({ id, phone: valid.phone })]);
       expect(mockSetItem).not.toHaveBeenCalled();
     });
-
-    test("rejects a partially malformed remote payload and keeps cache", async () => {
-      mockGetItem.mockResolvedValue(JSON.stringify(cached));
-      mockGetDocs.mockResolvedValue(
-        supportSnapshot([
-          {
-            id: "valid",
-            data: {
-              nameDa: "Valid",
-              nameEn: "Valid",
-              phone: "+4533333333",
-              active: true,
-            },
-          },
-          {
-            id: "invalid",
-            data: { nameDa: "Missing fields", active: true },
-          },
-        ]),
-      );
-
-      await expect(getSupportNumbers()).resolves.toEqual([...NEW_SUPPORT_NUMBERS, ...cached]);
-      expect(mockSetItem).not.toHaveBeenCalled();
-    });
-
     test.each([
-      ["corrupted", "not-json"],
-      ["missing", null],
-    ])("uses bundled numbers when cache is %s and Firestore fails", async (_case, cache) => {
-      mockGetItem.mockResolvedValue(cache);
-      mockGetDocs.mockRejectedValue(new Error("offline"));
-
-      await expect(getSupportNumbers()).resolves.toEqual(
-        SUPPORT_NUMBERS_FALLBACK,
-      );
+      ["unavailable", null],
+      ["empty", []],
+      ["inactive", [{ id: valid.id, data: { ...valid, active: false } }]],
+      ["unknown", [{ id: "unverified", data: { ...valid, active: true } }]],
+      ["changed role", [{ id: valid.id, data: { ...valid, nameDa: "Other", active: true } }]],
+      ["changed number", [{ id: valid.id, data: { ...valid, phone: "+4512345678", active: true } }]],
+    ])("withholds %s rather than falling back to stored or bundled numbers", async (_label, payload) => {
+      mockGetItem.mockResolvedValue(cached);
+      if (payload === null) mockGetDocs.mockRejectedValue(new Error("offline"));
+      else mockGetDocs.mockResolvedValue(supportSnapshot(payload as Array<{id: string; data: unknown}>));
+      await expect(getSupportNumbers()).resolves.toEqual([]);
       expect(mockSetItem).not.toHaveBeenCalled();
     });
   });
-
-  test("preserves validated fallbacks when Firestore explicitly denies access", async () => {
+  test("preserves validated location fallback but refuses historical contacts after access denial", async () => {
     const permissionDenied = Object.assign(new Error("permission denied"), { code: "permission-denied" });
     mockGetDoc.mockRejectedValue(permissionDenied);
     mockGetDocs.mockRejectedValue(permissionDenied);
     await expect(loadVisitationData()).resolves.toBe(LOCAL_VISITATION_DATA);
-    await expect(getSupportNumbers()).resolves.toEqual(SUPPORT_NUMBERS_FALLBACK);
+    await expect(getSupportNumbers()).resolves.toEqual([]);
     await expect(getReference("news2")).resolves.toBeNull();
     const numbers = await getHospitalPhoneNumbersByCode("BBH");
-    expect(numbers.length).toBeGreaterThan(1);
-    expect(numbers.every(item => item.source === "bundled")).toBe(true);
+    expect(numbers).toEqual([]);
     expect(mockSetItem).not.toHaveBeenCalled();
   });
 
@@ -269,18 +203,9 @@ describe("offline and failure behavior", () => {
     await expect(getReference("news2")).resolves.toBeNull();
   });
 
-  test("uses complete bundled hospital numbers when Firestore is unavailable", async () => {
+  test("withholds bundled hospital numbers when Firestore is unavailable", async () => {
     mockGetDocs.mockRejectedValue(new Error("offline"));
-
-    const numbers = await getHospitalPhoneNumbersByCode("BBH");
-
-    expect(numbers.length).toBeGreaterThan(1);
-    expect(numbers.every((item) => item.source === "bundled")).toBe(true);
-    expect(numbers).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ specialtyKey: "main" }),
-        expect.objectContaining({ specialtyKey: "kardiologi" }),
-      ]),
-    );
+    await expect(getHospitalPhoneNumbersByCode("BBH")).resolves.toEqual([]);
   });
+
 });

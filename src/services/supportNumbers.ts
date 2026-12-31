@@ -1,75 +1,25 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocsFromServer } from "firebase/firestore";
 import { db } from "../lib/firebase";
-import { NEW_SUPPORT_NUMBERS, SUPPORT_NUMBERS_FALLBACK } from "../data/supportNumbersFallback";
-import {
-  parseSupportNumbersPayload,
-  prepareSupportNumbers,
-  resolveSupportNumbersUpdate,
-  type SupportNumber,
-} from "./supportNumbersSchema";
+import { SUPPORT_NUMBERS_FALLBACK } from "../data/supportNumbersFallback";
+import { parseSupportNumbersPayload, prepareSupportNumbers, type SupportNumber } from "./supportNumbersSchema";
+import { readDirectory, verifyActiveContact } from "./operationalContacts";
 
 export type { SupportNumber } from "./supportNumbersSchema";
 
-const CACHE_KEY = "ambuassist_support_numbers_v1";
-
-const BUNDLED_SUPPORT_NUMBERS: SupportNumber[] = SUPPORT_NUMBERS_FALLBACK;
-
-// Ship only these new contacts until the backend seed is applied. Explicit remote
-// records (including inactive ones) take precedence; do not duplicate phone numbers.
-function withNewContacts(numbers: SupportNumber[]): SupportNumber[] {
-  const canonicalPhone = (phone: string) => phone.replace(/\D/g, "").replace(/^45(?=\d{8}$)/, "");
-  const ids = new Set(numbers.map(item => item.id));
-  const phones = new Set(numbers.map(item => canonicalPhone(item.phone)));
-  return [...numbers, ...NEW_SUPPORT_NUMBERS.filter(item => !ids.has(item.id) && !phones.has(canonicalPhone(item.phone)))];
-}
-
-function safeParseCached(value: string | null): SupportNumber[] | null {
-  if (!value) return null;
-
-  try {
-    return parseSupportNumbersPayload(JSON.parse(value));
-  } catch {
-    return null;
-  }
-}
-
 export async function getSupportNumbers(): Promise<SupportNumber[]> {
-  let cached: SupportNumber[] | null = null;
-
   try {
-    cached = safeParseCached(await AsyncStorage.getItem(CACHE_KEY));
-  } catch (error) {
-    console.log("Could not load cached support numbers:", error);
-  }
-
-  try {
-    const snapshot = await getDocs(collection(db, "support_numbers"));
-    const remotePayload = snapshot.docs.map((supportDoc) => ({
-      id: supportDoc.id,
-      ...supportDoc.data(),
-    }));
-    const validatedRemote = parseSupportNumbersPayload(remotePayload);
-    const update = resolveSupportNumbersUpdate(
-      validatedRemote ? withNewContacts(validatedRemote) : remotePayload,
-      cached ? withNewContacts(cached) : null,
-      BUNDLED_SUPPORT_NUMBERS,
-    );
-
-    if (!update.dataToCache) {
-      console.log("Could not use backend support numbers: validation failed");
-      return update.data;
-    }
-
-    try {
-      await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(update.dataToCache));
-    } catch (error) {
-      console.log("Could not cache support numbers:", error);
-    }
-
-    return update.data;
-  } catch (error) {
-    console.log("Could not load backend support numbers:", error);
-    return prepareSupportNumbers(cached ? withNewContacts(cached) : BUNDLED_SUPPORT_NUMBERS);
+    const snapshot = await readDirectory(getDocsFromServer(collection(db, "support_numbers")));
+    const rows = snapshot.docs.flatMap(row => {
+      const raw = row.data();
+      const entry = SUPPORT_NUMBERS_FALLBACK.find(item => item.id === row.id);
+      if (!entry || raw.nameDa !== entry.nameDa || raw.nameEn !== entry.nameEn ||
+          (raw.id !== undefined && raw.id !== row.id)) return [];
+      const active = verifyActiveContact(row.id, "support:" + row.id, raw);
+      return active && active.phone === entry.phone
+        ? [{ ...entry, ...active }] : [];
+    });
+    return prepareSupportNumbers(parseSupportNumbersPayload(rows) ?? []);
+  } catch {
+    return [];
   }
 }

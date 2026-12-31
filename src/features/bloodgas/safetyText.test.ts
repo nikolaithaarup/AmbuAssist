@@ -19,7 +19,13 @@ describe("VGAS safety wording", () => {
   });
 
   test("states that CRP cannot determine treatment need", () => {
-    expect(infection).toContain("CRP alene afgør ikke infektionstype eller behandling");
+    expect(infection).toContain('export { default } from "./patterns"');
+    const workspace = readFileSync(join(__dirname, "../../../app/tools/assessment-tools/bloodgas/patterns.tsx"), "utf8");
+    expect(workspace).toContain("CRP alene afgør ikke infektionstype eller behandling");
+    expect(workspace).toContain("vgas-interpretation-containment");
+    expect(workspace).not.toContain("findInfectionPatterns");
+    expect(workspace).not.toContain("interpretAcidBase");
+    expect(workspace).not.toContain("findBloodGasPatterns");
   });
 
   test("keeps the VGAS home compact and removes duplicate development/status panels", () => {

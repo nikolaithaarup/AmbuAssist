@@ -127,6 +127,13 @@ describe("offline and failure behavior", () => {
       expect(rows.map(item=>item.id)).not.toContain(id);
       expect(mockSetItem).toHaveBeenCalledWith(expect.any(String),expect.stringContaining('"active":false'));
     });
+    test("cached seeded tombstone remains suppressed after a later remote removal", async () => {
+      const disabled = {...NEW_SUPPORT_NUMBERS[0],active:false};
+      mockGetItem.mockResolvedValue(JSON.stringify([disabled]));
+      mockGetDocs.mockResolvedValue(supportSnapshot([]));
+      const rows = await getSupportNumbers();
+      expect(rows.map(item=>item.id)).not.toContain(disabled.id);
+    });
     test("uses validated cache when Firestore is unavailable", async () => {
       const cached = cachedVisitation();
       mockGetItem.mockResolvedValue(JSON.stringify(cached));
@@ -217,6 +224,13 @@ describe("offline and failure behavior", () => {
       const rows = await getSupportNumbers();
       expect(rows.map(item=>item.id)).not.toContain(id);
       expect(mockSetItem).toHaveBeenCalledWith(expect.any(String),expect.stringContaining('"active":false'));
+    });
+    test("cached seeded tombstone remains suppressed after a later remote removal", async () => {
+      const disabled = {...NEW_SUPPORT_NUMBERS[0],active:false};
+      mockGetItem.mockResolvedValue(JSON.stringify([disabled]));
+      mockGetDocs.mockResolvedValue(supportSnapshot([]));
+      const rows = await getSupportNumbers();
+      expect(rows.map(item=>item.id)).not.toContain(disabled.id);
     });
     test("uses validated cache when Firestore is unavailable", async () => {
       mockGetItem.mockResolvedValue(JSON.stringify(cached));

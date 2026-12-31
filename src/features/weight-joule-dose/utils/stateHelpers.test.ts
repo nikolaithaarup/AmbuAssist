@@ -1,4 +1,4 @@
-import { nextUnit, tOr, newMed, changeDoseUnit, changeConcentrationUnit } from "./stateHelpers";
+import { nextUnit, nextMassUnit, tOr, newMed, changeDoseUnit, changeConcentrationUnit } from "./stateHelpers";
 
 describe("weight/joule/dose state helpers", () => {
   test.each([
@@ -27,3 +27,5 @@ test("unit changes preserve dose and maximum mass, and separately preserve conce
   expect(changeConcentrationUnit(grams,"ug").concentration).toBeCloseTo(2000);
   expect(changeDoseUnit(grams,"IE")).toMatchObject({dosePerKg:0,doseUnit:"IE",maxDose:undefined,concentration:undefined,concUnit:"IE"});
 });
+
+test("mass-only cycle cannot clear values by passing through IE",()=>{ expect(nextMassUnit("g")).toBe("ug"); expect(nextMassUnit("IE")).toBe("IE"); });

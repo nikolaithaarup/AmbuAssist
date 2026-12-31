@@ -9,6 +9,10 @@ export function nextUnit(unit: DoseUnit): DoseUnit {
   return UNITS[(index + 1) % UNITS.length];
 }
 
+export function nextMassUnit(unit: DoseUnit): DoseUnit {
+  return unit === "IE" ? "IE" : unit === "g" ? "ug" : nextUnit(unit);
+}
+
 export function tOr(t: Translate, key: string, fallback: string): string {
   const value = t(key);
   return value === key ? fallback : value;

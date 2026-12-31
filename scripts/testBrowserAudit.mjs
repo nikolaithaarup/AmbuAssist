@@ -411,6 +411,15 @@ async function run() {
         await page.getByRole("button",{name:"Gem indstillinger",exact:true}).click();
         await page.getByTestId("wjd-compact-doses").getByText("0,0015 g",{exact:true}).waitFor();
         await page.getByTestId("wjd-compact-doses").getByText(/0,06 mL/).first().waitFor();
+        await page.getByRole("button",{name:"Indstillinger",exact:true}).filter({hasText:"⚙"}).click();
+        await page.getByTestId("wjd-med-expand-ketamine").click();
+        await page.getByTestId("wjd-med-quantity-kind-ketamine").click();
+        await page.waitForFunction(()=>document.querySelector('[data-testid="wjd-med-dose-ketamine"]')?.value==="0");
+        await page.getByRole("button",{name:"Gem indstillinger",exact:true}).click();
+        await page.getByText(/Ret ugyldige medicinværdier/).waitFor();
+        await page.getByRole("button",{name:"Luk",exact:true}).filter({hasText:"✕"}).click();
+        await page.getByTestId("wjd-compact-doses").getByText("0,0015 g",{exact:true}).waitFor();
+
 
                 // Burn estimation: partial region labels and live horizontal wheel in real RN Web.
         await page.goto(origin + "/tools/brandsaar");

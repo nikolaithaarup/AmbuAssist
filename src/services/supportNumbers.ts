@@ -43,8 +43,9 @@ export async function getSupportNumbers(onSource?: (source: "remote" | "offline"
     console.log("Could not load cached support numbers:", error);
   }
 
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const snapshot = await getDocs(collection(db, "support_numbers"));
+    const snapshot = await Promise.race([getDocs(collection(db, "support_numbers")), new Promise<never>((_,reject) => {timer = setTimeout(()=>reject(new Error("SUPPORT_TIMEOUT")),5000);})]);
     if (snapshot.metadata?.fromCache) throw new Error("SUPPORT_OFFLINE");
     const remotePayload = snapshot.docs.map((supportDoc) => {
       const raw = supportDoc.data();
@@ -58,8 +59,11 @@ export async function getSupportNumbers(onSource?: (source: "remote" | "offline"
       return { ...raw, id: supportDoc.id };
     });
     const validatedRemote = parseSupportNumbersPayload(remotePayload);
+    // Previously known inactive records continue to suppress seeded fallbacks
+    // if later deleted entirely. A new explicit remote record can reactivate it.
+    const knownInactive = cached?.filter(row => row.active === false && !remotePayload.some(item => item.id === row.id)) ?? [];
     const update = resolveSupportNumbersUpdate(
-      validatedRemote ? withNewContacts(validatedRemote) : remotePayload,
+      validatedRemote ? withNewContacts([...validatedRemote, ...knownInactive]) : remotePayload,
       cached ? withNewContacts(cached) : null,
       BUNDLED_SUPPORT_NUMBERS,
     );
@@ -82,5 +86,5 @@ export async function getSupportNumbers(onSource?: (source: "remote" | "offline"
     onSource?.("offline");
     console.log("Could not load backend support numbers:", error);
     return prepareSupportNumbers(cached ? withNewContacts(cached) : BUNDLED_SUPPORT_NUMBERS);
-  }
+  } finally { if (timer !== undefined) clearTimeout(timer); }
 }

@@ -23,6 +23,78 @@ const BURNS_SOURCE_URL = "https://drive.google.com/file/d/1d15X3jYTSIpkYOSs-muhu
 type Lang = "da" | "en";
 type Panel = "fluid" | "criteria" | "care" | "reset" | "age" | null;
 const fmt = (n: number, lang: Lang) => n.toLocaleString(lang === "da" ? "da-DK" : "en-GB", { maximumFractionDigits: 2 });
+function Choice({ label, selected, onPress, testID }: { label: string; selected?: boolean; onPress: () => void; testID?: string }) {
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: !!selected }} onPress={onPress}
+    style={({ pressed }) => [styles.choice, selected && styles.active, pressed && styles.pressed]}>
+    <Text style={[styles.choiceText, selected && styles.activeText]}>{label}</Text>
+  </Pressable>;
+}
+
+type BurnMode = "map" | "list" | "manual";
+
+function ModeIcon({ mode, selected, lang, onPress }: { mode: BurnMode; selected: boolean; lang: Lang; onPress: () => void }) {
+  const color = selected ? theme.colors.accentMuted : theme.colors.text;
+  const labels = lang === "da" ? { map: "Kropskort", list: "Liste", manual: "Manuel" } : { map: "Body map", list: "List", manual: "Manual" };
+  return <Pressable testID={"burn-mode-" + mode} accessibilityRole="button" accessibilityLabel={labels[mode]} accessibilityState={{ selected }} onPress={onPress}
+    style={({ pressed }) => [styles.modeButton, selected && styles.active, pressed && styles.pressed]}>
+    <View pointerEvents="none" style={{ width: 23, height: 28, justifyContent: "center", alignItems: "center" }}>
+      {mode === "map" ? <Image accessible={false} source={{ uri: BODY_ART.adult.uri }} resizeMode="contain" style={{ width: 20, height: 28, opacity: selected ? 1 : 0.75 }}/>
+        : mode === "list" ? <View style={{ gap: 4 }}>
+          {[0,1,2].map(n => <View key={n} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: color }}/>
+            <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: color }}/>
+          </View>)}
+        </View> : <View style={{ width: 21, height: 24, borderRadius: 4, borderWidth: 1.5, borderColor: color, alignItems: "center", justifyContent: "center", gap: 2 }}>
+          <View style={{ width: 13, height: 4, borderRadius: 1, backgroundColor: color }}/>
+          {[0,1,2].map(n => <View key={n} style={{ flexDirection: "row", gap: 2 }}>
+            {[0,1,2].map(k => <View key={k} style={{ width: 3, height: 3, borderRadius: 0.5, backgroundColor: color }}/>)}
+          </View>)}
+        </View>}
+    </View>
+  </Pressable>;
+}
+
+function ActionRow({ title, detail, onPress, warning = false, testID }: { title: string; detail?: string; onPress: () => void; warning?: boolean; testID?: string }) {
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={detail ? title + ", " + detail : title} onPress={onPress}
+    style={({ pressed }) => [styles.actionRow, warning && { borderColor: theme.colors.warn }, pressed && styles.pressed]}>
+    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <Text style={[styles.actionTitle, warning && { color: theme.colors.warn }]}>{title}</Text>
+      {!!detail && <Subtle style={{ fontSize: 12, lineHeight: 16 }}>{detail}</Subtle>}
+    </View>
+    <Text style={{ color: theme.colors.accentMuted, fontSize: 23 }}>›</Text>
+  </Pressable>;
+}
+
+function Sheet({ title, close, children, lang }: { title: string; close: () => void; children: ReactNode; lang: Lang }) {
+  return <Modal transparent animationType="fade" visible onRequestClose={close}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.overlay}>
+      <Pressable accessibilityRole="button" accessibilityLabel={lang === "da" ? "Luk" : "Close"} onPress={close} style={StyleSheet.absoluteFill} />
+      <View accessibilityViewIsModal style={styles.sheet}>
+        <View style={styles.handle}/>
+        <View style={styles.sheetHeader}>
+          <Title style={{ flex: 1, fontSize: 21, lineHeight: 27 }}>{title}</Title>
+          <Pressable accessibilityRole="button" accessibilityLabel={lang === "da" ? "Luk" : "Close"} onPress={close} style={styles.close}><Text style={styles.actionTitle}>×</Text></Pressable>
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 12, paddingBottom: 8 }}>
+          {children}
+        </ScrollView>
+      </View>
+    </KeyboardAvoidingView>
+  </Modal>;
+}
+
+type MapRegion = { id: string; x: number; y: number; w: number; h: number; lx: number; ly: number };
+// Coordinates correspond to the cropped artwork, in its original 144-pixel coordinate space.
+// Left/right is the patient's side, not the viewer's. Each hit target is disjoint.
+const ADULT_REGIONS: MapRegion[] = [
+  { id: "head", x: 45, y: 0, w: 54, h: 56, lx: 72, ly: 29 },
+  { id: "rightArm", x: 0, y: 56, w: 43, h: 143, lx: 20, ly: 153 },
+  { id: "leftArm", x: 101, y: 56, w: 43, h: 143, lx: 124, ly: 153 },
+  { id: "torso", x: 43, y: 56, w: 58, h: 124, lx: 72, ly: 127 },
+  { id: "rightLeg", x: 0, y: 199, w: 72, h: 136, lx: 35, ly: 243 },
+  { id: "leftLeg", x: 72, y: 199, w: 72, h: 136, lx: 109, ly: 243 },
+  { id: "perineum", x: 43, y: 180, w: 58, h: 19, lx: 72, ly: 189 },
+];
 const CHILD_REGIONS: MapRegion[] = [
   { id: "head", x: 43, y: 0, w: 58, h: 72, lx: 72, ly: 37 },
   { id: "rightArm", x: 0, y: 72, w: 43, h: 99, lx: 20, ly: 146 },

@@ -103,6 +103,7 @@ export default function PatternsPage() {
               </View>)}
             </View>
             {bounds.length>0&&<Subtle>{tr("Grænseværdier – ikke eksakte tal: ","Measurement limits – not exact readings: ")}{bounds.map(k=>k+": "+form[k]+" "+VGAS_FIELDS[k].unit).join(" · ")}</Subtle>}
+            {form.crp.trim() && <Subtle>{tr("CRP alene afgør ikke infektionstype eller behandling.","CRP alone does not determine infection type or treatment.")}</Subtle>}
             {(nitrite || leukocytes) && <Subtle>{tr("Markerede urinstix-observationer: ","Marked dipstick observations: ")}{[nitrite?t("bg_label_nitrite"):null,leukocytes?t("bg_label_leukocytes"):null].filter(Boolean).join(" · ")}</Subtle>}
           </View> : null}
         </ResponsiveColumn>}

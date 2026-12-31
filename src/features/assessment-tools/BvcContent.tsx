@@ -1,5 +1,6 @@
 import type { Key } from "../../i18n/strings";
 import { useT } from "../../i18n/useT";
+import { sumAssessmentAnswers } from "../../domain/assessments/simpleScores";
 import type { ReferenceDoc } from "../../services/referenceService";
 
 import {
@@ -23,13 +24,14 @@ const definitions: readonly { id: string; labelKey: Key; da: string; en: string 
 
 export default function BvcContent({ lang, reference }: { lang: "en" | "da"; reference: ReferenceDoc | null }) {
   const { t } = useT();
-  const items: FixedChoiceItem<number>[] = definitions.map((item) => ({
+  const items: FixedChoiceItem<number | "incomplete">[] = definitions.map((item) => ({
     id: item.id,
     title: t(item.labelKey),
     subtitle: item[lang],
     choices: [
       { value: 0, label: t("no"), badge: "0" },
       { value: 1, label: t("yes"), badge: "1" },
+      { value: "incomplete", label: lang === "da" ? "Ikke vurderet" : "Not assessed" },
     ],
   }));
   const sourceReference: ReferenceDoc = {
@@ -57,8 +59,11 @@ export default function BvcContent({ lang, reference }: { lang: "en" | "da"; ref
       title={t("bvc_title")}
       intro={lang === "da" ? `Brøset Violence Checklist: Korttidsvurdering (næste døgn). ${baseline.da}` : `Brøset Violence Checklist: Short-term assessment (next 24 hours). ${baseline.en}`}
       items={items}
-      evaluate={() => {
-        return { score: lang === "da" ? "Resultat tilbageholdt" : "Result withheld", interpretation: lang === "da" ? "Klinisk anvendelse og fortolkning afventer verifikation. Brug gældende godkendt instruks." : "Clinical applicability and interpretation await verification. Follow current approved instructions." };
+      evaluate={(answers) => {
+        const ids = definitions.map(item => item.id);
+        const complete = ids.every(id => answers[id] === 0 || answers[id] === 1);
+        const total = complete ? sumAssessmentAnswers(ids, answers as Record<string, number>) : null;
+        return { score: total === null ? (lang === "da" ? "Ingen totalscore" : "No total") : `${t("bvc_scoreLabel")} ${total} / 6`, interpretation: lang === "da" ? "Kun matematisk sum. Klinisk fortolkning er tilbageholdt; ingen score garanterer sikkerhed. Brug gældende godkendt instruks." : "Arithmetic only. Clinical interpretation is withheld; no score guarantees safety. Follow current approved instructions." };
       }}
       reference={sourceReference}
       lang={lang}

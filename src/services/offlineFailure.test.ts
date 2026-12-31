@@ -203,18 +203,9 @@ describe("offline and failure behavior", () => {
     await expect(getReference("news2")).resolves.toBeNull();
   });
 
-  test("uses complete bundled hospital numbers when Firestore is unavailable", async () => {
+  test("withholds bundled hospital numbers when Firestore is unavailable", async () => {
     mockGetDocs.mockRejectedValue(new Error("offline"));
-
-    const numbers = await getHospitalPhoneNumbersByCode("BBH");
-
-    expect(numbers.length).toBeGreaterThan(1);
-    expect(numbers.every((item) => item.source === "bundled")).toBe(true);
-    expect(numbers).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ specialtyKey: "main" }),
-        expect.objectContaining({ specialtyKey: "kardiologi" }),
-      ]),
-    );
+    await expect(getHospitalPhoneNumbersByCode("BBH")).resolves.toEqual([]);
   });
+
 });

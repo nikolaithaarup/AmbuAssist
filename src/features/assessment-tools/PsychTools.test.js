@@ -49,6 +49,7 @@ describe("psychiatric assessment tools", () => {
     }
     const result = visibleText(renderer.root);
     expect(result).toContain(`BVC: ${present} / 6`);
-    expect(result).toContain(risk);
+    expect(result).not.toContain(risk);
+    expect(result).toContain("Klinisk fortolkning er tilbageholdt");
   });
 });

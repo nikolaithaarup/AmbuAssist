@@ -60,3 +60,18 @@ export function calculateBurnFluids(
     laterHourRate,
   };
 }
+
+// RH pocket card p.2 (marked 2024). Only the nominal adult 24-hour
+// arithmetic is in scope. Never expose a schedule, a catch-up rate,
+// paediatric requirements or a judgement that fluid is unnecessary.
+export function adultBurnEstimateMl(
+  ageGroup: BurnAgeGroup,
+  weightKg: number | null,
+  tbsa: number | null,
+): number | null {
+  if (
+    ageGroup !== "adult" || weightKg === null || tbsa === null ||
+    !isBurnFluidRelevant(ageGroup, tbsa)
+  ) return null;
+  return calculateBurnFluids(weightKg, tbsa)?.modifiedParklandTotal ?? null;
+}

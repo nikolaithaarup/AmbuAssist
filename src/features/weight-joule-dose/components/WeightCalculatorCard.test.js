@@ -45,9 +45,11 @@ describe("weight calculator age/weight selection precedence", () => {
     expect(match).toBeDefined();
     return match;
   }
-  test("selecting an age clears measured weight and reactivates (age x 2) + 8", () => {
+  test("an age correction preserves measured weight until explicitly cleared", () => {
     expect(result.current.weightKg).toBe(19);
     act(() => target("mock-ruler-choose-age", "onPress").props.onPress());
+    expect(result.current).toMatchObject({ age: "4", weight: "19", weightKg: 19, estimated: false });
+    act(() => target("wjd-input-weight", "onChangeText").props.onChangeText(""));
     expect(result.current).toMatchObject({ age: "4", weight: "", estKg: 16, weightKg: 16 });
   });
   test("the weight ruler explicitly overrides the age-derived weight", () => {
@@ -55,9 +57,9 @@ describe("weight calculator age/weight selection precedence", () => {
     act(() => target("mock-ruler-choose-weight", "onPress").props.onPress());
     expect(result.current).toMatchObject({ age: "4", weight: "23", estKg: 16, weightKg: 23 });
   });
-  test("typing an age clears a stale weight override; typing a precise weight still works", () => {
+  test("typing an age preserves the measurement and typing a precise weight still works", () => {
     act(() => target("wjd-input-age", "onChangeText").props.onChangeText("5"));
-    expect(result.current).toMatchObject({ age: "5", weight: "", estKg: 18, weightKg: 18 });
+    expect(result.current).toMatchObject({ age: "5", weight: "19", estKg: 18, weightKg: 19 });
     act(() => target("wjd-input-weight", "onChangeText").props.onChangeText("18,5"));
     expect(result.current).toMatchObject({ age: "5", weight: "18,5", estKg: 18, weightKg: 18.5 });
   });

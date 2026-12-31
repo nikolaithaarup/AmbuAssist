@@ -33,7 +33,7 @@ function MedicationRow({ med, lang, t, weightKg }: {
           <Text style={detail}>{fmtSmartDose(med.dosePerKg)} {label}/kg · {limit} · {strength}</Text>
           <Text style={caution}>
             {med.id === "adrenaline_iv"
-              ? (da ? "Kun hjertestop før pubertet, IV. Kontrollér kompetence og AMK-lægens ordination." : "Only prepubertal cardiac arrest, IV. Verify scope and AMK physician order.")
+              ? (da ? "Kun hjertestop før pubertet, IV. Kun paramediciner eller anæstesisygeplejerske efter konference og ordination fra AMK-læge." : "Only prepubertal cardiac arrest, IV. Paramedics or nurse anaesthetists only, after AMK physician consultation and order.")
               : (da ? "Egen opsætning. Ingen klinisk validering." : "Custom settings. No clinical validation.")}
           </Text>
           <Pressable

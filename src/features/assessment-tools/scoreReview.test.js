@@ -7,6 +7,7 @@ import ApgarContent from "./ApgarContent";
 import FlaccContent from "./FlaccContent";
 import BvcContent from "./BvcContent";
 import PressContent from "./PressContent";
+import NihssContent from "./NihssContent";
 import WellsDvt from "../../../app/tools/assessment-tools/wells-dvt";
 import SpinalTraumaFlow from "../../../app/tools/assessment-tools/spinal-trauma";
 
@@ -92,6 +93,19 @@ test("positive PreSS part 1 carries arm drift into part 2 without a second arm q
   expect(result().interpretation).toContain("mulig storkarsokklusion");
 });
 
+test("PreSS includes head deviation and the full set of other findings in both languages", async () => {
+  expect(en.press_p1_other_title).toMatch(/Leg weakness.*visual field/);
+  expect(en.press_p2_gaze_title).toMatch(/Head or eye deviation/);
+  await render(PressContent);
+  [0, 1, 0].forEach(choose);
+  expect(current().title).toMatch(/Kraftnedsættelse i ben.*synsfeltsudfald/);
+  choose(0);
+  choose(0);
+  expect(current().title).toMatch(/Hoveddeviation.*blikdeviation/);
+  choose(1);
+  expect(result().score).toContain("del 2: 2");
+});
+
 test("NICE NG158 DVT item uses 12 weeks, ≥3 cm and a two-level result only", async () => {
   await render(WellsDvt);
   choose(true); choose(false);
@@ -111,4 +125,17 @@ test("adult spinal flow requires eligible scope and withholds an uncertain negat
   act(() => result().onRestart());
   choose("yes"); choose("no"); choose("no"); choose("unavailable");
   expect(result().score).toBe("Ingen anbefaling");
+});
+
+test("NIHSS flags contradictory items without displaying their raw sum", async () => {
+  expect(en.nihss_11_opt_severe).toContain("Profound hemi-inattention or");
+  expect(da.nihss_11_opt_severe).toContain("halvsidig uopmærksomhed eller");
+  await render(NihssContent);
+  [3, 2, 2, 2, 3, 3, 4, 4, 4, 4, 2, 2, 3, 2, 2].forEach(choose);
+  expect(result().score).toBe("Ingen totalscore");
+  expect(result().interpretation).toContain("5L, 5R, 6L, 6R, 7");
+  act(() => result().onRestart());
+  [0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 0].forEach(choose);
+  expect(result().score).toBe("Ingen totalscore");
+  expect(result().interpretation).toContain("1c, 9");
 });

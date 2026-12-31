@@ -18,7 +18,7 @@ function Harness({ reading }) {
     language="da"
     ageYears={age}
     weightKg={weight}
-    onAgeChange={(value) => { setAge(value); setWeight(""); }}
+    onAgeChange={setAge}
     onWeightChange={setWeight}
   />;
 }
@@ -50,14 +50,14 @@ describe("age and weight wheels auto-select the landed tick", () => {
   }
   function elapsed(ms = 200) { act(() => { jest.advanceTimersByTime(ms); }); }
 
-  test("age wheel automatically selects its final stop and recalculates age-estimated weight", () => {
+  test("age wheel recalculates the estimate without discarding the measured weight", () => {
     selectTab("age");
     scroll("age", 15); // 4 years
     elapsed(90);
     scroll("age", 16); // 5 years; must win after motion settles
     expect(reading.current).toMatchObject({ age: "3", weight: "19", weightKg: 19 });
     elapsed(200);
-    expect(reading.current).toMatchObject({ age: "5", weight: "", estKg: 18, weightKg: 18 });
+    expect(reading.current).toMatchObject({ age: "5", weight: "19", estKg: 18, weightKg: 19 });
   });
 
   test("weight wheel automatically selects whole kilograms without another press", () => {
@@ -73,7 +73,7 @@ describe("age and weight wheels auto-select the landed tick", () => {
     scroll("age", 14);
     act(() => handler("wjd-ruler-track-age", "onScrollEndDrag")(event(17 * tick))); // 6 years
     elapsed();
-    expect(reading.current).toMatchObject({ age: "6", weight: "", estKg: 20, weightKg: 20 });
+    expect(reading.current).toMatchObject({ age: "6", weight: "19", estKg: 20, weightKg: 19 });
   });
 
   test("native momentum end commits immediately and does not need a tap", () => {

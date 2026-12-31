@@ -71,3 +71,18 @@ describe("BIPM decimal prefixes, synthetic arithmetic only", () => {
     expect(calculateMedicationDose({ ...converted, weightKg: 10 })).toMatchObject({ finalDoseDisplay: 100, ml: NaN });
   });
 });
+
+test("all nine dose and strength prefix pairs agree before, at and above a synthetic cap", () => {
+  // 0.125 mg/kg, 2.5 mg maximum and 5 mg/mL. Express each quantity independently.
+  for (const [doseUnit, dosePerKg, maxDose] of [
+    ["ug", 125, 2500], ["mg", 0.125, 2.5], ["g", 0.000125, 0.0025],
+  ] as const) {
+    for (const [concUnit, concentration] of [["ug", 5000], ["mg", 5], ["g", 0.005]] as const) {
+      for (const [weightKg, ml, capped] of [[12.5, 0.3125, false], [20, 0.5, false], [20.1, 0.5, true]] as const) {
+        const result = calculateMedicationDose({ weightKg, doseUnit, dosePerKg, maxDose, concUnit, concentration });
+        expect(result.ml).toBeCloseTo(ml, 12);
+        expect(result.capped).toBe(capped);
+      }
+    }
+  }
+});

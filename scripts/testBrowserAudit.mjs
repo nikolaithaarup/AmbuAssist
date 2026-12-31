@@ -453,6 +453,15 @@ async function run() {
         await page.getByTestId("burn-region-done").click();
         await page.waitForFunction(()=>document.querySelector('[data-testid="burn-total"]')?.textContent?.trim()==="18%");
         await page.getByTestId("burn-fluids").click();
+        await page.getByTestId("burn-threshold-hold").waitFor({ state: "visible" });
+        await page.getByTestId("burn-weight").fill("80");
+        assert.equal(await page.getByTestId("burn-fluid-total").count(), 0);
+
+        // RH pocket card p. 2 example. The nominal adult estimate starts at 20%.
+        await page.goto(origin + "/tools/brandsaar");
+        await page.getByTestId("burn-mode-manual").click();
+        await page.getByTestId("burn-manual").fill("20");
+        await page.getByTestId("burn-fluids").click();
         const weightInput=page.getByTestId("burn-weight");
         await weightInput.waitFor({state:"visible"});
         assert.equal(await weightInput.inputValue(),"");
@@ -462,10 +471,10 @@ async function run() {
         await page.waitForFunction(()=>Math.abs(document.querySelector('[data-testid="wjd-ruler-track-weight"]')?.scrollLeft-69*36)<2);
         await wheel.evaluate(el=>{el.scrollLeft=79*36;});
         await page.waitForFunction(()=>document.querySelector('[data-testid="burn-weight"]')?.value==="80");
-        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-fluid-total"]')?.textContent?.replace(/[^0-9]/g,"")==="4320");
+        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-fluid-total"]')?.textContent?.replace(/[^0-9]/g,"")==="4800");
         await wheel.evaluate(el=>{el.scrollLeft=89*36;});
         await page.waitForFunction(()=>document.querySelector('[data-testid="burn-weight"]')?.value==="90");
-        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-fluid-total"]')?.textContent?.replace(/[^0-9]/g,"")==="4860");
+        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-fluid-total"]')?.textContent?.replace(/[^0-9]/g,"")==="5400");
 
         // A fresh child assessment displays only the child artwork.
         await page.goto(origin + "/tools/brandsaar");
@@ -481,6 +490,11 @@ async function run() {
         await page.getByTestId("burn-front-0").click();
         await page.getByTestId("burn-region-done").click();
         await page.waitForFunction(()=>document.querySelector('[data-testid="burn-total"]')?.textContent?.trim()==="9%");
+
+        await page.getByTestId("burn-fluids").click();
+        await page.getByTestId("burn-weight").fill("25");
+        await page.getByTestId("burn-child-hold").waitFor({ state: "visible" });
+        assert.equal(await page.getByTestId("burn-fluid-total").count(), 0);
 
         await page.goto(origin + "/tools/assessment-tools/bloodgas");
         await page.getByRole("button",{name:"Jeg forstår",exact:true}).click({timeout:30000});

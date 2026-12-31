@@ -16,6 +16,7 @@ import {
   AGE_RULER_MONTHS,
   WEIGHT_RULER_KG,
   ageRulerLabel,
+  canEstimateWeightFromAge,
   formatAgeRulerInput,
   formatWeightRulerInput,
   nearestRulerIndex,
@@ -54,7 +55,7 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
   const parsedWeight = toNum(weightKg);
   // When no measured weight is present, position the weight ruler at the AGE estimate.
   // Merely opening the weight tab never converts that estimate into a measured override.
-  const estimatedWeight = Number.isFinite(parsedAge) && parsedAge >= 1 && parsedAge <= 12
+  const estimatedWeight = canEstimateWeightFromAge(parsedAge)
     ? parsedAge * 2 + 8 : NaN;
   const effectiveWeight = weightKg === "" ? estimatedWeight : parsedWeight > 0 ? parsedWeight : NaN;
   const target = mode === "age" ? parsedAge * 12 : effectiveWeight;
@@ -91,8 +92,7 @@ export function AgeWeightRuler({ language, ageYears, weightKg, onAgeChange, onWe
 
   const choose = (index: number) => {
     const safe = Math.min(options.length - 1, Math.max(0, index));
-    // Re-selecting an age must still clear a previous measured-weight override.
-    if (safe === selectedIndex.current && hasSelection && (mode === "weight" || !weightKg.trim())) return;
+    if (safe === selectedIndex.current && hasSelection && target === options[safe]) return;
     selectedIndex.current = safe;
     if (mode === "age") onAgeChange(formatAgeRulerInput(options[safe], language));
     else onWeightChange(formatWeightRulerInput(options[safe]));

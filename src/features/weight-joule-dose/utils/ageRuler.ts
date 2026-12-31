@@ -18,9 +18,9 @@ export function parseAgeYears(input: string): number {
   return toNum(value);
 }
 
-/** Only offer the local (age × 2) + 8 estimate for children aged 1–12 years. */
+/** DRG 2025 paediatric card. Do not extrapolate to later ruler ticks. */
 export function canEstimateWeightFromAge(ageYears: number): boolean {
-  return Number.isFinite(ageYears) && ageYears >= 1 && ageYears <= 12;
+  return Number.isFinite(ageYears) && ageYears >= 1 && ageYears <= 10;
 }
 
 export function nearestRulerIndex(values: readonly number[], target: number, fallback = 0): number {

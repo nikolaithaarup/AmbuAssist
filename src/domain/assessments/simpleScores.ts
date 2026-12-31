@@ -24,7 +24,8 @@ export function classifyBvc(score: number): "low" | "moderate" | "high" | null {
   return score === 0 ? "low" : score <= 2 ? "moderate" : "high";
 }
 
-export function classifyNihss(score: number): "none" | "minor" | "moderate" | "moderate-severe" | "severe" {
+export function classifyNihss(score: number): "none" | "minor" | "moderate" | "moderate-severe" | "severe" | null {
+  if (!Number.isInteger(score) || score < 0 || score > 42) return null;
   return score === 0 ? "none" : score <= 4 ? "minor" : score <= 15 ? "moderate" : score <= 20 ? "moderate-severe" : "severe";
 }
 

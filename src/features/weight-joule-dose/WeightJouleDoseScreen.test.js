@@ -130,3 +130,30 @@ it("keeps configured rows when a write fails and shows the unsaved status", asyn
   expect(control("wjd-row-med_trial")).toBeDefined();
   expect(JSON.stringify(ui.toJSON())).toContain("Settings not saved");
 });
+
+it("retains a fractional measurement on age edits, revokes checks, and blocks an unsupported estimate", async () => {
+  await render();
+  type("wjd-input-weight", "12,75");
+  press("wjd-check-med_trial");
+  expect(control("wjd-result-med_trial")).toBeDefined();
+  type("wjd-input-age", "12");
+  expect(control("wjd-input-weight").props.value).toBe("12,75");
+  expect(control("wjd-result-med_trial")).toBeUndefined();
+  expect(control("wjd-check-med_trial").props.accessibilityState.checked).toBe(false);
+  type("wjd-input-weight", "");
+  expect(control("wjd-measure-weight")).toBeDefined();
+  expect(control("wjd-energy-check")).toBeUndefined();
+  expect(control("wjd-check-med_trial")).toBeUndefined();
+  type("wjd-input-age", "10");
+  expect(control("wjd-energy-check")).toBeDefined();
+  expect(control("wjd-check-med_trial")).toBeDefined();
+});
+
+it("withholds the reviewed dose-only row if saved settings introduce a strength", async () => {
+  await render(saved({ ...synthetic, id: "adrenaline_iv", name: "Adrenaline (IV)",
+    dosePerKg: 0.01, maxDose: 1, concentration: 1 }));
+  type("wjd-input-weight", "20");
+  expect(control("wjd-row-adrenaline_iv")).toBeDefined();
+  expect(control("wjd-check-adrenaline_iv")).toBeUndefined();
+  expect(control("wjd-result-adrenaline_iv")).toBeUndefined();
+});

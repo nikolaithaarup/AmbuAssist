@@ -45,7 +45,10 @@ export default function PatternsPage() {
   // Scanner remains de-identified test-only; never expose a clinical journal export.
   const ppjTestNote = useMemo(() => scanTest && !reviewPending && !resetPending ? formatVgasTestNote(form) : null, [form, scanTest, reviewPending, resetPending]);
   const patternCodes = useMemo(() => findBloodGasPatterns(values).filter(code => ["bg_pattern_lactate_elevated","bg_pattern_lactate_high","bg_pattern_hyponatremia","bg_pattern_renal_impairment"].includes(code)), [values]);
-  const infectionCodes = useMemo(() => findInfectionPatterns(values, nitrite, leukocytes).filter(code => code !== "bg_infection_stress_hyperglycemia"), [values, nitrite, leukocytes]);
+  const infectionCodes = useMemo(() => findInfectionPatterns(values, nitrite, leukocytes).filter(code => [
+    "bg_infection_crp_high", "bg_infection_crp_moderate", "bg_infection_uti_pattern",
+    "bg_infection_leukocytes_only", "bg_infection_nitrite_only", "bg_infection_lactate_elevated",
+  ].includes(code)), [values, nitrite, leukocytes]);
   const measurements=reviewMeasurements(form);
   const missingAcidInputs=values.ph===undefined || values.pco2===undefined || values.hco3===undefined;
   const patterns = patternCodes.map((code) => t(code as Key));
@@ -141,7 +144,7 @@ export default function PatternsPage() {
             <View style={{gap:6,borderBottomWidth:1,borderColor:theme.colors.divider,paddingBottom:8}}>
               <Text style={{color:theme.colors.warn,fontWeight:"700",fontSize:12}}>{tr("Vejledende · ikke klinisk valideret","Advisory · not clinically validated")}</Text>
               <Text style={{color:theme.colors.text,fontSize:17,fontWeight:"900"}}>{tr("Enkeltmålinger","Individual measurements")}</Text>
-              <Text style={{color:theme.colors.warn,fontWeight:"700"}}>{tr("Kontrollér alle værdier mod apparatets lokale intervaller. Pile viser kun afvigelser fra foreløbige elektrolytintervaller. Syre-basefortolkning afventer lokale venøse referencer.","Check each value against the local device ranges. Arrows compare only with provisional electrolyte ranges. Acid-base interpretation awaits local venous references.")}</Text>
+              <Text style={{color:theme.colors.warn,fontWeight:"700"}}>{tr("Kontrollér alle værdier mod apparatets lokale intervaller. Pile og mønstre bygger på foreløbige grænser, ikke godkendte alarmværdier. Syre-basefortolkning afventer lokale venøse referencer.","Check each value against the local device ranges. Arrows and patterns use provisional thresholds, not approved critical values. Acid-base interpretation awaits local venous references.")}</Text>
               {measurements.map(({key,flag})=><View testID={"vgas-result-"+key} key={key} style={{gap:2,paddingVertical:4}}>
                 <Text style={{color:flag==="compare"?theme.colors.text:theme.colors.warn,fontWeight:"800"}}>
                   {t(VGAS_FIELDS[key].labelKey as Key).replace(/\s*\([^)]*\)\s*$/,"")} · {form[key]} {VGAS_FIELDS[key].unit}

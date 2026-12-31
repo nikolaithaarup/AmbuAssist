@@ -27,11 +27,9 @@ export function WeightCalculatorCard({
   const enteredWeight = toNum(weightKgOverride);
   const needsInfantWeight = Number.isFinite(years) && years >= 0 && years < 1 &&
     !(Number.isFinite(enteredWeight) && enteredWeight > 0);
-  // An age edit must never discharge an unresolved measured-weight error.
-  const selectAge = (value: string) => {
-    setAgeYears(value);
-    if (Number.isFinite(enteredWeight) && enteredWeight > 0) setWeightKgOverride("");
-  };
+  // The operator must explicitly clear the measured value to use an estimate.
+  // An age correction must neither erase a measurement nor bypass a weight error.
+  const selectAge = setAgeYears;
   const fields = [
     { key: "age", label: t("wjd_age"), hint: t("wjd_years"), value: ageYears, onChange: selectAge, keyboard: "number-pad" as const },
     { key: "weight", label: language === "da" ? "Målt vægt · kg" : "Measured weight · kg", hint: "—", value: weightKgOverride, onChange: setWeightKgOverride, keyboard: "decimal-pad" as const },
@@ -64,6 +62,11 @@ export function WeightCalculatorCard({
         onAgeChange={selectAge}
         onWeightChange={setWeightKgOverride}
       />
+      {Number.isFinite(years) && years > 10 && !weightKgOverride && (
+        <Text testID="wjd-measure-weight" style={{ color: theme.colors.warn, fontSize: 12 }}>
+          {language === "da" ? "Over 10 år. Angiv målt vægt i kg." : "Over 10 years. Enter measured weight in kg."}
+        </Text>
+      )}
       {needsInfantWeight ? (
         <Text testID="wjd-infant-requires-weight" style={{ color: theme.colors.warn, fontSize: 12 }}>
           {language === "da" ? "Under 1 år: angiv vægt i kg." : "Under 1 year: enter the measured weight in kg."}

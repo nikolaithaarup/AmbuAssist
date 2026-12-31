@@ -41,5 +41,17 @@ export function assessNihss(answers: Partial<Record<string, NihssAnswer>>) {
       if (answers[id] !== score && !unknown.includes(id)) unknown.push(id);
     }
   }
+  // NINDS item 7 counts affected limbs. A limb scored as having no
+  // movement cannot contribute. Never infer ataxia from weakness.
+  const immobile = ["5L", "5R", "6L", "6R"].filter((id) => answers[id] === 4);
+  const ataxia = answers["7"];
+  if ((ataxia === 1 || ataxia === 2) && ataxia > 4 - immobile.length) {
+    unknown.push(...immobile, "7");
+  }
+  // Item 9, score 3, requires no one-step commands followed. Ask for
+  // review of both entries. Do not select or change a response.
+  if (answers["9"] === 3 && (answers["1c"] === 0 || answers["1c"] === 1)) {
+    unknown.push("1c", "9");
+  }
   return { total: unknown.length ? null : total, unknown };
 }

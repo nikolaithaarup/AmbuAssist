@@ -100,6 +100,12 @@ export function WeightJouleDoseScreen() {
                 url: `https://drive.google.com/file/d/${id}/view?usp=sharing`,
               })),
               {
+                id: "drg-2025",
+                title: da ? "Dansk Råd for Genoplivning · Børn 2025" : "Danish Resuscitation Council · Children 2025",
+                subtitle: da ? "Aldersestimat 1–10 år. Kontrollér vægt og lokal instruks." : "Age estimate 1–10 years. Check weight and local guidance.",
+                url: "https://genoplivning.dk/wp-content/uploads/2026/01/ALS_folder_born_2025.pdf",
+              },
+              {
                 id: "erc-2025",
                 title: "ERC 2025 · Paediatric Life Support",
                 subtitle: da ? "Initial defibrillering. Appens faste loft og aldersestimat skal verificeres lokalt."

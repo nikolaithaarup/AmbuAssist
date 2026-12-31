@@ -3,7 +3,7 @@ import { VGAS_FIELDS } from "./fieldConfig";
 
 export function parseNumber(value: string): number | undefined {
   const normalized = String(value).trim().replace(",", ".");
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return undefined;
+  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) return undefined;
   const n = Number(normalized);
   return Number.isFinite(n) ? n : undefined;
 }

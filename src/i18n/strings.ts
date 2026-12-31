@@ -406,11 +406,11 @@ export const en = {
   press_p1_face_title: "Facial palsy",
   press_p1_arm_title: "Arm drift",
   press_p1_speech_title: "Speech disturbance",
-  press_p1_other_title: "Other neurological signs, e.g. double vision, sensory loss or ataxia",
+  press_p1_other_title: "Leg weakness, altered sensation, ataxia, visual field loss or double vision",
 
   press_p2_armDrift_title: "Arm drift",
-  press_p2_loc_title: "Incorrect month and/or age",
-  press_p2_gaze_title: "Gaze palsy / deviation",
+  press_p2_loc_title: "Unable to state the current month or own age correctly",
+  press_p2_gaze_title: "Head or eye deviation, or both",
 
   press_opt_yes: "Yes",
   press_opt_no: "No",
@@ -656,7 +656,7 @@ export const en = {
   nihss_11_title: "11. Extinction & inattention (neglect)",
   nihss_11_opt_none: "No abnormality",
   nihss_11_opt_mild: "Mild (1 modality)",
-  nihss_11_opt_severe: "Severe (≥2 modalities)",
+  nihss_11_opt_severe: "Profound hemi-inattention or extinction in ≥2 modalities",
 
   nihss_page_disclaimer:
     "NIHSS is a structured neurological assessment tool and must not be used as the sole basis for diagnosis, destination choice, thrombolysis considerations, or other treatment decisions. The score must always be interpreted together with the overall clinical picture, local stroke guidance, and clinical judgement.",
@@ -1969,11 +1969,11 @@ export const da: typeof en = {
   press_p1_face_title: "Ansigtsparese",
   press_p1_arm_title: "Armdrift",
   press_p1_speech_title: "Talepåvirkning",
-  press_p1_other_title: "Andre neurologiske tegn, fx dobbeltsyn, føleudfald eller ataksi",
+  press_p1_other_title: "Kraftnedsættelse i ben, ændret sensibilitet, ataksi, synsfeltsudfald eller dobbeltsyn",
 
   press_p2_armDrift_title: "Armdrift",
-  press_p2_loc_title: "Forkert måned og/eller alder",
-  press_p2_gaze_title: "Blikparese / blikdeviation",
+  press_p2_loc_title: "Kan ikke angive aktuel måned eller egen alder korrekt",
+  press_p2_gaze_title: "Hoveddeviation, blikdeviation eller begge dele",
 
   press_opt_yes: "Ja",
   press_opt_no: "Nej",
@@ -2220,7 +2220,7 @@ export const da: typeof en = {
   nihss_11_title: "11. Neglekt",
   nihss_11_opt_none: "Ingen",
   nihss_11_opt_mild: "Let (1 modalitet)",
-  nihss_11_opt_severe: "Svær (≥2 modaliteter)",
+  nihss_11_opt_severe: "Udtalt halvsidig uopmærksomhed eller ekstinktion i ≥2 modaliteter",
 
   nihss_page_disclaimer:
     "NIHSS er et struktureret neurologisk vurderingsværktøj og må ikke bruges som eneste grundlag for diagnose, visitationssted, trombolyseovervejelser eller andre behandlingsbeslutninger. Scoren skal altid tolkes sammen med det samlede kliniske billede, lokale apopleksi-retningslinjer og klinisk skøn.",

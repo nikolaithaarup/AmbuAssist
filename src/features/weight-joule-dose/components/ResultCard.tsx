@@ -36,7 +36,7 @@ export function ResultCard({ t, result, lang }: {
             {result.estimated ? t("wjd_estWeight") : (da ? "Målt vægt" : "Measured weight")} · {fmtSmartDose(result.weightKg)} kg
           </Text>
           {result.estimated && <Text style={{ color: theme.colors.warn, fontSize: 13 }}>
-            {da ? "Alder × 2 + 8 (1–12 år). Brug målt vægt, hvis den findes." : "Age × 2 + 8 (1–12 years). Use measured weight if available."}
+            {da ? "Alder × 2 + 8 (1–10 år). Brug målt vægt, hvis den findes." : "Age × 2 + 8 (1–10 years). Use measured weight if available."}
           </Text>}
           <Text style={{ color: theme.colors.mutedText, fontSize: 13 }}>
             {fmtSmartDose(result.jPerKg)} J/kg · {da ? "Maks. 120 J i appen. Kontrollér apparat og lokal instruks." : "App limit 120 J. Check device and local protocol."}
@@ -58,7 +58,7 @@ export function ResultCard({ t, result, lang }: {
         </>
       ) : (
         <Text style={{ color: theme.colors.mutedText, fontSize: 13 }}>
-          {da ? "Angiv målt vægt eller alder fra 1 til 12 år." : "Enter measured weight or age from 1 to 12 years."}
+          {da ? "Angiv målt vægt eller alder fra 1 til 10 år." : "Enter measured weight or age from 1 to 10 years."}
         </Text>
       )}
     </ToolSurface>

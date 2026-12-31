@@ -34,11 +34,13 @@ describe("compact age and weight ruler", () => {
     expect(formatWeightRulerInput(3.5)).toBe("3,5");
   });
 
-  it("never estimates age-based weight for infants or beyond 12 years", () => {
+  it("never estimates age-based weight for infants or above the documented 10-year limit", () => {
     expect(canEstimateWeightFromAge(0)).toBe(false);
     expect(canEstimateWeightFromAge(parseAgeYears("11 mdr"))).toBe(false);
     expect(canEstimateWeightFromAge(parseAgeYears("1"))).toBe(true);
-    expect(canEstimateWeightFromAge(parseAgeYears("12"))).toBe(true);
+    expect(canEstimateWeightFromAge(parseAgeYears("10"))).toBe(true);
+    expect(canEstimateWeightFromAge(parseAgeYears("10,1"))).toBe(false);
+    expect(canEstimateWeightFromAge(parseAgeYears("12"))).toBe(false);
     expect(canEstimateWeightFromAge(parseAgeYears("13"))).toBe(false);
     expect(canEstimateWeightFromAge(NaN)).toBe(false);
   });

@@ -12,12 +12,12 @@ export type PneumoniaContext = {
 const known = (n: number | undefined, min: number, max: number): n is number =>
   n !== undefined && Number.isFinite(n) && n >= min && n <= max;
 export function pneumoniaScores(c: PneumoniaContext) {
-  if (!c.adultCap || (c.age !== undefined && c.age < 18)) return null;
+  if (c.adultCap !== true || (c.age !== undefined && c.age < 18)) return null;
   const criteria = {
-    confusion: c.confusion,
+    confusion: typeof c.confusion === "boolean" ? c.confusion : null,
     age: known(c.age, 18, 130) ? c.age >= 65 : null,
     respiratoryRate: known(c.respiratoryRate, 1, 100) ? c.respiratoryRate >= 30 : null,
-    bloodPressure: known(c.systolic, 1, 300) && known(c.diastolic, 1, 200) && c.diastolic <= c.systolic
+    bloodPressure: known(c.systolic, 1, 300) && known(c.diastolic, 1, 200) && c.diastolic < c.systolic
       ? c.systolic < 90 || c.diastolic <= 60 : null,
     urea: known(c.urea, 0, 80) ? c.urea > 7 : null,
   };

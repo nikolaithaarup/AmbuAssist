@@ -34,14 +34,14 @@ describe("ambulance fixed age-based weight rule", () => {
     ["1", 10],
     ["2", 12],
     ["5", 18],
-    ["12", 32],
+    ["10", 28],
   ])("%s years estimates %s kg using (age × 2) + 8", (age, expected) => {
     const result = calculate(age);
     expect(result.estKg).toBe(expected);
     expect(result.weightKg).toBe(expected);
   });
 
-  test.each(["", "0", "6 mdr", "11 mdr", "13", "not an age"]) (
+  test.each(["", "0", "6 mdr", "11 mdr", "121 mo", "11", "12", "13", "not an age"]) (
     "age %s requires a measured weight rather than extrapolation",
     (age) => {
       const result = calculate(age);

@@ -45,7 +45,7 @@ export function estimateFractionalTbsa(age: BurnAgeGroup, fractions: ZoneFractio
 /** Blank and malformed input are distinct from a legitimate zero. */
 export function parseBurnNumber(raw: string, maximum: number, allowZero = false): number | null {
   const cleaned = raw.trim().replace(",", ".");
-  if (!/^\d+(?:\.\d+)?$/.test(cleaned)) return null;
+  if (!/^\d+(?:\.\d{1,3})?$/.test(cleaned)) return null;
   const n = Number(cleaned);
   return Number.isFinite(n) && n <= maximum && (allowZero ? n >= 0 : n > 0) ? n : null;
 }

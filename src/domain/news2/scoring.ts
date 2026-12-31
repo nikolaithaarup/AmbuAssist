@@ -17,7 +17,8 @@ export type Observation =
 function valid(field: Vital, n: number) {
   const [min, max] = entryLimits[field];
   return (
-    n >= min && n <= max && Number.isInteger(field === "temp" ? n * 10 : n)
+    Number.isFinite(n) && n >= min && n <= max &&
+    Number.isInteger(field === "temp" ? n * 10 : n)
   );
 }
 export function readObservation(field: Vital, raw: string | null): Observation {
@@ -101,12 +102,18 @@ export function scoreConsciousness(avpu: Avpu | null): number | null {
 }
 
 export function calculateNews2Total(parts: (number | null)[]): number | null {
-  if (
-    parts.length !== 7 ||
-    parts.some((p) => p === null || !Number.isInteger(p) || p < 0 || p > 3)
-  )
-    return null;
-  return parts.reduce<number>((total, points) => total + points!, 0);
+  // RR, saturation, oxygen, SBP, pulse, ACVPU, temperature.
+  if (parts.length !== 7) return null;
+  const [, , oxygen, , , consciousness] = parts;
+  if (oxygen !== 0 && oxygen !== 2) return null;
+  if (consciousness !== 0 && consciousness !== 3) return null;
+  let total = 0;
+  // A sparse entry is missing. Array.some and reduce would skip it.
+  for (const p of parts) {
+    if (p === null || !Number.isInteger(p) || p < 0 || p > 3) return null;
+    total += p;
+  }
+  return total;
 }
 
 export function hasAnyThree(parts: (number | null)[]): boolean {
@@ -154,7 +161,11 @@ export function classifyNews2Escalation(
   total: number | null,
   anyThree: boolean,
 ) {
-  if (total === null || !Number.isInteger(total) || total < 0 || total > 20)
+  // Without a red parameter ACVPU must be 0 and six other cells are at most 2.
+  if (
+    total === null || !Number.isInteger(total) || typeof anyThree !== "boolean" ||
+    (anyThree ? total < 3 || total > 20 : total < 0 || total > 12)
+  )
     return null;
   if (total === 0) return "news2_guidance_0";
   if (total >= 7) return "news2_guidance_high";

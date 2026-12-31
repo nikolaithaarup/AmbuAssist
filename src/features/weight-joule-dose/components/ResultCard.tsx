@@ -2,7 +2,7 @@ import { Text, View } from "react-native";
 import { ToolSectionLabel, ToolSurface } from "../../../ui/ToolSurface";
 import { theme } from "../../../ui/theme";
 import type { Translate } from "../types";
-import { fmtInt } from "../utils/formatting";
+import { fmtInt, fmtSmartDose } from "../utils/formatting";
 
 export function ResultCard({ t, result }: {
   t: Translate;
@@ -31,11 +31,11 @@ export function ResultCard({ t, result }: {
       {hasWeight ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
           <Text style={{ color: theme.colors.mutedText, fontSize: 13 }}>
-            {t("wjd_usingWeight")}: <Text style={{ color: theme.colors.text, fontWeight: "800" }}>{fmtInt(result.weightKg)} kg</Text>
+            {t("wjd_usingWeight")}: <Text style={{ color: theme.colors.text, fontWeight: "800" }}>{fmtSmartDose(result.weightKg)} kg</Text>
           </Text>
           {Number.isFinite(result.estKg) && (
             <Text style={{ color: theme.colors.mutedText, fontSize: 13 }}>
-              {t("wjd_estWeight")}: <Text style={{ color: theme.colors.text, fontWeight: "800" }}>{fmtInt(result.estKg)} kg</Text>
+              {t("wjd_estWeight")}: <Text style={{ color: theme.colors.text, fontWeight: "800" }}>{fmtSmartDose(result.estKg)} kg</Text>
             </Text>
           )}
         </View>

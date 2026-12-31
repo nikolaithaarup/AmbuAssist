@@ -31,6 +31,7 @@ import { useSuccessHaptic } from "../../../src/ui/useSuccessHaptic";
 function toNum(value: string) {
   const raw = String(value ?? "").trim();
   if (!raw) return NaN;
+  if (!/^\d+(?:[,.]\d+)?$/.test(raw)) return NaN;
   const parsed = Number(raw.replace(",", "."));
   return Number.isFinite(parsed) ? parsed : NaN;
 }
@@ -71,7 +72,7 @@ function VitalInput({
   label: string;
   value: string;
   placeholder: string;
-  points: number;
+  points: number | null;
   onChangeText: (value: string) => void;
 }) {
   return (
@@ -85,10 +86,10 @@ function VitalInput({
             borderRadius: 8,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: points > 0 ? "rgba(221,189,98,0.18)" : "rgba(255,255,255,0.05)",
+            backgroundColor: (points ?? 0) > 0 ? "rgba(221,189,98,0.18)" : "rgba(255,255,255,0.05)",
           }}
         >
-          <Text style={{ color: points > 0 ? theme.colors.warn : theme.colors.mutedText, fontSize: 12, fontWeight: "900" }}>{points}</Text>
+          <Text style={{ color: (points ?? 0) > 0 ? theme.colors.warn : theme.colors.mutedText, fontSize: 12, fontWeight: "900" }}>{points ?? "—"}</Text>
         </View>
       </View>
       <Input
@@ -114,9 +115,9 @@ export default function NEWS2() {
   const [sbp, setSbp] = useState("");
   const [hr, setHr] = useState("");
   const [temp, setTemp] = useState("");
-  const [onO2, setOnO2] = useState(false);
+  const [onO2, setOnO2] = useState<boolean | null>(null);
   const [scale, setScale] = useState<SpO2Scale>(1);
-  const [avpu, setAvpu] = useState<Avpu>("A");
+  const [avpu, setAvpu] = useState<Avpu | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -143,12 +144,12 @@ export default function NEWS2() {
     });
     return {
       ...scores,
-      filledCount: [rr, spo2, sbp, hr, temp].filter((value) => value.trim().length > 0).length,
+      filledCount: [scores.pRR, scores.spo2Points, scores.pSBP, scores.pHR, scores.pT, scores.o2Points, scores.pC].filter((value) => value !== null).length,
     };
   }, [rr, spo2, sbp, hr, temp, onO2, scale, avpu]);
 
   const guidanceKey = classifyNews2Escalation(computed.total, computed.anyThree);
-  useSuccessHaptic([rr, spo2, sbp, hr, temp].every((value) => Number.isFinite(toNum(value))));
+  useSuccessHaptic(computed.total !== null);
 
   function reset() {
     hapticReset();
@@ -157,9 +158,9 @@ export default function NEWS2() {
     setSbp("");
     setHr("");
     setTemp("");
-    setOnO2(false);
+    setOnO2(null);
     setScale(1);
-    setAvpu("A");
+    setAvpu(null);
   }
 
   return (
@@ -173,9 +174,9 @@ export default function NEWS2() {
           <ToolSurface
             style={{ padding: 12, gap: 8 }}
             tone={
-              computed.total >= 7 || computed.anyThree
+              (computed.total ?? 0) >= 7 || computed.anyThree
                 ? "danger"
-                : computed.total >= 5
+                : (computed.total ?? 0) >= 5
                   ? "warning"
                   : "accent"
             }
@@ -184,14 +185,14 @@ export default function NEWS2() {
               <View style={{ flex: 1, gap: 2 }}>
                 <ToolSectionLabel>{t("result")}</ToolSectionLabel>
                 <Text style={{ color: theme.colors.text, fontSize: 34, lineHeight: 40, fontWeight: "900" }}>
-                  NEWS2: {computed.total}
+                  NEWS2: {computed.total ?? "—"}
                 </Text>
               </View>
-              <Text style={{ color: theme.colors.mutedText, fontSize: 12, fontWeight: "800" }}>{computed.filledCount}/5</Text>
+              <Text style={{ color: theme.colors.mutedText, fontSize: 12, fontWeight: "800" }}>{computed.filledCount}/7</Text>
             </View>
-            <Text style={{ color: theme.colors.text, fontSize: 14, lineHeight: 20 }}>{t(guidanceKey)}</Text>
+            <Text style={{ color: theme.colors.text, fontSize: 14, lineHeight: 20 }}>{guidanceKey ? t(guidanceKey) : lang === "da" ? "Udfyld alle gyldige observationer." : "Complete all valid observations."}</Text>
             <Text style={{ color: theme.colors.mutedText, fontSize: 12, lineHeight: 17 }}>
-              RR {computed.pRR} · SpO₂ {computed.spo2Points} · O₂ {computed.o2Points} · SBP {computed.pSBP} · HR {computed.pHR} · CNS {computed.pC} · Temp {computed.pT}
+              RR {computed.pRR ?? "—"} · SpO₂ {computed.spo2Points ?? "—"} · O₂ {computed.o2Points ?? "—"} · SBP {computed.pSBP ?? "—"} · HR {computed.pHR ?? "—"} · CNS {computed.pC ?? "—"} · Temp {computed.pT ?? "—"}
             </Text>
           </ToolSurface>
 
@@ -203,12 +204,13 @@ export default function NEWS2() {
             </View>
             <ToolSectionLabel>{t("news2_o2")}</ToolSectionLabel>
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <SegmentButton label={t("no")} selected={!onO2} onPress={() => setOnO2(false)} />
-              <SegmentButton label={t("yes")} selected={onO2} onPress={() => setOnO2(true)} />
+              <SegmentButton label={t("no")} selected={onO2 === false} onPress={() => setOnO2(false)} />
+              <SegmentButton label={t("yes")} selected={onO2 === true} onPress={() => setOnO2(true)} />
             </View>
             <ToolSectionLabel>{t("news2_consciousness")}</ToolSectionLabel>
+            <Subtle>{lang === "da" ? "C = nyopstået konfusion" : "C = new confusion"}</Subtle>
             <View style={{ flexDirection: "row", gap: 7 }}>
-              {(["A", "V", "P", "U"] as const).map((value) => (
+              {(["A", "C", "V", "P", "U"] as const).map((value) => (
                 <SegmentButton key={value} label={value} selected={avpu === value} onPress={() => setAvpu(value)} />
               ))}
             </View>
@@ -218,12 +220,12 @@ export default function NEWS2() {
             <ResponsiveColumn>
           <ToolSurface style={{ padding: 12, gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <ToolSectionLabel>{t("tool_filled")} {computed.filledCount}/5</ToolSectionLabel>
+              <ToolSectionLabel>{t("tool_filled")} {computed.filledCount}/7</ToolSectionLabel>
               <Text style={{ marginLeft: "auto", color: theme.colors.mutedText, fontSize: 11 }}>{t("news2_points")}</Text>
             </View>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
               <VitalInput label={t("news2_rr")} value={rr} onChangeText={setRr} placeholder={t("news2_rr_placeholder")} points={computed.pRR} />
-              <VitalInput label={t("news2_spo2")} value={spo2} onChangeText={setSpo2} placeholder={t("news2_spo2_placeholder")} points={computed.spo2Points + computed.o2Points} />
+              <VitalInput label={t("news2_spo2")} value={spo2} onChangeText={setSpo2} placeholder={t("news2_spo2_placeholder")} points={computed.spo2Points} />
               <VitalInput label={t("news2_sbp")} value={sbp} onChangeText={setSbp} placeholder={t("news2_sbp_placeholder")} points={computed.pSBP} />
               <VitalInput label={t("news2_hr")} value={hr} onChangeText={setHr} placeholder={t("news2_hr_placeholder")} points={computed.pHR} />
               <VitalInput label={t("news2_temp")} value={temp} onChangeText={setTemp} placeholder={t("news2_temp_placeholder")} points={computed.pT} />

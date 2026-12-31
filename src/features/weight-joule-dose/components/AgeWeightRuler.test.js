@@ -60,6 +60,19 @@ describe("age and weight wheels auto-select the landed tick", () => {
     expect(reading.current).toMatchObject({ age: "5", weight: "", estKg: 18, weightKg: 18 });
   });
 
+  test("programmatic remount offsets cannot overwrite an explicitly entered weight", () => {
+    const layout = renderer.root.findAll(node=>typeof node.props.onLayout === "function").find(node=>node.props.style?.height === 50);
+    expect(layout).toBeDefined();
+    act(()=>layout.props.onLayout({nativeEvent:{layout:{width:300}}}));
+    scroll("weight",0); // RN web intermediate position on remount
+    elapsed(200);
+    expect(reading.current).toMatchObject({weight:"19",weightKg:19});
+    // Real drag still works without waiting for placement suppression.
+    act(()=>handler("wjd-ruler-track-weight","onScrollBeginDrag")());
+    scroll("weight",24);
+    elapsed(200);
+    expect(reading.current).toMatchObject({weight:"25",weightKg:25});
+  });
   test("weight wheel automatically selects whole kilograms without another press", () => {
     scroll("weight", 24); // 25 kg: weight scale starts at 1 kg
     expect(reading.current.weight).toBe("19");

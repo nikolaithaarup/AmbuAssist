@@ -379,7 +379,69 @@ async function run() {
         await page.goto(origin + "/home");
       }
       if (viewport.width === 430) {
-        // Burn estimation: partial region labels and live horizontal wheel in real RN Web.
+        // Reproduced NEWS2 and invalid-weight bugs against actual exported UI.
+        await page.goto(origin + "/tools/assessment-tools/news2");
+        await page.getByText(/NEWS2: —/).waitFor({state:"visible"});
+        for (const [label,value] of [["Resp. frekvens (RF)","16"],["SpO₂","93"],["Systolisk BT","120"],["Puls","80"],["Temperatur","37"]]) {
+          await page.getByLabel(label,{exact:true}).fill(value);
+        }
+        await page.getByRole("button",{name:"Skala 2",exact:true}).click();
+        await page.getByRole("button",{name:"Nej",exact:true}).click();
+        await page.getByRole("button",{name:"A",exact:true}).click();
+        await page.getByText(/NEWS2: 0/).waitFor({state:"visible"});
+        await page.getByLabel("SpO₂",{exact:true}).fill("97");
+        await page.getByText(/NEWS2: 0/).waitFor({state:"visible"});
+        await page.getByRole("button",{name:"C",exact:true}).click();
+        await page.getByText(/NEWS2: 3/).waitFor({state:"visible"});
+        await page.getByLabel("SpO₂",{exact:true}).fill("101");
+        await page.getByText(/NEWS2: —/).waitFor({state:"visible"});
+        await page.goto(origin + "/tools/weight-joule-dose");
+        await page.getByTestId("wjd-input-age").fill("5");
+        await page.getByTestId("weight-joule-result").getByText("72 J",{exact:true}).waitFor();
+        await page.getByTestId("wjd-input-weight").fill("-1");
+        await page.getByTestId("wjd-invalid-weight").waitFor();
+        await page.getByTestId("weight-joule-result").getByText("— J",{exact:true}).waitFor();
+        await page.getByTestId("wjd-input-weight").fill("6");
+        await page.getByTestId("weight-joule-result").getByText("24 J",{exact:true}).waitFor();
+        await page.getByTestId("wjd-compact-doses").getByText("1,5 mg",{exact:true}).waitFor();
+        await page.getByRole("button",{name:"Indstillinger",exact:true}).filter({hasText:"⚙"}).click();
+        await page.getByTestId("wjd-med-expand-ketamine").click();
+        await page.getByTestId("wjd-med-dose-unit-ketamine").click();
+        await page.waitForFunction(()=>document.querySelector('[data-testid="wjd-med-dose-ketamine"]')?.value==="0,00025");
+        await page.getByRole("button",{name:"Gem indstillinger",exact:true}).click();
+        await page.getByTestId("wjd-compact-doses").getByText("0,0015 g",{exact:true}).waitFor();
+        await page.waitForTimeout(500); // remount/settle regression: measured input must stay unchanged.
+        assert.equal(await page.getByTestId("wjd-input-weight").inputValue(),"6");
+        await page.getByTestId("wjd-compact-doses").getByText(/0,06 mL/).first().waitFor();
+        await page.getByRole("button",{name:"Indstillinger",exact:true}).filter({hasText:"⚙"}).click();
+        await page.getByTestId("wjd-med-expand-ketamine").click();
+        await page.getByTestId("wjd-med-quantity-kind-ketamine").click();
+        await page.waitForFunction(()=>document.querySelector('[data-testid="wjd-med-dose-ketamine"]')?.value==="0");
+        await page.getByRole("button",{name:"Gem indstillinger",exact:true}).click();
+        await page.getByText(/Ret ugyldige medicinværdier/).waitFor();
+        await page.getByRole("button",{name:"Luk",exact:true}).filter({hasText:"✕"}).click();
+        await page.getByTestId("wjd-compact-doses").getByText("0,0015 g",{exact:true}).waitFor();
+        await page.waitForTimeout(500); // remount/settle regression: measured input must stay unchanged.
+        assert.equal(await page.getByTestId("wjd-input-weight").inputValue(),"6");
+        // A second remount without saving must also leave patient weight intact.
+        await page.getByRole("button",{name:"Indstillinger",exact:true}).filter({hasText:"⚙"}).click();
+        await page.getByRole("button",{name:"Luk",exact:true}).filter({hasText:"✕"}).click();
+        await page.getByTestId("wjd-input-weight").waitFor();
+        await page.waitForTimeout(500);
+        assert.equal(await page.getByTestId("wjd-input-weight").inputValue(),"6");
+        await page.getByTestId("wjd-compact-doses").getByText("0,0015 g",{exact:true}).waitFor();
+        const measuredWheel = page.getByTestId("wjd-ruler-track-weight");
+        await measuredWheel.waitFor();
+        await page.waitForFunction(()=>Math.abs(document.querySelector('[data-testid="wjd-ruler-track-weight"]')?.scrollLeft - 5*36) < 2);
+        // Browser user wheel event then actual horizontal scroll, not a tick press.
+        await measuredWheel.hover();
+        await page.mouse.wheel(72,0);
+        await page.waitForFunction(()=>document.querySelector('[data-testid="wjd-input-weight"]')?.value === "8");
+        await page.getByTestId("weight-joule-result").getByText("32 J",{exact:true}).waitFor();
+
+
+
+                // Burn estimation: partial region labels and live horizontal wheel in real RN Web.
         await page.goto(origin + "/tools/brandsaar");
         const arm=page.getByTestId("burn-map-leftArm");
         await arm.click({timeout:30000});

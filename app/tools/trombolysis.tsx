@@ -1,3 +1,6 @@
+import { onClockMinute } from "../../src/lib/onClockMinute";
+import { getThrombolysisDuty } from "../../src/domain/destination/thrombolysisDuty";
+import { COPENHAGEN_ZONE } from "../../src/lib/copenhagen";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -41,6 +44,7 @@ function formatDateTime(date: Date, lang: "da" | "en") {
   const locale = lang === "da" ? "da-DK" : "en-GB";
 
   return new Intl.DateTimeFormat(locale, {
+    timeZone: COPENHAGEN_ZONE,
     weekday: "long",
     day: "2-digit",
     month: "2-digit",
@@ -50,60 +54,21 @@ function formatDateTime(date: Date, lang: "da" | "en") {
   }).format(date);
 }
 
-function getOperationalDay(now: Date) {
-  const operationalDate = new Date(now);
-
-  if (now.getHours() < 8) {
-    operationalDate.setDate(operationalDate.getDate() - 1);
-  }
-
-  return operationalDate;
-}
-
-function getResponsibleHospital(now: Date): {
-  hospitalCode: ThromHospital;
-  specialtyKey: typeof TROMBOLYSE_SPECIALTY_KEY;
-  operationalDate: Date;
-  switchAt: Date;
-} {
-  const operationalDate = getOperationalDay(now);
-  const dayOfMonth = operationalDate.getDate();
-
-  const hospitalCode: ThromHospital = dayOfMonth % 2 === 1 ? "RH" : "BBH";
-
-  const switchAt = new Date(operationalDate);
-  switchAt.setHours(8, 0, 0, 0);
-  switchAt.setDate(switchAt.getDate() + 1);
-
-  return {
-    hospitalCode,
-    specialtyKey: TROMBOLYSE_SPECIALTY_KEY,
-    operationalDate,
-    switchAt,
-  };
-}
-
 export default function TrombolysisPage() {
   const { t } = useT();
   const { settings } = useSettings();
   const lang = settings.language === "da" ? "da" : "en";
 
   const [now, setNow] = useState(() => new Date());
-  const [hospitalPhone, setHospitalPhone] =
-    useState<HospitalPhoneNumber | null>(null);
-  const [loadingHospitalPhone, setLoadingHospitalPhone] = useState(true);
+  const [lookup, setLookup] = useState<{ code: string; switchAt: number; phone: HospitalPhoneNumber | null }>();
 
   const [reference, setReference] = useState<ReferenceDoc | null>(null);
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(new Date());
-    }, 30_000);
+  useEffect(() => onClockMinute(setNow), []);
 
-    return () => clearInterval(timer);
-  }, []);
-
-  const responsibility = useMemo(() => getResponsibleHospital(now), [now]);
+  const responsibility = useMemo(() => getThrombolysisDuty(now), [now]);
+  const loadingHospitalPhone = lookup?.code !== responsibility.hospitalCode || lookup?.switchAt !== responsibility.switchAt.getTime();
+  const hospitalPhone = loadingHospitalPhone ? null : lookup?.phone;
 
   const hospitalLabel = useMemo(() => {
     return responsibility.hospitalCode === "RH"
@@ -115,24 +80,20 @@ export default function TrombolysisPage() {
     let active = true;
 
     async function loadPhone() {
-      setLoadingHospitalPhone(true);
+      setLookup(undefined);
 
       try {
         const result = await getHospitalPhoneNumber(
           responsibility.hospitalCode,
-          responsibility.specialtyKey,
+          TROMBOLYSE_SPECIALTY_KEY,
         );
 
         if (!active) return;
-        setHospitalPhone(result);
+        setLookup({code: responsibility.hospitalCode, switchAt: responsibility.switchAt.getTime(), phone: result?.hospitalCode === responsibility.hospitalCode ? result : null});
       } catch (error) {
         console.error("Error loading thrombolysis phone:", error);
         if (!active) return;
-        setHospitalPhone(null);
-      } finally {
-        if (active) {
-          setLoadingHospitalPhone(false);
-        }
+        setLookup({code: responsibility.hospitalCode, switchAt: responsibility.switchAt.getTime(), phone: null});
       }
     }
 
@@ -141,7 +102,7 @@ export default function TrombolysisPage() {
     return () => {
       active = false;
     };
-  }, [responsibility]);
+  }, [responsibility.hospitalCode, responsibility.switchAt.getTime()]);
 
   useEffect(() => {
     let active = true;
@@ -166,6 +127,8 @@ export default function TrombolysisPage() {
   }, []);
 
   const callHospitalNumber = async (phone: string) => {
+    const current = getThrombolysisDuty(new Date());
+    if (!hospitalPhone || hospitalPhone.phone !== phone || current.hospitalCode !== responsibility.hospitalCode || current.switchAt.getTime() !== responsibility.switchAt.getTime()) { setNow(new Date()); return; }
     await openPhoneNumber(phone).catch(() => false);
   };
 
@@ -252,6 +215,7 @@ export default function TrombolysisPage() {
             <ToolResultRow label={t("trombolysis_current_time")} value={formatDateTime(now, lang)} />
             <ToolResultRow label={t("trombolysis_next_switch")} value={formatDateTime(responsibility.switchAt, lang)} />
             <Subtle style={{ lineHeight: 19 }}>{t("trombolysis_rule")}</Subtle>
+            <Subtle>{lang === "da" ? "Viser den almindelige voksen-vagtordning i Københavnertid; særregler og midlertidige ændringer skal bekræftes efter lokal instruks." : "Ordinary adult duty rotation in Copenhagen time; confirm exceptions and temporary changes using local instructions."}</Subtle>
               </ToolSurface>
             </ResponsiveColumn>
           </ResponsiveColumns>

@@ -572,7 +572,7 @@ export const en = {
   nihss_scoreLabel: "NIHSS:",
   nihss_needAll:
     "Complete all NIHSS items before interpreting the score group.",
-  nihss_noStroke: "0: No stroke symptoms",
+  nihss_noStroke: "0: No deficit scored; stroke is not excluded",
   nihss_minor: "1–4: Minor stroke",
   nihss_moderate: "5–15: Moderate stroke",
   nihss_modSevere: "16–20: Moderate-severe stroke",
@@ -2131,7 +2131,7 @@ export const da: typeof en = {
   nihss_sub: "Vælg én mulighed pr. punkt — total opdateres live.",
   nihss_scoreLabel: "NIHSS:",
   nihss_needAll: "Udfyld alle NIHSS-punkter, før scorekategorien tolkes.",
-  nihss_noStroke: "0: Ingen apopleksisymptomer",
+  nihss_noStroke: "0: Ingen udfald scoret; apopleksi er ikke udelukket",
   nihss_minor: "1–4: Let apopleksi",
   nihss_moderate: "5–15: Moderat apopleksi",
   nihss_modSevere: "16–20: Moderat-svær apopleksi",

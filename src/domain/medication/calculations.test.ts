@@ -113,6 +113,9 @@ describe("medication dose calculations", () => {
     { weightKg: Infinity },
     { dosePerKg: NaN },
     { dosePerKg: Infinity },
+    { dosePerKg: 0 },
+    { dosePerKg: -1 },
+    { weightKg: -1 },
   ])("returns invalid dose outputs for non-finite dosing input: %o", (override) => {
     const result = calculateMedicationDose(input(override));
     expect(result.rawDoseDisplay).toBeNaN();

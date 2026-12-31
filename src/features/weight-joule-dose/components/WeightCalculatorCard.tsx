@@ -62,7 +62,9 @@ export function WeightCalculatorCard({
         onAgeChange={selectAge}
         onWeightChange={setWeightKgOverride}
       />
-      {needsInfantWeight ? (
+      {weightKgOverride.trim() !== "" && !(Number.isFinite(enteredWeight) && enteredWeight > 0) ? (
+        <Text testID="wjd-invalid-weight" style={{ color: theme.colors.warn, fontSize: 12 }}>{language === "da" ? "Ret den indtastede vægt, eller slet feltet for at bruge aldersestimat." : "Correct the entered weight, or clear the field for the age estimate."}</Text>
+      ) : needsInfantWeight ? (
         <Text testID="wjd-infant-requires-weight" style={{ color: theme.colors.warn, fontSize: 12 }}>
           {language === "da" ? "Under 1 år: angiv vægt i kg." : "Under 1 year: enter the measured weight in kg."}
         </Text>

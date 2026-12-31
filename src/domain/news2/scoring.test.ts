@@ -12,6 +12,15 @@ import {
 } from "./scoring";
 
 describe("NEWS2 scoring", () => {
+  test("RCP scale 2 high bands score only on supplementary oxygen", () => {
+    expect(scoreSpO2(2, 93, false)).toEqual({spo2Points: 0, o2Points: 0});
+    expect(scoreSpO2(2, 97, false)).toEqual({spo2Points: 0, o2Points: 0});
+    expect(scoreSpO2(2, 93, true)).toEqual({spo2Points: 1, o2Points: 2});
+    expect(scoreSpO2(2, 97, true)).toEqual({spo2Points: 3, o2Points: 2});
+    expect(scoreSpO2(1, 101, false).spo2Points).toBeNull();
+    expect(calculateNews2Total([0, null, 0, 0, 0, 0, 0])).toBeNull();
+    expect(classifyNews2Escalation(null,false)).toBeNull();
+  });
   describe("respiratory rate boundaries", () => {
     test.each([
       [7.9, 3], [8, 3], [8.1, 1],
@@ -75,9 +84,9 @@ describe("NEWS2 scoring", () => {
       [82.9, 3], [83, 3], [83.1, 2],
       [84.9, 2], [85, 2], [85.1, 1],
       [86.9, 1], [87, 1], [87.1, 0],
-      [91.9, 0], [92, 0], [92.1, 1],
-      [93.9, 1], [94, 1], [94.1, 2],
-      [95.9, 2], [96, 2], [96.1, 3],
+      [91.9, 0], [92, 0], [92.1, 0],
+      [93.9, 0], [94, 0], [94.1, 0],
+      [95.9, 0], [96, 0], [96.1, 0],
     ])("scores SpO2 %s as %s", (value, expected) => {
       expect(scoreSpO2(2, value, false)).toEqual({
         spo2Points: expected,
@@ -92,19 +101,20 @@ describe("NEWS2 scoring", () => {
   });
 
   test.each([NaN, Infinity, -Infinity])(
-    "scores non-finite observations as zero while preserving oxygen points",
+    "withholds non-finite observations while preserving oxygen points",
     (value) => {
-      expect(scoreRR(value)).toBe(0);
-      expect(scoreSBP(value)).toBe(0);
-      expect(scoreHR(value)).toBe(0);
-      expect(scoreTemp(value)).toBe(0);
-      expect(scoreSpO2(1, value, false)).toEqual({ spo2Points: 0, o2Points: 0 });
-      expect(scoreSpO2(2, value, true)).toEqual({ spo2Points: 0, o2Points: 2 });
+      expect(scoreRR(value)).toBeNull();
+      expect(scoreSBP(value)).toBeNull();
+      expect(scoreHR(value)).toBeNull();
+      expect(scoreTemp(value)).toBeNull();
+      expect(scoreSpO2(1, value, false)).toEqual({ spo2Points: null, o2Points: 0 });
+      expect(scoreSpO2(2, value, true)).toEqual({ spo2Points: null, o2Points: 2 });
     },
   );
 
   test.each([
     ["A", 0],
+    ["C", 3],
     ["V", 3],
     ["P", 3],
     ["U", 3],
@@ -152,7 +162,7 @@ describe("NEWS2 scoring", () => {
       [5, false, "news2_guidance_med"],
       [6, false, "news2_guidance_med"],
       [3, true, "news2_guidance_any3"],
-      [5, true, "news2_guidance_any3"],
+      [5, true, "news2_guidance_med"],
       [7, false, "news2_guidance_high"],
       [7, true, "news2_guidance_high"],
     ] as const)(

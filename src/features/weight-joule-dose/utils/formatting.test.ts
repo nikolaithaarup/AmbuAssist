@@ -24,10 +24,14 @@ describe("weight/joule/dose formatting", () => {
   test.each([
     [NaN, "—"],
     [0, "0"],
-    [2.4, "2"],
-    [0.25, "0,3"],
+    [2.4, "2,4"],
+    [1.5, "1,5"],
+    [0.8, "0,8"],
+    [0.25, "0,25"],
+    [0.00001,"0,00001"],
+    [0.1 + 0.2,"0,3"],
     [0.004, "0,004"],
-  ])("preserves smart dose formatting for %s", (value, expected) => {
+  ])("preserves calculated dose digits for %s", (value, expected) => {
     expect(fmtSmartDose(value)).toBe(expected);
   });
 
@@ -35,10 +39,10 @@ describe("weight/joule/dose formatting", () => {
     [NaN, "—"],
     [0, "0"],
     [2, "2"],
-    [2.25, "2,3"],
+    [2.25, "2,25"],
     [0.25, "0,25"],
     [0.025, "0,025"],
-  ])("preserves smart volume formatting for %s", (value, expected) => {
+  ])("preserves calculated volume digits for %s", (value, expected) => {
     expect(fmtSmartMl(value)).toBe(expected);
   });
 

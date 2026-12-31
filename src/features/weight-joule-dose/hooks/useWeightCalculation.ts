@@ -14,7 +14,7 @@ export function useWeightCalculation(
     // Outside that range a measured weight is required for energy/doses.
     const estKg = canEstimateWeightFromAge(years) ? years * 2 + 8 : NaN;
     const overrideKg = toNum(weightKgOverride);
-    const weightKg = Number.isFinite(overrideKg) && overrideKg > 0 ? overrideKg : estKg;
+    const weightKg = weightKgOverride.trim() === "" ? estKg : Number.isFinite(overrideKg) && overrideKg > 0 ? overrideKg : NaN;
     return { estKg, weightKg };
   }, [ageYears, weightKgOverride]);
 }

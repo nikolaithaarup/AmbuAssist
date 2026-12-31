@@ -31,6 +31,9 @@ export function calculateMedicationDose({
   concentration,
   concUnit,
 }: MedicationCalculationInput): MedicationCalculationResult {
+  if (!Number.isFinite(weightKg) || weightKg <= 0 || !Number.isFinite(dosePerKg) || dosePerKg <= 0) {
+    return { rawDoseDisplay: NaN, finalDoseDisplay: NaN, capped: false, ml: NaN };
+  }
   let rawDoseDisplay = NaN;
   let finalDoseDisplay = NaN;
   let capped = false;

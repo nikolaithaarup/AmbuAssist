@@ -47,7 +47,7 @@ import {
   unitLabel,
 } from "./utils/formatting";
 import { toNum } from "./utils/parsing";
-import { newMed, nextUnit, tOr } from "./utils/stateHelpers";
+import { newMed, nextUnit, tOr, changeDoseUnit, changeConcentrationUnit } from "./utils/stateHelpers";
 
 export function WeightJouleDoseScreen() {
   const { settings, setSettings, resetSettings, isReady } = useSettings();
@@ -70,6 +70,7 @@ export function WeightJouleDoseScreen() {
 
   const [draft, setDraft] = useState<AppSettings>(safeSettings);
   const [medText, setMedText] = useState<Record<string, MedFieldText>>({});
+  const [medInputError, setMedInputError] = useState(false);
   const [expandedMedId, setExpandedMedId] = useState<string | null>(null);
 
   const MEDICINE_FOLDER_URL =
@@ -179,7 +180,14 @@ export function WeightJouleDoseScreen() {
     return { ...p, meds };
   };
 
+  const validatePending = () => {
+    const valid = Object.values(medText).every(fields => Object.values(fields).every(value =>
+      value === undefined || value.trim() === "" || (Number.isFinite(toNum(value)) && toNum(value) >= 0)));
+    setMedInputError(!valid);
+    return valid;
+  };
   const saveSettings = () => {
+    if (!validatePending()) return;
     const next = commitMedText(draft);
     setDraft(next);
     setSettings(next);
@@ -365,6 +373,7 @@ export function WeightJouleDoseScreen() {
 
                       <View style={{ gap: 6 }}>
                         <Label>{tOr(t, "settings_med_dose", "Dose")}</Label>
+                        {m.dosePerKg <= 0 ? <Subtle>{draft.language === "da" ? "Angiv dosis i valgt enhed. IE kan ikke omregnes til masse." : "Enter the dose in the selected unit. IU cannot be converted to mass."}</Subtle> : null}
 
                         <View
                           style={{
@@ -375,23 +384,14 @@ export function WeightJouleDoseScreen() {
                         >
                           <TouchableOpacity
                             activeOpacity={0.7}
-                            onPress={() =>
-                              setDraft((p) => ({
-                                ...p,
-                                meds: (p.meds ?? []).map((x) =>
-                                  x.id === m.id
-                                    ? {
-                                        ...x,
-                                        doseUnit: nextUnit(x.doseUnit),
-                                        concUnit:
-                                          nextUnit(x.doseUnit) === "IE"
-                                            ? "IE"
-                                            : x.concUnit,
-                                      }
-                                    : x,
-                                ),
-                              }))
-                            }
+                            testID={`wjd-med-dose-unit-${m.id}`}
+                            onPress={() => {
+                              if (!validatePending()) return;
+                              const committed = commitMedText(draft);
+                              setDraft({ ...committed, meds: committed.meds.map(x => x.id === m.id
+                                ? changeDoseUnit(x, nextUnit(x.doseUnit)) : x) });
+                              setMedText({});
+                            }}
                             hitSlop={{
                               top: 12,
                               bottom: 12,
@@ -419,6 +419,7 @@ export function WeightJouleDoseScreen() {
 
                           <View style={{ flex: 1 }}>
                             <Input
+                              testID={`wjd-med-dose-${m.id}`}
                               value={
                                 medText[m.id]?.dosePerKg ??
                                 (m.dosePerKg === undefined
@@ -437,6 +438,7 @@ export function WeightJouleDoseScreen() {
                                   (m.dosePerKg === undefined
                                     ? ""
                                     : fmtNum(m.dosePerKg));
+                                if (tt.trim() !== "" && (!Number.isFinite(toNum(tt)) || toNum(tt) < 0)) { setMedInputError(true); return; }
 
                                 if (tt.trim() === "") {
                                   setDraft((p) => ({
@@ -506,6 +508,7 @@ export function WeightJouleDoseScreen() {
                                   (m.maxDose === undefined
                                     ? ""
                                     : fmtNum(m.maxDose));
+                                if (tt.trim() !== "" && (!Number.isFinite(toNum(tt)) || toNum(tt) < 0)) { setMedInputError(true); return; }
 
                                 setDraft((p) => ({
                                   ...p,
@@ -553,22 +556,18 @@ export function WeightJouleDoseScreen() {
                         >
                           <TouchableOpacity
                             activeOpacity={0.7}
-                            onPress={() =>
-                              setDraft((p) => ({
-                                ...p,
-                                meds: (p.meds ?? []).map((x) => {
-                                  if (x.id !== m.id) return x;
-
-                                  if (x.doseUnit === "IE")
-                                    return { ...x, concUnit: "IE" };
-
-                                  const next = nextUnit(
-                                    (x.concUnit ?? "mg") as DoseUnit,
-                                  );
-                                  return { ...x, concUnit: next };
-                                }),
-                              }))
-                            }
+                            testID={`wjd-med-conc-unit-${m.id}`}
+                            onPress={() => {
+                              if (!validatePending()) return;
+                              const committed = commitMedText(draft);
+                              setDraft({ ...committed, meds: committed.meds.map(x => {
+                                if (x.id !== m.id || x.doseUnit === "IE") return x;
+                                const current = x.concUnit ?? x.doseUnit;
+                                const next = nextUnit(current);
+                                return changeConcentrationUnit(x, next === "IE" ? "ug" : next);
+                              }) });
+                              setMedText({});
+                            }}
                             hitSlop={{
                               top: 12,
                               bottom: 12,
@@ -617,6 +616,7 @@ export function WeightJouleDoseScreen() {
                                   (m.concentration === undefined
                                     ? ""
                                     : fmtNum(m.concentration));
+                                if (tt.trim() !== "" && (!Number.isFinite(toNum(tt)) || toNum(tt) < 0)) { setMedInputError(true); return; }
 
                                 setDraft((p) => ({
                                   ...p,
@@ -708,6 +708,7 @@ export function WeightJouleDoseScreen() {
               )}
             </Card>
 
+            {medInputError ? <Text style={{color:theme.colors.warn}}>{draft.language === "da" ? "Ret ugyldige medicinværdier inden du gemmer eller skifter enhed." : "Correct invalid medication values before saving or changing units."}</Text> : null}
             <PrimaryButton label={t("settings_save")} onPress={saveSettings} />
 
             <Pressable

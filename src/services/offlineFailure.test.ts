@@ -29,7 +29,7 @@ import {
   loadVisitationData,
 } from "./visitationService";
 import type { BackendVisitationData } from "./visitationSchema";
-import { getHospitalPhoneNumbersByCode } from "../dev/hospitalNumbers";
+import { getHospitalPhoneNumber, getHospitalPhoneNumbersByCode } from "../dev/hospitalNumbers";
 
 const mockGetItem = AsyncStorage.getItem as jest.Mock;
 const mockSetItem = AsyncStorage.setItem as jest.Mock;
@@ -120,6 +120,13 @@ describe("offline and failure behavior", () => {
       expect(mockSetItem).toHaveBeenCalledTimes(1);
     });
 
+    test("known support tombstone suppresses bundled phone", async () => {
+      const id = NEW_SUPPORT_NUMBERS[0].id;
+      mockGetDocs.mockResolvedValue(supportSnapshot([{id,data:{deleted:true}}]));
+      const rows = await getSupportNumbers();
+      expect(rows.map(item=>item.id)).not.toContain(id);
+      expect(mockSetItem).toHaveBeenCalledWith(expect.any(String),expect.stringContaining('"active":false'));
+    });
     test("uses validated cache when Firestore is unavailable", async () => {
       const cached = cachedVisitation();
       mockGetItem.mockResolvedValue(JSON.stringify(cached));
@@ -204,6 +211,13 @@ describe("offline and failure behavior", () => {
       expect(result).toHaveLength(3);
     });
 
+    test("known support tombstone suppresses bundled phone", async () => {
+      const id = NEW_SUPPORT_NUMBERS[0].id;
+      mockGetDocs.mockResolvedValue(supportSnapshot([{id,data:{deleted:true}}]));
+      const rows = await getSupportNumbers();
+      expect(rows.map(item=>item.id)).not.toContain(id);
+      expect(mockSetItem).toHaveBeenCalledWith(expect.any(String),expect.stringContaining('"active":false'));
+    });
     test("uses validated cache when Firestore is unavailable", async () => {
       mockGetItem.mockResolvedValue(JSON.stringify(cached));
       mockGetDocs.mockRejectedValue(new Error("offline"));
@@ -269,6 +283,16 @@ describe("offline and failure behavior", () => {
     await expect(getReference("news2")).resolves.toBeNull();
   });
 
+  test("successful all-inactive directory stays empty online and offline", async () => {
+    mockGetDocs.mockResolvedValue(supportSnapshot([{id:"inactive",data:{hospitalCode:"RH", specialtyKey:"main", active:false, phone:"+4512345678"}}]));
+    await expect(getHospitalPhoneNumbersByCode("RH")).resolves.toEqual([]);
+    mockGetDocs.mockRejectedValue(new Error("offline"));
+    await expect(getHospitalPhoneNumbersByCode("RH")).resolves.toEqual([]);
+  });
+  test("an unrelated specialty is not substituted for a requested contact", async () => {
+    mockGetDocs.mockResolvedValue(supportSnapshot([{id:"other", data:{hospitalCode:"SYNTHETIC", specialtyKey:"cardiology", active:true, phone:"+4512345678", displayNameDa:"Other",displayNameEn:"Other"}}]));
+    await expect(getHospitalPhoneNumber("SYNTHETIC", "trombolyse")).resolves.toBeNull();
+  });
   test("uses complete bundled hospital numbers when Firestore is unavailable", async () => {
     mockGetDocs.mockRejectedValue(new Error("offline"));
 

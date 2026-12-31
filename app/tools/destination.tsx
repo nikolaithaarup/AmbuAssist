@@ -631,7 +631,15 @@ export default function DestinationTool() {
     setStreetRouteNeedsPostalCode(false);
   };
 
+  // Manual intent takes precedence. Do not allow a previously started GPS
+  // request to replace the user's verified manual location or display a stale error.
+  const invalidatePendingLocation = () => {
+    if (!locationInFlightRef.current) return;
+    locationRequestRef.current += 1;
+    setDetectingLocation(false);
+  };
   const toggleSearchVisible = () => {
+    invalidatePendingLocation();
     setSearchVisible((prev) => {
       const next = !prev;
       closeAllDropdowns();
@@ -995,7 +1003,6 @@ export default function DestinationTool() {
         const preferred =
           results.find((item) => item.specialtyKey === selectedSpecialtyKey) ??
           results.find((item) => item.specialtyKey === "main") ??
-          results[0] ??
           null;
 
         setSelectedPhoneId(preferred?.id ?? "");
@@ -1148,6 +1155,7 @@ export default function DestinationTool() {
   };
 
   const handleStreetChange = (text: string) => {
+    invalidatePendingLocation();
     setGpsStreetNeedsDetails(false);
     setPendingAddressCandidates([]);
     pendingGeocodeContextRef.current = null;
@@ -1488,6 +1496,7 @@ export default function DestinationTool() {
         }
       }
 
+      if (!locationMountedRef.current || requestId !== locationRequestRef.current) return;
       setLocationStatus("locating");
       const locationStartedAt = Date.now();
       let pos: Location.LocationObject | null = null;
@@ -1499,9 +1508,11 @@ export default function DestinationTool() {
           const candidate = await withTimeout(
             Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
           );
+          if (!locationMountedRef.current || requestId !== locationRequestRef.current) return;
           pos = candidate;
           if (isAccurateEnough(candidate)) break;
         } catch (error) {
+          if (!locationMountedRef.current || requestId !== locationRequestRef.current) return;
           timedOut = String((error as Error)?.message).includes("LOCATION_TIMEOUT");
         }
       }
@@ -1511,6 +1522,7 @@ export default function DestinationTool() {
           maxAge: LOCATION_POLICY.maximumCachedAgeMs,
           requiredAccuracy: LOCATION_POLICY.maximumAccuracyMeters,
         });
+        if (!locationMountedRef.current || requestId !== locationRequestRef.current) return;
         if (cached && isAcceptableCachedLocation(cached)) {
           pos = cached;
           locationSource = "cached";
@@ -2145,7 +2157,7 @@ export default function DestinationTool() {
                 </View>
               ) : (
                 <Text style={{ color: theme.colors.mutedText, fontSize: 13 }}>
-                  {lang === "da" ? "Intet telefonnummer fundet." : "No phone number found."}
+                  {lang === "da" ? "Ingen verificeret kontakt for visitationsvalg. Brug godkendt kontaktliste." : "No verified contact for this destination selection. Use the approved contact directory."}
                 </Text>
               )}
 
@@ -2226,7 +2238,7 @@ export default function DestinationTool() {
               <Pressable
                 testID="destination-change-location"
                 accessibilityRole="button"
-                onPress={() => setSearchVisible(true)}
+                onPress={() => { invalidatePendingLocation(); setSearchVisible(true); }}
                 style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 6 }}
               >
                 <Text style={{ color: theme.colors.accentMuted, fontWeight: "800" }}>
@@ -2649,6 +2661,7 @@ export default function DestinationTool() {
                 options={[]}
                 sections={manualLocationSections}
                 onSelect={(option) => {
+                  invalidatePendingLocation();
                   const separator = option.indexOf(":");
                   const kind = option.slice(0, separator);
                   const value = option.slice(separator + 1);
@@ -2788,9 +2801,10 @@ export default function DestinationTool() {
               testID="destination-manual-hospital-toggle"
               accessibilityRole="button"
               accessibilityState={{ expanded: manualHospitalSectionVisible }}
-              onPress={() =>
-                setManualHospitalSectionVisible((current) => !current)
-              }
+              onPress={() => {
+                invalidatePendingLocation();
+                setManualHospitalSectionVisible((current) => !current);
+              }}
               style={({ pressed }) => ({
                 minHeight: 48,
                 alignItems: "center",
@@ -2828,6 +2842,7 @@ export default function DestinationTool() {
                   }}
                   options={MANUAL_HOSPITAL_CODES}
                   onSelect={(value) => {
+                    invalidatePendingLocation();
                     setManualHospitalCode(value);
                     setManualHospitalOpen(false);
                   }}

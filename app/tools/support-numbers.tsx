@@ -5,7 +5,6 @@ import {
   View,
 } from "react-native";
 
-import { SUPPORT_NUMBERS_FALLBACK } from "../../src/data/supportNumbersFallback";
 import { useT } from "../../src/i18n/useT";
 import { openPhoneNumber } from "../../src/services/phoneAction";
 import {
@@ -44,13 +43,9 @@ export default function SupportNumbersPage() {
   const { isExpanded } = useResponsiveLayout();
 
   const [reference, setReference] = useState<ReferenceDoc | null>(null);
-  const [numbers, setNumbers] = useState<SupportNumber[]>(
-    SUPPORT_NUMBERS_FALLBACK.map((item) => ({
-      ...item,
-      phone: normalizePhone(item.phone),
-    })),
-  );
-  const [loading, setLoading] = useState(false);
+  const [numbers, setNumbers] = useState<SupportNumber[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
   const [refreshingFromBackend, setRefreshingFromBackend] = useState(true);
 
   useEffect(() => {
@@ -59,18 +54,16 @@ export default function SupportNumbersPage() {
     async function loadNumbersFromBackend() {
       try {
         setRefreshingFromBackend(true);
-        const backendNumbers = await getSupportNumbers();
+        const backendNumbers = await getSupportNumbers(mode => { if (active) setOffline(mode === "offline"); });
 
         if (!active) return;
 
-        if (backendNumbers.length > 0) {
-          setNumbers(
+        setNumbers(
             backendNumbers.map((item) => ({
               ...item,
               phone: normalizePhone(item.phone),
             })),
           );
-        }
       } catch (error) {
         console.error("Error refreshing support numbers:", error);
       } finally {
@@ -172,6 +165,7 @@ export default function SupportNumbersPage() {
                 <Subtle>{lang === "da" ? "Opdaterer…" : "Updating…"}</Subtle>
               ) : null}
             </View>
+            {offline && !loading ? <Subtle>{lang === "da" ? "Offline kontaktliste – kontrollér aktualitet." : "Offline contact directory – check currency."}</Subtle> : null}
             {loading ? (
               <Text style={{ color: theme.colors.mutedText }}>
                 {lang === "da" ? "Henter supportnumre…" : "Loading support numbers…"}

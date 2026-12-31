@@ -1,3 +1,4 @@
+import { convertDose } from "../../../domain/medication/units";
 import type { DoseUnit, MedConfig } from "../../../state/settings";
 import type { Translate } from "../types";
 
@@ -24,4 +25,25 @@ export function newMed(): MedConfig {
     concentration: undefined,
     concUnit: "mg",
   };
+}
+
+// Mass units preserve the physical quantity. IE is not a mass unit: crossing
+// that boundary requires entering a new dose and concentration, not conversion.
+export function changeDoseUnit(med: MedConfig, next: DoseUnit): MedConfig {
+  if (med.doseUnit === next) return med;
+  if (med.doseUnit === "IE" || next === "IE") {
+    return { ...med, doseUnit: next, dosePerKg: 0, maxDose: undefined,
+      concUnit: next, concentration: undefined };
+  }
+  return { ...med, doseUnit: next,
+    dosePerKg: convertDose(med.dosePerKg, med.doseUnit, next),
+    maxDose: med.maxDose === undefined ? undefined : convertDose(med.maxDose, med.doseUnit, next),
+    concUnit: med.concUnit ?? med.doseUnit };
+}
+export function changeConcentrationUnit(med: MedConfig, next: DoseUnit): MedConfig {
+  const previous = med.concUnit ?? med.doseUnit;
+  if (previous === next) return med;
+  const concentration = med.concentration === undefined || previous === "IE" || next === "IE"
+    ? undefined : convertDose(med.concentration, previous, next);
+  return { ...med, concUnit: next, concentration };
 }

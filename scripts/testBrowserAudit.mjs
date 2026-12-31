@@ -379,6 +379,53 @@ async function run() {
         await page.goto(origin + "/home");
       }
       if (viewport.width === 430) {
+        for (const [route,id] of [["weight-joule-dose","dose-containment"],["trombolysis","thrombolysis-containment"]]) {
+          await page.goto(origin+"/tools/"+route);
+          await page.getByTestId(id).waitFor({state:"visible"});
+          assert.equal(await page.getByTestId("weight-joule-result").count(),0);
+          assert.equal(await page.getByTestId("wjd-compact-doses").count(),0);
+          assert.equal(await page.getByTestId("trombolysis-primary-result").count(),0);
+        }
+        await page.goto(origin+"/tools/assessment-tools/news2");
+        await page.getByText("NEWS2: —",{exact:true}).waitFor({state:"visible"});
+        assert.equal(await page.getByText(/Lav risiko|Low risk/).count(),0);
+        await page.getByLabel("Resp. frekvens (RF)",{exact:true}).fill("16");
+        await page.getByLabel("SpO₂",{exact:true}).fill("101");
+        assert.equal(await page.getByText("NEWS2: —",{exact:true}).count(),1);
+        await page.getByLabel("SpO₂",{exact:true}).fill("97");
+        await page.getByLabel("Systolisk BT",{exact:true}).fill("120");
+        await page.getByLabel("Puls",{exact:true}).fill("72");
+        await page.getByLabel("Temperatur",{exact:true}).fill("37");
+        await page.getByRole("button",{name:"Nej",exact:true}).click();
+        await page.getByRole("button",{name:"A",exact:true}).click();
+        await page.getByText("NEWS2: 0",{exact:true}).waitFor({state:"visible"});
+        await page.getByRole("button",{name:"C",exact:true}).click();
+        await page.getByText("NEWS2: 3",{exact:true}).waitFor({state:"visible"});
+        await page.getByText(/Enkelt-parameter: 3 point/).waitFor();
+        await page.getByRole("button",{name:"A",exact:true}).click();
+        await page.getByRole("button",{name:"Skala 2",exact:true}).click();
+        await page.getByText("NEWS2: 0",{exact:true}).waitFor({state:"visible"});
+        await page.getByLabel("SpO₂",{exact:true}).fill("93");
+        await page.getByText("NEWS2: 0",{exact:true}).waitFor({state:"visible"});
+        await page.getByRole("button",{name:"Ja",exact:true}).click();
+        await page.getByText("NEWS2: 3",{exact:true}).waitFor({state:"visible"});
+        await page.getByLabel("SpO₂",{exact:true}).fill("97");
+        await page.getByText("NEWS2: 5",{exact:true}).waitFor({state:"visible"});
+        await page.goto(origin+"/tools/assessment-tools/neurological");
+        for(let i=1;i<=15;i++){
+          await page.getByText("Trin "+i+" af 15",{exact:true}).waitFor({state:"visible"});
+          await page.getByRole("button").filter({has:page.getByText("0",{exact:true})}).first().click();
+        }
+        await page.getByText(/Stroke kan ikke udelukkes, heller ikke ved 0/).waitFor({state:"visible"});
+        assert.equal(await page.getByText(/Ingen apopleksisymptomer/).count(),0);
+        await page.getByRole("button",{name:"Start forfra",exact:true}).click();
+        for(let i=1;i<=15;i++){
+          await page.getByText("Trin "+i+" af 15",{exact:true}).waitFor({state:"visible"});
+          await page.getByRole("button",{name:"Ikke vurderet",exact:true}).click();
+        }
+        await page.getByText("Ingen totalscore",{exact:true}).waitFor({state:"visible"});
+        await page.getByRole("tab",{name:"HINTS",exact:true}).click();
+        await page.getByTestId("hints-containment").waitFor({state:"visible"});
         // Burn estimation: partial region labels and live horizontal wheel in real RN Web.
         await page.goto(origin + "/tools/brandsaar");
         const arm=page.getByTestId("burn-map-leftArm");
@@ -402,10 +449,11 @@ async function run() {
         await page.waitForFunction(()=>Math.abs(document.querySelector('[data-testid="wjd-ruler-track-weight"]')?.scrollLeft-69*36)<2);
         await wheel.evaluate(el=>{el.scrollLeft=79*36;});
         await page.waitForFunction(()=>document.querySelector('[data-testid="burn-weight"]')?.value==="80");
-        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-fluid-total"]')?.textContent?.replace(/[^0-9]/g,"")==="4320");
+        await page.getByTestId("burn-fluid-containment").waitFor({state:"visible"});
+        assert.equal(await page.getByTestId("burn-fluid-total").count(),0,"No fluid output below threshold");
         await wheel.evaluate(el=>{el.scrollLeft=89*36;});
         await page.waitForFunction(()=>document.querySelector('[data-testid="burn-weight"]')?.value==="90");
-        await page.waitForFunction(()=>document.querySelector('[data-testid="burn-fluid-total"]')?.textContent?.replace(/[^0-9]/g,"")==="4860");
+        assert.equal(await page.getByTestId("burn-fluid-total").count(),0,"Weight changes must not reopen an unsafe output");
 
         // A fresh child assessment displays only the child artwork.
         await page.goto(origin + "/tools/brandsaar");
@@ -460,11 +508,23 @@ async function run() {
         assert.equal(await electrolytes.getAttribute("aria-expanded"),"false");
         await page.getByRole("button",{name:"Vurdering",exact:true}).click();
         await assertVgasBounds();
-        await page.getByText("Syre-base: ufuldstændig (pH, pCO₂ og HCO₃ kræves).",{exact:true}).waitFor({state:"visible"});
-        const details=page.getByRole("button",{name:"Alle fund og forbehold",exact:true});
-        assert.equal(await details.getAttribute("aria-expanded"),"false");
-        await details.click();
-        assert.equal(await details.getAttribute("aria-expanded"),"true");
+        await page.getByTestId("vgas-interpretation-containment").waitFor({state:"visible"});
+        await page.getByTestId("vgas-raw-ph").getByText("7,3",{exact:false}).first().waitFor({state:"visible"});
+        assert.equal(await page.getByText(/Ingen mønstre|No patterns/).count(),0);
+        assert.equal(await page.getByRole("button",{name:"Alle fund og forbehold",exact:true}).count(),0);
+        for (const legacy of ["acid-base","infection"]) {
+          await page.goto(origin+"/tools/assessment-tools/bloodgas/"+legacy);
+          const gate = page.getByRole("button",{name:"Jeg forstår",exact:true});
+          const toolbar = page.getByTestId("vgas-toolbar");
+          await gate.or(toolbar).first().waitFor({state:"visible"});
+          if(await gate.isVisible()) await gate.click();
+          await toolbar.waitFor({state:"visible"});
+          await page.getByRole("button",{name:"Syre-base",exact:true}).click();
+          await page.getByLabel("pH",{exact:true}).fill("7,3");
+          await page.getByRole("button",{name:"Vurdering",exact:true}).click();
+          await page.getByTestId("vgas-interpretation-containment").waitFor({state:"visible"});
+          assert.equal(await page.getByText(/Ingen mønstre|No patterns/).count(),0);
+        }
 
         await page.goto(origin + "/tools/assessment-tools/spinal-trauma");
         await page.getByText("NKR - Rygsøjletraume", { exact: true }).waitFor({ state: "visible" });

@@ -1,7 +1,7 @@
 import type { Key } from "../../i18n/strings";
 import { useT } from "../../i18n/useT";
 import type { ReferenceDoc } from "../../services/referenceService";
-import { classifyBvc, sumAssessmentAnswers } from "../../domain/assessments/simpleScores";
+
 import {
   FixedChoiceAssessment,
   type FixedChoiceItem,
@@ -57,14 +57,8 @@ export default function BvcContent({ lang, reference }: { lang: "en" | "da"; ref
       title={t("bvc_title")}
       intro={lang === "da" ? `Brøset Violence Checklist: Korttidsvurdering (næste døgn). ${baseline.da}` : `Brøset Violence Checklist: Short-term assessment (next 24 hours). ${baseline.en}`}
       items={items}
-      evaluate={(answers) => {
-        const total = sumAssessmentAnswers(definitions.map((item) => item.id), answers);
-        const risk = classifyBvc(total);
-        return {
-          score: `${t("bvc_scoreLabel")} ${total} / 6`,
-          interpretation: risk === "low" ? t("bvc_low") : risk === "moderate" ? t("bvc_mod") : t("bvc_high"),
-          supportingText: t("bvc_result_disclaimer"),
-        };
+      evaluate={() => {
+        return { score: lang === "da" ? "Resultat tilbageholdt" : "Result withheld", interpretation: lang === "da" ? "Klinisk anvendelse og fortolkning afventer verifikation. Brug gældende godkendt instruks." : "Clinical applicability and interpretation await verification. Follow current approved instructions." };
       }}
       reference={sourceReference}
       lang={lang}

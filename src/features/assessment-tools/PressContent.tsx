@@ -56,12 +56,8 @@ export default function PressContent({ lang, reference }: {
       </Card>
       {flow.state.completed ? (
         <AssessmentResultCard
-          score={`${t("press_part1_score")} ${result.part1Score} · ${t("press_part2_score")} ${result.part2Score}`}
-          interpretation={
-            result.part1Positive
-              ? t("press_part1_positive")
-              : t("press_part1_negative")
-          }
+          score={lang === "da" ? "Resultat tilbageholdt" : "Result withheld"}
+          interpretation={lang === "da" ? "Præhospital fortolkning af PreSS afventer verifikation af gældende regional instruks." : "Prehospital PreSS interpretation awaits verification of the current regional instruction."}
           supportingText={t("press_result_disclaimer")}
           onReview={flow.back}
           onRestart={flow.restart}

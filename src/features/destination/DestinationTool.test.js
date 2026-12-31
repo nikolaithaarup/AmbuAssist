@@ -179,7 +179,7 @@ describe("DestinationTool simplified entry flow", () => {
     ["BBH_neuro", "neurology", "+45 38 64 73 60", true],
     ["BBH_psykiatri", "psykiatri", "+4538647360", false],
     ["BBH_neuro", "neurology", "+4512345678", false],
-  ])("checks conflicts before offering a call for %s (%s, %s)", async (id, specialtyKey, phone, conflicted) => {
+  ])("never auto-selects an unrelated contact for %s (%s, %s)", async (id, specialtyKey, phone) => {
     jest.requireMock("../../dev/hospitalNumbers").getHospitalPhoneNumbersByCode.mockResolvedValue([{
       hospitalCode: "BBH", id, specialtyKey, phone, displayNameDa: specialtyKey, source: "bundled",
     }]);
@@ -191,8 +191,8 @@ describe("DestinationTool simplified entry flow", () => {
     await pressGps(renderer.root);
     expect(renderedText(renderer.root)).toContain("BBH");
     const has = (testID) => renderer.root.findAllByProps({ testID }).length > 0;
-    expect(has("destination-contact-conflict")).toBe(conflicted);
-    expect(has("destination-phone-call")).toBe(!conflicted);
+    expect(has("destination-contact-conflict")).toBe(false);
+    expect(has("destination-phone-call")).toBe(false);
   });
 
   describe("receiving site confirmation", () => {
@@ -983,6 +983,25 @@ describe("DestinationTool simplified entry flow", () => {
     } finally {
       if (originalOs) Object.defineProperty(Platform, "OS", originalOs);
     }
+  });
+
+  test("manual municipality wins over a late GPS position", async () => {
+    let resolvePosition;
+    mockGetCurrentPosition.mockImplementationOnce(() => new Promise(resolve => { resolvePosition = resolve; }));
+    const renderer = await renderTool();
+    const root = renderer.root;
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(typeof resolvePosition).toBe("function");
+    await act(async () => {
+      gpsChoiceButton(root, "destination-manual-address-toggle").props.onPress();
+    });
+    await act(async () => {
+      root.findAllByType(TextInput).find(n => ["Adresse eller kommune", "Address or municipality"].includes(n.props.accessibilityLabel)).props.onChangeText("Hillerød");
+    });
+    expect(renderedText(root)).toContain("NOH");
+    await act(async () => { resolvePosition(location()); await Promise.resolve(); });
+    expect(renderedText(root)).toContain("NOH");
+    expect(mockReverseGeocode).not.toHaveBeenCalled();
   });
 
   test("ignores a repeated GPS press while the first request is in flight", async () => {

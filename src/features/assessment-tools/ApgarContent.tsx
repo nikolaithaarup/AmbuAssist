@@ -1,7 +1,7 @@
 import type { Key } from "../../i18n/strings";
 import { useT } from "../../i18n/useT";
 import type { ReferenceDoc } from "../../services/referenceService";
-import { classifyApgar, sumAssessmentAnswers } from "../../domain/assessments/simpleScores";
+
 import {
   FixedChoiceAssessment,
   type FixedChoiceItem,
@@ -33,16 +33,10 @@ export default function ApgarContent({ lang, reference }: { lang: "en" | "da"; r
   return (
     <FixedChoiceAssessment
       title={t("apgar_title")}
-      intro={t("apgar_sub")}
+      intro={t("apgar_sub") + (lang === "da" ? " · Reference, resultat tilbageholdt." : " · Reference, result withheld.")}
       items={items}
-      evaluate={(answers) => {
-        const total = sumAssessmentAnswers(definitions.map((item) => item.id), answers);
-        const interpretationKey = { ok: "apgar_interp_ok", moderate: "apgar_interp_mod", critical: "apgar_interp_crit" }[classifyApgar(total)] as Key;
-        return {
-          score: `${t("apgar_scoreLabel")} ${total} / 10`,
-          interpretation: t(interpretationKey),
-          supportingText: t("apgar_result_disclaimer"),
-        };
+      evaluate={() => {
+        return { score: lang === "da" ? "Resultat tilbageholdt" : "Result withheld", interpretation: lang === "da" ? "Klinisk anvendelse og fortolkning afventer verifikation. Brug gældende godkendt instruks." : "Clinical applicability and interpretation await verification. Follow current approved instructions." };
       }}
       reference={reference}
       lang={lang}

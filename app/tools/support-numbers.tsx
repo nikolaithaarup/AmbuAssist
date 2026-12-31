@@ -5,7 +5,6 @@ import {
   View,
 } from "react-native";
 
-import { SUPPORT_NUMBERS_FALLBACK } from "../../src/data/supportNumbersFallback";
 import { useT } from "../../src/i18n/useT";
 import { openPhoneNumber } from "../../src/services/phoneAction";
 import {
@@ -44,13 +43,8 @@ export default function SupportNumbersPage() {
   const { isExpanded } = useResponsiveLayout();
 
   const [reference, setReference] = useState<ReferenceDoc | null>(null);
-  const [numbers, setNumbers] = useState<SupportNumber[]>(
-    SUPPORT_NUMBERS_FALLBACK.map((item) => ({
-      ...item,
-      phone: normalizePhone(item.phone),
-    })),
-  );
-  const [loading, setLoading] = useState(false);
+  const [numbers, setNumbers] = useState<SupportNumber[]>([]);
+  const [loading, setLoading] = useState(true);
   const [refreshingFromBackend, setRefreshingFromBackend] = useState(true);
 
   useEffect(() => {
@@ -63,15 +57,14 @@ export default function SupportNumbersPage() {
 
         if (!active) return;
 
-        if (backendNumbers.length > 0) {
-          setNumbers(
-            backendNumbers.map((item) => ({
-              ...item,
-              phone: normalizePhone(item.phone),
-            })),
-          );
-        }
+        setNumbers(
+          backendNumbers.map((item) => ({
+            ...item,
+            phone: normalizePhone(item.phone),
+          })),
+        );
       } catch (error) {
+        if (active) setNumbers([]);
         console.error("Error refreshing support numbers:", error);
       } finally {
         if (active) {
@@ -178,7 +171,7 @@ export default function SupportNumbersPage() {
               </Text>
             ) : sortedNumbers.length === 0 ? (
               <Text style={{ color: theme.colors.mutedText }}>
-                {lang === "da" ? "Ingen supportnumre fundet endnu." : "No support numbers found yet."}
+                {lang === "da" ? "Ingen verificerede aktive supportnumre. Brug godkendt lokal kontaktliste." : "No verified active support numbers. Use the approved local contact directory."}
               </Text>
             ) : (
               <View

@@ -51,6 +51,8 @@ Adressekilderne dokumenterer placering. Rabatter og vilkår bygger på den særs
 
 - Hillerød Smørrebrød (kontrolleret 2. januar 2027): [officiel kontaktside](https://www.hilleroedsmoerrebroed.dk/kontakt) angiver Frederiksværksgade 63, 3400 Hillerød, +45 48 26 66 13 samt åbningstiderne. [Menukort](https://www.hilleroedsmoerrebroed.dk/menukort) er den valgte offentlige hjemmeside; 20 % på menukortet ved fremvisning af gyldigt medarbejder-ID eller fremmøde i uniform, bekræftet 2. januar 2027. Neutral navneflise, ingen foto eller uverificeret GPS-position; ingen rabat ved onlinekøb eller levering antages.
 
+- 7-Eleven – Nordsjællands Hospital (kontrolleret 2. januar 2027): [officiel butiksoversigt](https://7-eleven.dk/find-butik) angiver Dyrehavevej 29, 3400 Hillerød og normalt åbent alle dage 06:00–21:00. Personalerabat på udvalgte varer for sundhedspersonale i uniform ved fremvisning af medarbejder-ID, bekræftet mundtligt 2. januar 2027. Spørg i butikken om de aktuelle tilbud; ingen fast procent eller specificerede varer er bekræftet. Kun denne filial, neutral navneflise, intet offentligt filialtelefonnummer eller uverificeret GPS-punkt. Ingen rabat ved onlinekøb eller levering antages.
+
 Link og telefon er offentlige kontaktveje, ikke en bekræftelse af onlinebestilling eller rabat via hjemmeside. Vis kun filialens kontrollerede telefonnummer. Kritiske vilkår er uændrede. Korttjenesten vælges ved første tryk på adressen; appen kan huske udelukkende det valgte navn lokalt på enheden. Foretrukken kortapp på OS-niveau kan ikke aflæses sikkert i en PWA. Brugeren kan skifte korttjeneste; appen sender kun destinationsadressen til den valgte korttjeneste ved tryk.
 
 

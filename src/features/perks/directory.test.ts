@@ -113,9 +113,9 @@ const search = (filters: Partial<Filters> = {}, distances = new Map<string, numb
   findPlaces(release, { category: "all", area: "all", query: "", ...filters }, distances);
 
 describe("approved directory", () => {
-  test("contains seven distinct places and nine reviewed locations", () => {
-    expect(search()).toHaveLength(7);
-    expect(search().flatMap(({ matches }) => matches)).toHaveLength(9);
+  test("contains eight distinct places and ten reviewed locations", () => {
+    expect(search()).toHaveLength(8);
+    expect(search().flatMap(({ matches }) => matches)).toHaveLength(10);
     expect(search({ query: "Nims", category: "coffee" })).toHaveLength(1);
     expect(search({ query: "Nims", category: "cafe" })).toHaveLength(1);
     expect(search({ query: "Nims", category: "pizza" })).toEqual([]);
@@ -126,6 +126,7 @@ describe("approved directory", () => {
     ["rodovre", "roedovre"], ["Siesta Herlev", "herlev"], ["Glostrup 102", "glostrup"],
     ["CAFÉ nims", "ballerup"], ["mcDonald's", "hvidovre"], ["Kettevej", "hvidovre"], ["Kolumbia", "roedovre"], ["Damhustorvet", "roedovre"], ["Café Nanis", "frederiksberg"], ["Finsensvej 18", "frederiksberg"],
     ["Hillerød Smørrebrød", "hilleroed"], ["hilleroed", "hilleroed"], ["Hillerod", "hilleroed"], ["smoerrebroed", "hilleroed"], ["Nordsjælland", "hilleroed"], ["Frederiksvaerksgade 63", "hilleroed"],
+    ["7-Eleven", "hilleroed"], ["Dyrehavevej 29", "hilleroed"], ["Nordsjællands Hospital", "hilleroed"],
     ["kaffe og bageri", "ballerup"], ["coffee and bakery", "ballerup"],
   ])("manual search %s matches branch in %s", (query, expected) => {
     expect(search({ query }).map((row) => row.branch.area)).toContain(expected);
@@ -136,21 +137,24 @@ describe("approved directory", () => {
     expect(findPlaces(shops, { query, category: "all", area: "all" }, new Map())).toHaveLength(1);
   });
 
-  test("Hillerød filter returns only the approved branch and no invented distance", () => {
+  test("Hillerød filter returns the two approved branches and no invented distance", () => {
     const rows = search({ area: "hilleroed" });
-    expect(rows.map(({ branch }) => branch.id)).toEqual(["hilleroed-smoerrebroed-frederiksvaerksgade"]);
-    expect(rows[0].distance).toBeUndefined();
+    expect(rows.map(({ branch }) => branch.id).sort()).toEqual(["7eleven-hilleroed-hospital", "hilleroed-smoerrebroed-frederiksvaerksgade"]);
+    expect(rows.every(row => row.distance === undefined)).toBe(true);
     expect(search({ query: "3400", area: "hilleroed", category: "cafe" })).toHaveLength(1);
     expect(search({ query: "Hillerød", category: "burger" })).toHaveLength(1);
     expect(search({ query: "Hillerød", area: "glostrup" })).toEqual([]);
     expect(readPublished(published, "2027-01-01", true).map(shop => shop.id)).not.toContain("hilleroed-smoerrebroed");
-    expect(mapLinks(rows[0].branch)["Google Maps"]).toBe("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Frederiksværksgade 63, 3400 Hillerød"));
+    expect(readPublished(published, "2027-01-01", true).map(shop => shop.id)).not.toContain("7eleven");
+    expect(search({ query: "7-Eleven", area: "hilleroed", category: "coffee" })).toHaveLength(1);
+    expect(search({ query: "7-Eleven", area: "herlev" })).toEqual([]);
+    expect(mapLinks(rows.find(row => row.branch.id === "hilleroed-smoerrebroed-frederiksvaerksgade")!.branch)["Google Maps"]).toBe("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Frederiksværksgade 63, 3400 Hillerød"));
   });
 
   test("filter before sorting branches and place missing points last", () => {
     const distances = new Map([["kenneths-ballerup", 5], ["kenneths-roedovre", 0], ["siesta-herlev", 1]]);
     const results = search({}, distances);
-    expect(results.map((row) => row.distance)).toEqual([0, 1, undefined, undefined, undefined, undefined, undefined]);
+    expect(results.map((row) => row.distance)).toEqual([0, 1, undefined, undefined, undefined, undefined, undefined, undefined]);
     expect(results[0].branch.area).toBe("roedovre");
     expect(search({ area: "ballerup", query: "kenneths" }, distances)[0].distance).toBe(5);
     expect(search({ query: "2750 Islevbrovej" }, distances)).toEqual([]);
@@ -182,12 +186,12 @@ describe("approved directory", () => {
 
   test("claim restrictions follow each branch and distinguish firsthand observations", () => {
     const branches = release.flatMap(s => s.branches);
-    expect(branches.filter(b => b.status === "confirmed")).toHaveLength(6);
+    expect(branches.filter(b => b.status === "confirmed")).toHaveLength(7);
     expect(branches.filter(b => b.status === "crew-experienced").map(b => b.id)).toEqual(["mcd-hvidovre-hospital"]);
     expect(branches.filter(b => b.status === "crew-reported").map(b => b.id)).toEqual(["kolumbia-damhustorvet", "nanis-frederiksberg"]);
     for (const b of branches) {
       expect(b.id).not.toMatch(/^demo-/);
-      if (b.id !== "hilleroed-smoerrebroed-frederiksvaerksgade") expect(b.hours).toBeUndefined();
+      if (!["hilleroed-smoerrebroed-frederiksvaerksgade", "7eleven-hilleroed-hospital"].includes(b.id)) expect(b.hours).toBeUndefined();
       if (b.id.startsWith("siesta-")) {
         expect(b.confirmedOn).toBe("2026-12-29");
         expect(b.offer).toBe("20 % på mad og drikke");
@@ -216,6 +220,19 @@ describe("approved directory", () => {
         expect(b.endsOn).toBeUndefined();
         expect(b.restrictions).toBeUndefined();
         expect(JSON.stringify(b)).not.toMatch(/online|levering|hele sortimentet|qr|vis app/i);
+      } else if (b.id === "7eleven-hilleroed-hospital") {
+        expect(b).toMatchObject({
+          status: "confirmed", approved: true, listingApproved: true, verified: true,
+          confirmedOn: "2027-01-02", area: "hilleroed",
+          address: "Dyrehavevej 29, 3400 Hillerød", offer: "Spørg efter personalerabat",
+          scope: "Kun denne butik ved Nordsjællands Hospital. Ingen fast rabatsats oplyst.",
+          instructions: "Sundhedspersonale i uniform kan få rabat på udvalgte varer ved fremvisning af medarbejder-ID. Spørg personalet om de aktuelle tilbud.",
+          purchase: "Køb i butikken.", hours: "Alle dage 06:00–21:00.",
+        });
+        expect(b.point).toBeUndefined();
+        expect(b.phone).toBeUndefined();
+        expect(b.endsOn).toBeUndefined();
+        expect(JSON.stringify(b)).not.toMatch(/\d\s*%|online|levering|hele sortimentet|eller kom i uniform/i);
       } else if (b.id === "nanis-frederiksberg") {
         expect(b.status).toBe("crew-reported");
         expect(b.offer).toBe("Gratis kaffe");
@@ -259,7 +276,7 @@ test("map providers receive only the encoded destination", () => {
 
 
 describe("detail presentation", () => {
-  test("nine published branches keep distinct scope and purchase conditions without repeating equivalent wording", () => {
+  test("ten published branches keep distinct scope and purchase conditions without repeating equivalent wording", () => {
     const terms = Object.fromEntries(release.flatMap(shop => shop.branches.map(b => [b.id, distinctDetailTerms(b)])));
     expect(terms).toEqual({
       "nims-ballerup": { scope: undefined, purchase: undefined },
@@ -270,6 +287,7 @@ describe("detail presentation", () => {
       "mcd-hvidovre-hospital": { scope: "Kun denne restaurant ved Hvidovre Hospital.", purchase: undefined },
       "nanis-frederiksberg": { scope: undefined, purchase: undefined },
       "hilleroed-smoerrebroed-frederiksvaerksgade": { scope: undefined, purchase: "Private køb hos forretningen." },
+      "7eleven-hilleroed-hospital": { scope: "Kun denne butik ved Nordsjællands Hospital. Ingen fast rabatsats oplyst.", purchase: "Køb i butikken." },
       "kolumbia-damhustorvet": { scope: "Kun denne restaurant på Damhustorvet. Rabatomfang og øvrige vilkår er ikke bekræftet.", purchase: undefined },
     });
   });
@@ -283,7 +301,7 @@ describe("detail presentation", () => {
 
 describe("branch contact and map links", () => {
   test("all official contacts belong to the selected branch, and McDonald's has no telephone link", () => {
-    const expected = {"nims-ballerup":["https://cafenims.dk/","+4540540155"],"kenneths-ballerup":["https://www.kennethsbageri.dk/kontakt-os/","+4544978055"],"kenneths-roedovre":["https://www.kennethsbageri.dk/kontakt-os/","+4544240044"],"siesta-herlev":["https://restaurantsiesta.dk/siesta-herlev/kontakt/","+4553875785"],"siesta-glostrup":["https://restaurantsiesta.dk/siesta-glostrup/kontakt/","+4543453484"],"mcd-hvidovre-hospital":["https://www.mcdonalds.com/dk/da-dk/location/hvidovre/hvidovre/kettevej-3/55.html",null],"kolumbia-damhustorvet":["https://kolumbia.dk/","+4531447144"],"nanis-frederiksberg":["https://nanis.dk/","+4524762202"],"hilleroed-smoerrebroed-frederiksvaerksgade":["https://www.hilleroedsmoerrebroed.dk/menukort","+4548266613"]};
+    const expected = {"nims-ballerup":["https://cafenims.dk/","+4540540155"],"kenneths-ballerup":["https://www.kennethsbageri.dk/kontakt-os/","+4544978055"],"kenneths-roedovre":["https://www.kennethsbageri.dk/kontakt-os/","+4544240044"],"siesta-herlev":["https://restaurantsiesta.dk/siesta-herlev/kontakt/","+4553875785"],"siesta-glostrup":["https://restaurantsiesta.dk/siesta-glostrup/kontakt/","+4543453484"],"mcd-hvidovre-hospital":["https://www.mcdonalds.com/dk/da-dk/location/hvidovre/hvidovre/kettevej-3/55.html",null],"kolumbia-damhustorvet":["https://kolumbia.dk/","+4531447144"],"nanis-frederiksberg":["https://nanis.dk/","+4524762202"],"hilleroed-smoerrebroed-frederiksvaerksgade":["https://www.hilleroedsmoerrebroed.dk/menukort","+4548266613"],"7eleven-hilleroed-hospital":["https://7-eleven.dk/find-butik",null]};
     for (const shop of release) for (const b of shop.branches) {
       const [website, phone] = expected[b.id as keyof typeof expected];
       expect(merchantLinks(shop, b)).toEqual({ website, phone: phone ? "tel:" + phone : undefined });

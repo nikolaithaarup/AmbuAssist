@@ -159,5 +159,5 @@ test("release updates are idempotent and observations are never exported as merc
   expect(feedbackManifest(published, "2027-01-01").map((row: { branchId: string }) => row.branchId))
     .toEqual(["nims-ballerup", "kenneths-ballerup", "kenneths-roedovre", "siesta-herlev", "siesta-glostrup"]);
   expect(feedbackManifest(published, "2027-01-02").map((row: { branchId: string }) => row.branchId))
-    .toEqual(["nims-ballerup", "kenneths-ballerup", "kenneths-roedovre", "siesta-herlev", "siesta-glostrup", "hilleroed-smoerrebroed-frederiksvaerksgade"]);
+    .toEqual(["nims-ballerup", "kenneths-ballerup", "kenneths-roedovre", "siesta-herlev", "siesta-glostrup", "hilleroed-smoerrebroed-frederiksvaerksgade", "7eleven-hilleroed-hospital"]);
 });

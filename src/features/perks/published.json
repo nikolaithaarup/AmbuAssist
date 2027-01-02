@@ -250,5 +250,32 @@
         "verified": true
       }
     ]
+  },
+  {
+    "id": "7eleven",
+    "name": "7-Eleven – Nordsjællands Hospital",
+    "categories": [
+      "coffee",
+      "other"
+    ],
+    "branches": [
+      {
+        "id": "7eleven-hilleroed-hospital",
+        "area": "hilleroed",
+        "address": "Dyrehavevej 29, 3400 Hillerød",
+        "offer": "Spørg efter personalerabat",
+        "scope": "Kun denne butik ved Nordsjællands Hospital. Ingen fast rabatsats oplyst.",
+        "instructions": "Sundhedspersonale i uniform kan få rabat på udvalgte varer ved fremvisning af medarbejder-ID. Spørg personalet om de aktuelle tilbud.",
+        "feedbackRevision": "220a657632dbfb3da01b172aa4407e293496bbbfecdcf559066bd91ec10f7839",
+        "purchase": "Køb i butikken.",
+        "hours": "Alle dage 06:00–21:00.",
+        "website": "https://7-eleven.dk/find-butik",
+        "confirmedOn": "2027-01-02",
+        "status": "confirmed",
+        "approved": true,
+        "listingApproved": true,
+        "verified": true
+      }
+    ]
   }
 ]

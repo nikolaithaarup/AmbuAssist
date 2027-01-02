@@ -27,6 +27,10 @@ const release = {
     claim: "Oplyst af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
     restriction: "Typisk ved fremmøde i uniform.",
   },
+  "hilleroed-smoerrebroed": {
+    ids: ["hilleroed-smoerrebroed-frederiksvaerksgade"],
+    claim: "Vis gyldigt medarbejder-ID eller kom i uniform.",
+  },
   "kolumbia": {
     ids: ["kolumbia-damhustorvet"],
     claim: "Oplyst af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
@@ -79,6 +83,7 @@ export async function checkSignedOutPerks(browser, origin) {
       [401, "/tools/crew-perk?id=kenneths-roedovre&demo=1&review=1", "Velkommen til AmbuAssist"],
       [403, "/tools/crew-perks?demo=1&review=1", "AmbuAssist-adgang mangler"],
       [403, "/tools/crew-perk?id=nims-ballerup", "AmbuAssist-adgang mangler"],
+      [401, "/tools/crew-perk?id=hilleroed-smoerrebroed-frederiksvaerksgade", "Velkommen til AmbuAssist"],
       ["offline", "/tools/crew-perk?id=siesta-glostrup&review=1", "Adgang kunne ikke kontrolleres"],
     ]) {
       response = status;
@@ -130,7 +135,19 @@ async function checkLocation(page, list) {
   await list.getByTestId("restaurant-siesta").getByText(/Glostrup/).first().waitFor();
   assert.equal(await list.getByTestId("kenneths-bageri").count(), 0);
   await list.getByRole("button", { name: "Nulstil filtre" }).press("Enter");
-  await list.getByText(/6 steder · 8 afdelinger/i).waitFor();
+  await list.getByText(/7 steder · 9 afdelinger/i).waitFor();
+  await area.press("Enter");
+  await list.getByRole("button", { name: "Hillerød", exact: true }).press("Enter");
+  await list.getByTestId("hilleroed-smoerrebroed").getByText(/20 % på menukortet/).waitFor();
+  assert.equal(await list.getByTestId("cafe-nims").count(), 0);
+  assert.equal(await list.getByTestId("restaurant-siesta").count(), 0);
+  await list.getByRole("button", { name: "Nulstil filtre" }).press("Enter");
+  const search = list.getByLabel("Søg efter sted, adresse eller kategori");
+  await search.fill("hilleroed");
+  await list.getByTestId("hilleroed-smoerrebroed").waitFor();
+  assert.equal(await list.getByTestId("kenneths-bageri").count(), 0);
+  await list.getByRole("button", { name: "Nulstil filtre" }).press("Enter");
+  await list.getByText(/7 steder · 9 afdelinger/i).waitFor();
 }
 
 // Start from an authorized home page. Never submit an offer or contact a merchant.
@@ -168,7 +185,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   await page.getByRole("button", { name: "Fjern favorit · Mandskabsfordele", exact: true }).press("Enter");
   await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom", "34px"));
   await assertDocked(34);
-  await list.getByText(/6 steder · 8 afdelinger/i).waitFor();
+  await list.getByText(/7 steder · 9 afdelinger/i).waitFor();
   // Current merchants use official local wordmarks, the sourced vector, or neutral text.\n  // No category photographs. Photo and logo failures are covered by unit tests.\n  for (const shop of catalogue) await list.getByTestId(shop.id).getByTestId("perk-identity").waitFor();\n  assert.equal(await list.getByTestId("mcdonalds-hvidovre-hospital").getByTestId("perk-arches").count(), 1);
   for (const id of ["cafe-nims", "kenneths-bageri"]) {
     const wordmark = list.getByTestId(id).getByTestId("perk-wordmark");
@@ -178,6 +195,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   assert.equal(await list.getByTestId("restaurant-siesta").getByTestId("perk-name-tile").count(), 1);
   assert.equal(await list.getByTestId("kolumbia").getByTestId("perk-name-tile").count(), 1);
   assert.equal(await list.getByTestId("cafe-nanis").getByTestId("perk-name-tile").count(), 1);
+  assert.equal(await list.getByTestId("hilleroed-smoerrebroed").getByTestId("perk-name-tile").count(), 1);
   const nanis = list.getByTestId("cafe-nanis");
   assert.match(await nanis.innerText(), /Gratis kaffe/);
   assert.match(await nanis.innerText(), /Typisk ved fremmøde i uniform/);
@@ -192,7 +210,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     assert.equal(await detail.getByTestId("perk-arches").count(), shop.id === "mcdonalds-hvidovre-hospital" ? 1 : 0);
     const usesWordmark = ["cafe-nims", "kenneths-bageri"].includes(shop.id);
     assert.equal(await detail.getByTestId("perk-wordmark").count(), usesWordmark ? 1 : 0);
-    assert.equal(await detail.getByTestId("perk-name-tile").count(), ["restaurant-siesta", "kolumbia", "cafe-nanis"].includes(shop.id) ? 1 : 0);
+    assert.equal(await detail.getByTestId("perk-name-tile").count(), ["restaurant-siesta", "kolumbia", "cafe-nanis", "hilleroed-smoerrebroed"].includes(shop.id) ? 1 : 0);
     if (usesWordmark) await page.waitForFunction(() => { const el = document.querySelector('[data-testid="perks-detail"] [data-testid="perk-wordmark"]'); const img = el?.tagName === "IMG" ? el : el?.querySelector("img"); return img?.complete && img.naturalWidth > 0 && new URL(img.src).origin === location.origin; });
     const address = detail.getByTestId("perk-address");
     await address.waitFor();
@@ -242,6 +260,12 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
       assert.equal(text.split("Spørg personalet inden køb.").length - 1, 1);
       assert.doesNotMatch(text, /Sådan får du rabatten|Senest bekræftet|hele sortimentet|Erfaring fra mandskabet/i);
     }
+    if (branch.id === "hilleroed-smoerrebroed-frederiksvaerksgade") {
+      assert.match(text, /20 % på menukortet/);
+      assert.match(text, /Vis gyldigt medarbejder-ID eller kom i uniform/);
+      assert.ok(text.includes(branch.hours));
+      assert.doesNotMatch(text, /online|levering|hele sortimentet|Oplysning fra mandskabet/i);
+    }
     const terms = detail.getByTestId("collapsible-trigger");
     if (shop.id === "restaurant-siesta") {
       await terms.press("Enter");
@@ -250,6 +274,11 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
       const expanded = (await detail.innerText()).replace(/\s+/g, " ");
       assert.equal(expanded.split("01.01.2027").length - 1, 1);
       assert.match(expanded, /Senest bekræftet 29\.12\.2026/);
+      await terms.press("Enter");
+    } else if (shop.id === "hilleroed-smoerrebroed") {
+      await terms.press("Enter");
+      await detail.getByText(branch.purchase, { exact: true }).waitFor();
+      assert.match(await detail.innerText(), /Senest bekræftet 02\.01\.2027/);
       await terms.press("Enter");
     } else {
       assert.equal(await terms.count(), 0);

@@ -26,6 +26,7 @@ export const areas = {
   rh: ["Rigshospitalet", "rh riget rigs hospitalet osterbro østerbro"],
   glostrup: ["Glostrup", "glostrup hospital"],
   amager: ["Amager", "amager hospital"],
+  hilleroed: ["Hillerød", "hilleroed hillerod nordsjælland nordsjaelland"],
   other: ["Andet område", "other area"],
 } as const;
 

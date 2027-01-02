@@ -222,5 +222,33 @@
         "verified": false
       }
     ]
+  },
+  {
+    "id": "hilleroed-smoerrebroed",
+    "name": "Hillerød Smørrebrød",
+    "categories": [
+      "cafe",
+      "burger"
+    ],
+    "branches": [
+      {
+        "id": "hilleroed-smoerrebroed-frederiksvaerksgade",
+        "area": "hilleroed",
+        "address": "Frederiksværksgade 63, 3400 Hillerød",
+        "offer": "20 % på menukortet",
+        "scope": "Menukortet.",
+        "instructions": "Vis gyldigt medarbejder-ID eller kom i uniform.",
+        "feedbackRevision": "7979570f353f5d93b3157c79843e6e52d80c772a832c460e19de9c81c9425b3b",
+        "purchase": "Private køb hos forretningen.",
+        "hours": "Man.–fre. 08:00–14:00 · Lør. 10:00–14:00 · Søn. lukket (efter aftale).",
+        "website": "https://www.hilleroedsmoerrebroed.dk/menukort",
+        "phone": "+4548266613",
+        "confirmedOn": "2027-01-02",
+        "status": "confirmed",
+        "approved": true,
+        "listingApproved": true,
+        "verified": true
+      }
+    ]
   }
 ]

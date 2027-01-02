@@ -153,9 +153,11 @@ test("release updates are idempotent and observations are never exported as merc
   const { feedbackManifest } = require("./crewPerksFeedbackManifest");
   const published = require("../src/features/perks/published.json");
   const update = changes(...published);
-  expect(mergePerks(published, update, "2026-12-29")).toEqual(published);
+  expect(mergePerks(published, update, "2027-01-02")).toEqual(published);
   expect(feedbackManifest(published, "2026-12-29").map((row: { branchId: string }) => row.branchId))
     .toEqual(["nims-ballerup", "kenneths-ballerup", "kenneths-roedovre"]);
   expect(feedbackManifest(published, "2027-01-01").map((row: { branchId: string }) => row.branchId))
     .toEqual(["nims-ballerup", "kenneths-ballerup", "kenneths-roedovre", "siesta-herlev", "siesta-glostrup"]);
+  expect(feedbackManifest(published, "2027-01-02").map((row: { branchId: string }) => row.branchId))
+    .toEqual(["nims-ballerup", "kenneths-ballerup", "kenneths-roedovre", "siesta-herlev", "siesta-glostrup", "hilleroed-smoerrebroed-frederiksvaerksgade"]);
 });

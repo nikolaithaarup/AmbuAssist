@@ -108,11 +108,13 @@ describe("directory artwork", () => {
 
 
 describe("merchant identity tiles", () => {
-  test("Nims/Kenneths use local wordmarks, Siesta keeps neutral text, and McDonald's uses the sourced vector", () => {
+  test("Sourced logo/wordmark marks stay local, creative artwork falls back to names", () => {
     expect(merchantIdentity("cafe-nims").label).toBe("NIMS");
     expect(merchantIdentity("kenneths-bageri").label).toBe("KB");
     expect(merchantIdentity("cafe-nims").wordmark).toBeDefined();
     expect(merchantIdentity("kenneths-bageri").wordmark).toBeDefined();
+    for (const id of ["cafe-nanis", "hilleroed-smoerrebroed", "7eleven"]) expect(merchantIdentity(id).wordmark).toBeDefined();
+    expect(merchantIdentity("kolumbia").wordmark).toBeUndefined();
     expect(merchantIdentity("restaurant-siesta").label).toBe("SIESTA");
     expect(merchantIdentity("restaurant-siesta").wordmark).toBeUndefined();
     expect(merchantIdentity("mcdonalds-hvidovre-hospital").arches).toBe(true);

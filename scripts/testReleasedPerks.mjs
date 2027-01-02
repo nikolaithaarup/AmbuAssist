@@ -31,6 +31,10 @@ const release = {
     ids: ["hilleroed-smoerrebroed-frederiksvaerksgade"],
     claim: "Vis gyldigt medarbejder-ID eller kom i uniform.",
   },
+  "7eleven": {
+    ids: ["7eleven-hilleroed-hospital"],
+    claim: "Sundhedspersonale i uniform kan få rabat på udvalgte varer ved fremvisning af medarbejder-ID. Spørg personalet om de aktuelle tilbud.",
+  },
   "kolumbia": {
     ids: ["kolumbia-damhustorvet"],
     claim: "Oplyst af ambulancepersonale – skriftlig bekræftelse afventes. Spørg personalet inden køb.",
@@ -84,6 +88,7 @@ export async function checkSignedOutPerks(browser, origin) {
       [403, "/tools/crew-perks?demo=1&review=1", "AmbuAssist-adgang mangler"],
       [403, "/tools/crew-perk?id=nims-ballerup", "AmbuAssist-adgang mangler"],
       [401, "/tools/crew-perk?id=hilleroed-smoerrebroed-frederiksvaerksgade", "Velkommen til AmbuAssist"],
+      [401, "/tools/crew-perk?id=7eleven-hilleroed-hospital", "Velkommen til AmbuAssist"],
       ["offline", "/tools/crew-perk?id=siesta-glostrup&review=1", "Adgang kunne ikke kontrolleres"],
     ]) {
       response = status;
@@ -135,19 +140,21 @@ async function checkLocation(page, list) {
   await list.getByTestId("restaurant-siesta").getByText(/Glostrup/).first().waitFor();
   assert.equal(await list.getByTestId("kenneths-bageri").count(), 0);
   await list.getByRole("button", { name: "Nulstil filtre" }).press("Enter");
-  await list.getByText(/7 steder · 9 afdelinger/i).waitFor();
+  await list.getByText(/8 steder · 10 afdelinger/i).waitFor();
   await area.press("Enter");
   await list.getByRole("button", { name: "Hillerød", exact: true }).press("Enter");
   await list.getByTestId("hilleroed-smoerrebroed").getByText(/20 % på menukortet/).waitFor();
+  await list.getByTestId("7eleven").getByText(/Spørg efter personalerabat/).waitFor();
   assert.equal(await list.getByTestId("cafe-nims").count(), 0);
   assert.equal(await list.getByTestId("restaurant-siesta").count(), 0);
   await list.getByRole("button", { name: "Nulstil filtre" }).press("Enter");
   const search = list.getByLabel("Søg efter sted, adresse eller kategori");
   await search.fill("hilleroed");
   await list.getByTestId("hilleroed-smoerrebroed").waitFor();
+  await list.getByTestId("7eleven").waitFor();
   assert.equal(await list.getByTestId("kenneths-bageri").count(), 0);
   await list.getByRole("button", { name: "Nulstil filtre" }).press("Enter");
-  await list.getByText(/7 steder · 9 afdelinger/i).waitFor();
+  await list.getByText(/8 steder · 10 afdelinger/i).waitFor();
 }
 
 // Start from an authorized home page. Never submit an offer or contact a merchant.
@@ -185,7 +192,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   await page.getByRole("button", { name: "Fjern favorit · Mandskabsfordele", exact: true }).press("Enter");
   await page.evaluate(() => document.documentElement.style.setProperty("--ambu-safe-bottom", "34px"));
   await assertDocked(34);
-  await list.getByText(/7 steder · 9 afdelinger/i).waitFor();
+  await list.getByText(/8 steder · 10 afdelinger/i).waitFor();
   // Current merchants use official local wordmarks, the sourced vector, or neutral text.\n  // No category photographs. Photo and logo failures are covered by unit tests.\n  for (const shop of catalogue) await list.getByTestId(shop.id).getByTestId("perk-identity").waitFor();\n  assert.equal(await list.getByTestId("mcdonalds-hvidovre-hospital").getByTestId("perk-arches").count(), 1);
   for (const id of ["cafe-nims", "kenneths-bageri"]) {
     const wordmark = list.getByTestId(id).getByTestId("perk-wordmark");
@@ -196,6 +203,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   assert.equal(await list.getByTestId("kolumbia").getByTestId("perk-name-tile").count(), 1);
   assert.equal(await list.getByTestId("cafe-nanis").getByTestId("perk-name-tile").count(), 1);
   assert.equal(await list.getByTestId("hilleroed-smoerrebroed").getByTestId("perk-name-tile").count(), 1);
+  assert.equal(await list.getByTestId("7eleven").getByTestId("perk-name-tile").count(), 1);
   const nanis = list.getByTestId("cafe-nanis");
   assert.match(await nanis.innerText(), /Gratis kaffe/);
   assert.match(await nanis.innerText(), /Typisk ved fremmøde i uniform/);
@@ -210,7 +218,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     assert.equal(await detail.getByTestId("perk-arches").count(), shop.id === "mcdonalds-hvidovre-hospital" ? 1 : 0);
     const usesWordmark = ["cafe-nims", "kenneths-bageri"].includes(shop.id);
     assert.equal(await detail.getByTestId("perk-wordmark").count(), usesWordmark ? 1 : 0);
-    assert.equal(await detail.getByTestId("perk-name-tile").count(), ["restaurant-siesta", "kolumbia", "cafe-nanis", "hilleroed-smoerrebroed"].includes(shop.id) ? 1 : 0);
+    assert.equal(await detail.getByTestId("perk-name-tile").count(), ["restaurant-siesta", "kolumbia", "cafe-nanis", "hilleroed-smoerrebroed", "7eleven"].includes(shop.id) ? 1 : 0);
     if (usesWordmark) await page.waitForFunction(() => { const el = document.querySelector('[data-testid="perks-detail"] [data-testid="perk-wordmark"]'); const img = el?.tagName === "IMG" ? el : el?.querySelector("img"); return img?.complete && img.naturalWidth > 0 && new URL(img.src).origin === location.origin; });
     const address = detail.getByTestId("perk-address");
     await address.waitFor();
@@ -231,7 +239,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     assert.equal(await detail.getByText("Hvad får jeg?", { exact: true }).count(), 0);
     assert.equal(await detail.getByRole("button", { name: "Åbn i kort", exact: true }).count(), 0);
     assert.equal(await detail.getByRole("group", { name: "Vælg afdeling" }).count(), shop.branches.length > 1 ? 1 : 0);
-    if (shop.id !== "mcdonalds-hvidovre-hospital" && shop.id !== "kolumbia") assert.equal(await detail.getByText(branch.scope, { exact: true }).count(), 0);
+    if (shop.id !== "mcdonalds-hvidovre-hospital" && shop.id !== "kolumbia" && shop.id !== "7eleven") assert.equal(await detail.getByText(branch.scope, { exact: true }).count(), 0);
     if (shop.id === "restaurant-siesta") {
       assert.doesNotMatch(text, /takeaway|afhentning|visningsform afventer/i);
       if (siestaUpcoming) {
@@ -266,6 +274,13 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
       assert.ok(text.includes(branch.hours));
       assert.doesNotMatch(text, /online|levering|hele sortimentet|Oplysning fra mandskabet/i);
     }
+    if (branch.id === "7eleven-hilleroed-hospital") {
+      assert.match(text, /Spørg efter personalerabat/);
+      assert.match(text, /Sundhedspersonale i uniform.*fremvisning af medarbejder-ID/);
+      assert.ok(text.includes(branch.scope));
+      assert.ok(text.includes(branch.hours));
+      assert.doesNotMatch(text, /\d\s*%|online|levering|hele sortimentet|Oplysning fra mandskabet/i);
+    }
     const terms = detail.getByTestId("collapsible-trigger");
     if (shop.id === "restaurant-siesta") {
       await terms.press("Enter");
@@ -275,7 +290,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
       assert.equal(expanded.split("01.01.2027").length - 1, 1);
       assert.match(expanded, /Senest bekræftet 29\.12\.2026/);
       await terms.press("Enter");
-    } else if (shop.id === "hilleroed-smoerrebroed") {
+    } else if (["hilleroed-smoerrebroed", "7eleven"].includes(shop.id)) {
       await terms.press("Enter");
       await detail.getByText(branch.purchase, { exact: true }).waitFor();
       assert.match(await detail.innerText(), /Senest bekræftet 02\.01\.2027/);

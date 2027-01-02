@@ -169,7 +169,7 @@ export default function PerkDetail({
                     {"\n"}{tr("Tilbuddet gælder ikke endnu.", "This offer is not active yet.")}
                   </Text>
                 )}
-                <Text accessibilityLiveRegion="polite" style={local.offer}>
+                <Text testID="perk-discount" accessibilityLiveRegion="polite" style={local.offer}>
                   {branch.offer}
                 </Text>
                 {!!branch.restrictions && <Text style={s.body}>{branch.restrictions}</Text>}
@@ -178,7 +178,7 @@ export default function PerkDetail({
                   : branch.status === "crew-reported" ? tr("Oplysning fra mandskabet", "Crew report")
                   : upcoming ? tr("Sådan får du rabatten fra startdatoen", "How to claim it from the start date")
                   : tr("Sådan får du rabatten", "How to claim it")}</ToolSectionLabel>
-                <Text selectable accessibilityLiveRegion="polite" style={s.body}>
+                <Text testID="perk-conditions" selectable accessibilityLiveRegion="polite" style={s.body}>
                   {branch.instructions}
                 </Text>
                 {!!branch.endsOn && (
@@ -234,7 +234,7 @@ export default function PerkDetail({
 const local = StyleSheet.create({
   detail: { width: "100%", maxWidth: 980, alignSelf: "center", paddingVertical: theme.spacing.md },
   offer: {
-    color: c.text,
+    color: c.headingAccent,
     fontSize: 26,
     lineHeight: 31,
     letterSpacing: -0.5,

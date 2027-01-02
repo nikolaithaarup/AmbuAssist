@@ -103,6 +103,13 @@ export async function checkSignedOutPerks(browser, origin) {
   } finally { await context.close(); }
 }
 
+async function checkOfferContrast(surface) {
+  const discount = surface.getByTestId("perk-discount");
+  const conditions = surface.getByTestId("perk-conditions");
+  assert.equal(await discount.evaluate(el => getComputedStyle(el).color), "rgb(226, 199, 109)", "Offer uses the gold theme accent");
+  assert.equal(await conditions.evaluate(el => getComputedStyle(el).color), "rgb(240, 238, 230)", "Conditions use the normal readable theme text");
+}
+
 async function checkSurface(surface) {
   assert.doesNotMatch(await surface.innerText(), /\bDEMO\b|Fiktiv|QR-eksempel|Fik du rabatten\?/i);
   assert.equal(await surface.getByTestId("perk-offer-feedback").count(), 0);
@@ -194,16 +201,14 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
   await assertDocked(34);
   await list.getByText(/8 steder · 10 afdelinger/i).waitFor();
   // Current merchants use official local wordmarks, the sourced vector, or neutral text.\n  // No category photographs. Photo and logo failures are covered by unit tests.\n  for (const shop of catalogue) await list.getByTestId(shop.id).getByTestId("perk-identity").waitFor();\n  assert.equal(await list.getByTestId("mcdonalds-hvidovre-hospital").getByTestId("perk-arches").count(), 1);
-  for (const id of ["cafe-nims", "kenneths-bageri"]) {
+  for (const id of ["cafe-nims", "kenneths-bageri", "cafe-nanis", "hilleroed-smoerrebroed", "7eleven"]) {
     const wordmark = list.getByTestId(id).getByTestId("perk-wordmark");
     await wordmark.waitFor();
     await page.waitForFunction(id => { const el = document.querySelector(`[data-testid="${id}"] [data-testid="perk-wordmark"]`); const img = el?.tagName === "IMG" ? el : el?.querySelector("img"); return img?.complete && img.naturalWidth > 0 && new URL(img.src).origin === location.origin; }, id);
   }
   assert.equal(await list.getByTestId("restaurant-siesta").getByTestId("perk-name-tile").count(), 1);
   assert.equal(await list.getByTestId("kolumbia").getByTestId("perk-name-tile").count(), 1);
-  assert.equal(await list.getByTestId("cafe-nanis").getByTestId("perk-name-tile").count(), 1);
-  assert.equal(await list.getByTestId("hilleroed-smoerrebroed").getByTestId("perk-name-tile").count(), 1);
-  assert.equal(await list.getByTestId("7eleven").getByTestId("perk-name-tile").count(), 1);
+
   const nanis = list.getByTestId("cafe-nanis");
   assert.match(await nanis.innerText(), /Gratis kaffe/);
   assert.match(await nanis.innerText(), /Typisk ved fremmøde i uniform/);
@@ -216,15 +221,16 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     await page.waitForURL((url) => url.pathname === "/tools/crew-perk" && url.searchParams.get("id") === branch.id);
     await detail.getByTestId("perk-identity").waitFor();
     assert.equal(await detail.getByTestId("perk-arches").count(), shop.id === "mcdonalds-hvidovre-hospital" ? 1 : 0);
-    const usesWordmark = ["cafe-nims", "kenneths-bageri"].includes(shop.id);
+    const usesWordmark = ["cafe-nims", "kenneths-bageri", "cafe-nanis", "hilleroed-smoerrebroed", "7eleven"].includes(shop.id);
     assert.equal(await detail.getByTestId("perk-wordmark").count(), usesWordmark ? 1 : 0);
-    assert.equal(await detail.getByTestId("perk-name-tile").count(), ["restaurant-siesta", "kolumbia", "cafe-nanis", "hilleroed-smoerrebroed", "7eleven"].includes(shop.id) ? 1 : 0);
+    assert.equal(await detail.getByTestId("perk-name-tile").count(), ["restaurant-siesta", "kolumbia"].includes(shop.id) ? 1 : 0);
     if (usesWordmark) await page.waitForFunction(() => { const el = document.querySelector('[data-testid="perks-detail"] [data-testid="perk-wordmark"]'); const img = el?.tagName === "IMG" ? el : el?.querySelector("img"); return img?.complete && img.naturalWidth > 0 && new URL(img.src).origin === location.origin; });
     const address = detail.getByTestId("perk-address");
     await address.waitFor();
     assert.match(await address.innerText(), /↗/);
     assert.ok((await address.innerText()).includes(branch.address));
     const text = (await detail.innerText()).replace(/\s+/g, " ");
+    await checkOfferContrast(detail);
     for (const expected of [shop.name, branch.offer, release[shop.id].claim, release[shop.id].restriction]) {
       if (expected) assert.ok(text.includes(expected), "Missing terms for " + branch.id + " · " + expected);
     }
@@ -320,6 +326,7 @@ export async function checkReleasedPerks(page, origin, nav, assertDocked) {
     await row.waitFor();
     const [first, second] = shop.branches;
     const summary = (await row.innerText()).replace(/\s+/g, " ");
+    await checkOfferContrast(row);
     for (const term of [first.offer, release[shop.id].restriction, release[shop.id].claim]) {
       if (term) assert.ok(summary.includes(term), "Missing list terms for " + shop.id + " · " + term);
     }

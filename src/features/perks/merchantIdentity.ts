@@ -9,7 +9,9 @@ const knownIdentities: Record<string, Identity> = {
   "cafe-nims": { label: "NIMS", background: "#344232", foreground: "#e6eccb", wordmark: require("../../../assets/perks/nims-wordmark.png") },
   "kenneths-bageri": { label: "KB", background: "#3e3930", foreground: "#efe0c3", wordmark: require("../../../assets/perks/kenneths-wordmark.png") },
   "restaurant-siesta": { label: "SIESTA", background: "#263d3f", foreground: "#cde9e5" },
-  "cafe-nanis": { label: "NANIS", background: "#3e3930", foreground: "#efe0c3" },
+  "cafe-nanis": { label: "NANIS", background: "#3e3930", foreground: "#efe0c3", wordmark: require("../../../assets/perks/nanis-wordmark.png") },
+  "hilleroed-smoerrebroed": { label: "HS", background: "#344232", foreground: "#e6eccb", wordmark: require("../../../assets/perks/hilleroed-wordmark.png") },
+  "7eleven": { label: "7-Eleven", background: "#344232", foreground: "#e6eccb", wordmark: require("../../../assets/perks/7eleven-wordmark.png") },
   "kolumbia": { label: "KOLUMBIA", background: "#344232", foreground: "#e6eccb" },
   "mcdonalds-hvidovre-hospital": { label: "McD", background: "#302f25", foreground: "#ffe69b", arches: true },
 };
